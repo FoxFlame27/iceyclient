@@ -33,7 +33,7 @@ public final class ModuleInfo {
         INFO.put("ylevel", "Shows your height");
         INFO.put("blocksmined", "Counts the blocks you mined this session");
         INFO.put("blockunder", "Names the block under your feet");
-        INFO.put("fpsboost_max", "Most FPS: shaders are disabled while this is on, VSync off, shorter view distance. Off by default");
+        INFO.put("fpsboost_max", "Most FPS: turns shaders off (you can switch them back on and they keep working), VSync off, shorter view distance. Off by default");
         INFO.put("nearestplayer", "Shows the nearest player and the distance");
         INFO.put("daycounter", "Shows which day your world is on");
         INFO.put("combo", "Counts your hits in a row");

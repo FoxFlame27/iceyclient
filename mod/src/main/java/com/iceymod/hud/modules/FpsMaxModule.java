@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 /**
  * Max FPS: one switch for the settings that cost the most frames.
  *
- * While it is on: Icey Shaders stay off (about four times the frame rate
+ * While it is on: Icey Shaders are switched off once, and may be switched back on (about four times the frame rate
  * without them), VSync is off (with it the game never draws faster than
  * the screen refreshes), and the view and simulation distance are capped
  * (they are never raised). What was set before is remembered in
@@ -26,7 +26,7 @@ public class FpsMaxModule extends HudModule {
     public final IntSetting view = addSetting(new IntSetting("view", "View Distance At Most", 12, 4, 32));
     public final IntSetting sim = addSetting(new IntSetting("sim", "Simulation Distance At Most", 8, 5, 32));
 
-    private boolean turnedOff;
+    private Boolean lastNoShaders;
     private int wait;
 
     public FpsMaxModule() {
@@ -74,6 +74,9 @@ public class FpsMaxModule extends HudModule {
                 was.addProperty("vsync", o.enableVsync().get());
                 was.addProperty("view", o.renderDistance().get());
                 was.addProperty("sim", o.simulationDistance().get());
+                // Shaders are switched off once, here. Switched back on by the
+                // player later, they stay on: this never fights that choice.
+                was.addProperty("shaders", noShaders.get() && shaders(false));
                 Files.writeString(file(), was.toString(), StandardCharsets.UTF_8);
             }
             boolean changed = false;
@@ -90,6 +93,7 @@ public class FpsMaxModule extends HudModule {
             JsonObject was = before();
             if (was == null) return;
             var o = client.options;
+            if (was.has("shaders") && was.get("shaders").getAsBoolean()) shaders(true);
             if (was.get("vsync").getAsBoolean() && noVsync.get()) o.enableVsync().set(true);
             if (o.renderDistance().get() < was.get("view").getAsInt()) o.renderDistance().set(was.get("view").getAsInt());
             if (o.simulationDistance().get() < was.get("sim").getAsInt()) o.simulationDistance().set(was.get("sim").getAsInt());
@@ -103,7 +107,6 @@ public class FpsMaxModule extends HudModule {
         boolean was = isEnabled();
         super.setEnabled(enabled);
         if (was && !enabled) {
-            if (turnedOff) { turnedOff = false; shaders(true); }
             Minecraft client = Minecraft.getInstance();
             if (client != null && client.options != null) restore(client);
         }
@@ -115,7 +118,15 @@ public class FpsMaxModule extends HudModule {
         if (client.level == null) return;
         if (wait-- > 0) return;
         wait = 40;
-        if (noShaders.get() && shaders(false)) turnedOff = true;
+        // The setting switched on later: once more, then left alone again
+        boolean ns = noShaders.get();
+        if (lastNoShaders != null && !lastNoShaders && ns && shaders(false)) {
+            try {
+                JsonObject was = before();
+                if (was != null) { was.addProperty("shaders", true); Files.writeString(file(), was.toString(), StandardCharsets.UTF_8); }
+            } catch (Throwable ignored) {}
+        }
+        lastNoShaders = ns;
         apply(client);
     }
 
