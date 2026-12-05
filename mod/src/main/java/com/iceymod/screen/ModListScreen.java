@@ -218,7 +218,7 @@ public class ModListScreen extends VirtualScreen {
 
     @Override
     protected void renderScreenBackground(Gfx g, int mouseX, int mouseY, float delta) {
-        if (minecraft.level == null) g.fill(0, 0, this.width, this.height, 0xFF0B0F1A);
+        if (minecraft.level == null) panorama(g, delta);
         Glass.veil(g, this.width, this.height);
     }
 
@@ -251,13 +251,12 @@ public class ModListScreen extends VirtualScreen {
         icon(g, Icons.CLOSE, cx + 12, y + 26, 12, mix(0xFFD3DAE6, 0xFFFFFFFF, chv));
         if (chov && clicked) { click(); swallowClick(); onClose(); return; }
         String fl = "Icey Client features";
-        float fw = textW("§l" + fl, 1f) + 34, fx = cx - 8 - fw;
+        float fw = textW("§l" + fl, 1f) + 22, fx = cx - 8 - fw;
         boolean fhov = over(fx, y + 14, fw, 24);
         float fhv = ease("feat", fhov, 16f);
         rect(g, fx, y + 14, fw, 24, 6, a(0xFFFFFFFF, 0.07f + 0.10f * fhv));
         ring(g, fx, y + 14, fw, 24, 6, 0x26FFFFFF);
-        icon(g, Icons.SPARKLES, fx + 13, y + 26, 12, 0xFFE2E9F4);
-        text(g, "§l" + fl, fx + 24, y + 22, 1f, 0xFFE2E9F4);
+        text(g, "§l" + fl, fx + 11, y + 22, 1f, 0xFFE2E9F4);
         if (fhov && clicked) { click(); swallowClick(); MC.setScreen(minecraft, CardMenuScreen.current()); return; }
 
         // Search and the three filters

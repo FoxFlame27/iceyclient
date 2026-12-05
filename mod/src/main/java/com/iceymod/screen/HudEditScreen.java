@@ -91,7 +91,7 @@ public class HudEditScreen extends VirtualScreen {
     @Override
     protected void renderScreen(Gfx g, int mouseX, int mouseY, float delta) {
         beginFrame(mouseX, mouseY);
-        if (minecraft.level == null) g.fill(0, 0, this.width, this.height, 0xFF0B0F1A);
+        if (minecraft.level == null) panorama(g, delta);
         g.fill(0, 0, this.width, this.height, 0x70060912);
         int accent = 0xFF000000 | MenuPrefs.accent();
 

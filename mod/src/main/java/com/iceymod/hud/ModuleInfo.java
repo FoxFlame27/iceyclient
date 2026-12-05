@@ -28,7 +28,7 @@ public final class ModuleInfo {
         INFO.put("toolwarn", "Warns you before the tool in your hand breaks");
         INFO.put("biomelocator", "Finds the nearest biome of a kind you pick");
         INFO.put("net_ipv4", "Connects over IPv4 first, which fixes some slow joins");
-        INFO.put("autobreak", "Keeps breaking the block you look at, or only blocks you chose");
+        INFO.put("autobreak", "Keeps breaking the block you look at, or walks to the blocks you chose and breaks those");
         INFO.put("itemcd", "Shows the cooldown of items like pearls");
         INFO.put("ylevel", "Shows your height");
         INFO.put("blocksmined", "Counts the blocks you mined this session");

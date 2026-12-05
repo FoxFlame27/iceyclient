@@ -73,7 +73,7 @@ public class ItemPickerScreen extends VirtualScreen {
 
     @Override
     protected void renderScreenBackground(Gfx g, int mouseX, int mouseY, float delta) {
-        if (minecraft.level == null) g.fill(0, 0, this.width, this.height, 0xFF0B0F1A);
+        if (minecraft.level == null) panorama(g, delta);
         Glass.veil(g, this.width, this.height);
     }
 
