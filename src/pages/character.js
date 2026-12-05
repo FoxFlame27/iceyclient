@@ -80,15 +80,10 @@ async function CharacterPageInit() {
             Enchanted
             <span class="chr-switch"><span class="chr-switch-knob"></span></span>
           </button>
-          <button class="chr-preview" onclick="_chrPreviewStart()">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>
-            Preview
-          </button>
         </div>
       </div>
       <div class="chr-body">
         <div class="chr-stage">
-          <div class="chr-stage-glow"></div>
           <div class="chr-stage-floor"></div>
           <canvas class="chr-canvas" id="chr-canvas"></canvas>
           <div class="chr-stage-hint">Drag to turn</div>
@@ -106,7 +101,7 @@ async function CharacterPageInit() {
         </div>
         <div class="chr-panel">
           ${haveIcons ? '' : '<div class="chr-note">Start the game once to load armor and items.</div>'}
-          <section class="chr-section">
+          <section class="chr-section chr-armor">
             <h2 class="chr-section-title">Armor</h2>
             ${armorRows}
           </section>
@@ -123,9 +118,13 @@ async function CharacterPageInit() {
             <div class="chr-hand chr-hand-off">${hand('off')}</div>
           </section>
           <section class="chr-section chr-start">
+            <h2 class="chr-section-title">Start Animation</h2>
             <div class="chr-row">
-              <span class="chr-row-label chr-row-title">Start Animation</span>
               ${words('startAnim', CharacterRig.ANIMATIONS, _CHR_ANIM_LABEL)}
+              <button class="chr-preview" onclick="_chrPreviewStart()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>
+                Preview
+              </button>
             </div>
           </section>
         </div>

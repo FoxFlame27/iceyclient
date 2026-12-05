@@ -535,7 +535,7 @@ public class SceneMenuScreen extends VirtualScreen {
             case 1 -> { page = 1; left = 0; }
             case 2 -> { page = 2; left = 0; try { loadWorlds(); } catch (Throwable ignored) {} }
             case 3 -> { left = left == 0 ? 1 : 0; if (left != 0) page = 0; }
-            case 4 -> leave(() -> MC.setScreen(minecraft, CardMenuScreen.current()), 0.14f);
+            case 4 -> leave(() -> MC.setScreen(minecraft, new ModListScreen(this)), 0.14f);
             case 5 -> { page = 3; left = 0; }
             default -> {}
         }
@@ -706,7 +706,7 @@ public class SceneMenuScreen extends VirtualScreen {
         float scroll = Math.max(0, Math.min(maxScroll, tab == 0 ? scrollS : scrollW));
         if (tab == 0) scrollS = scroll; else scrollW = scroll;
         String tip = null; float tipX = 0;
-        g.enableScissor(Math.round(x + 14), Math.round(ry - 3), Math.round(x + 14 + rw), Math.round(ry + tile + 3));
+        g.enableScissor(Math.round(x + 10), Math.round(ry - 4), Math.round(x + 18 + rw), Math.round(ry + tile + 4));
         try {
             for (int i = 0; i < list.size(); i++) {
                 float ix = x + 14 + i * (tile + gap) - scroll;
@@ -720,7 +720,7 @@ public class SceneMenuScreen extends VirtualScreen {
                 float hv = ease("tile" + tab + ":" + i, hov, 16f), sv = ease("sel" + tab + ":" + i, i == sel, 16f);
                 float grow = hv * 1.5f + sv * 1.5f;
                 icon(g, e, ix - grow, ry - grow, tile + 2 * grow, al * (0.62f + 0.38f * Math.max(hv, sv)));
-                if (sv > 0.02f) ring(g, ix - 2 - grow, ry - 2 - grow, tile + 4 + 2 * grow, tile + 4 + 2 * grow, 5, a(0xFF000000 | accent, al * sv));
+                if (sv > 0.02f) ring(g, ix - grow, ry - grow, tile + 2 * grow, tile + 2 * grow, 5, a(0xFF000000 | accent, al * sv));      // inside the clip: a ring cut off by it showed as a loose blue line
                 if (hov) { tip = e.title(); tipX = ix + tile / 2f; }
                 if (hov && clicked) {
                     long nowMs = System.currentTimeMillis();

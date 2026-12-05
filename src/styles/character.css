@@ -463,3 +463,67 @@
   box-shadow: none;
 }
 .chr-preview:hover { transform: none; box-shadow: none; filter: brightness(1.1); }
+
+/* ── Tidy-up (2026-12-05) ──
+   Flat stage (no accent glow behind the player, a plain shadow under his
+   feet), the chosen chip framed without a glow, choices in even columns
+   that fill their card, Preview beside the animation it plays, both
+   columns ending on one line, and room around the page in Classic and
+   Liquid, where it ran under the window's right and bottom edge. */
+:root:not([data-layout="frost"]) #page-character { padding: 12px 24px 24px 4px; }
+:root[data-layout="liquid"] #page-character { padding: 56px 24px 16px; }   /* clear of the account button in the corner */
+
+.chr-stage { background: rgba(8,14,28,0.56); }
+.chr-stage-floor {
+  bottom: 14%;
+  width: 44%;
+  height: 7%;
+  background: radial-gradient(closest-side, rgba(0,0,0,0.5), rgba(0,0,0,0) 100%);
+  filter: none;
+}
+.chr-canvas { filter: none; }
+
+.chr-chip.selected { box-shadow: 0 0 0 2px #000; }
+
+/* Armor: one column per material, across the whole card. */
+.chr-armor .chr-chips {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.chr-armor .chr-chip { width: auto; }
+/* Items: as many 44px columns as fit, stretched so the grid ends at the card's edge. */
+.chr-chips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+.chr-chips-grid .chr-chip { width: auto; }
+
+/* The items card takes the spare height, so the right column ends level with the stage. */
+.chr-hands { flex: 1 0 auto; }
+.chr-section-head { gap: 12px; }
+.chr-held { min-width: 0; }
+
+/* Start animation: a heading like Armor's, the choices, then Preview at the right end. */
+.chr-start .chr-chips { flex: 1; }
+.chr-start .chr-preview { height: 34px; margin-left: auto; flex-shrink: 0; }
+
+/* At the smallest window (1024 x 700) the right column was too narrow and
+   too tall: the items wrapped to three rows and the start animation fell
+   below the fold. A narrower stage and slightly lower choices keep it all
+   on one screen. */
+@media (max-width: 1150px) {
+  .chr-body { grid-template-columns: minmax(330px, 0.7fr) minmax(0, 1.3fr); }
+  .chr-slots-left { left: 10px; }
+  .chr-slots-right { right: 10px; }
+  .chr-slot { width: 44px; height: 44px; }
+  .chr-presets { left: 10px; right: 10px; gap: 6px; }
+  .chr-preset { padding: 0 4px; font-size: 11.5px; letter-spacing: 0; }
+}
+@media (max-height: 760px) {
+  .chr { gap: 10px; }
+  .chr-chip { height: 38px; }
+  .chr-chip-word, .chr-start .chr-preview { height: 32px; }
+  .chr-section { padding: 10px 16px 12px; }
+  .chr-panel { gap: 10px; }
+}

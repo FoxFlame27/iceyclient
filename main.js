@@ -1667,6 +1667,9 @@ function launchMinecraft(installationId, opts = {}) {
     // Icey Shaders: the pack, Iris to run it, and the switch in Iris's config.
     try { await _applyIceyShaders(installGameDir, installation, settings.iceyShadersEnabled !== false); }   // on unless switched off
     catch (e) { log('warn', 'Icey Shaders: ' + e.message); }
+    // Mods switched off (or back on) from the game's own mod list.
+    try { _applyInGameModSwitches(installGameDir); }
+    catch (e) { log('warn', '[MODS] in-game switches: ' + e.message); }
     // Every mod is in place now: make sure none of them refuses another.
     if (installation.platform === 'fabric' || installation.fabricActive) {
       try { await _repairLaunchConflicts(path.join(installGameDir, 'mods'), installation.version); }
@@ -3711,6 +3714,54 @@ async function _repairPackConflicts(modsDir, mcVersion, packMods, opts) {
 // mods in the argument are looked up on Modrinth by their hash and one of
 // them is swapped for a build of the same mod that the other accepts.
 // Mods that are not on Modrinth are left alone, and nothing is removed.
+// The game's mod list (ModListScreen in the mod) cannot take a mod out of
+// a running game. It writes what the player wants to
+// config/iceymod-mods-off.json: "off" are jars to keep set aside
+// (name.jar.disabled) at every start, also the ones this launcher copies
+// in again each time; "on" are jars to bring back once.
+const _MOD_JAR_NAME = /^[^\/\\]{1,200}\.jar$/;
+function _applyInGameModSwitches(installGameDir) {
+  const file = path.join(installGameDir, 'config', 'iceymod-mods-off.json');
+  const wish = _readJsonSafe(file);
+  if (!wish || typeof wish !== 'object') return;
+  const modsDir = path.join(installGameDir, 'mods');
+  const off = (Array.isArray(wish.off) ? wish.off : []).filter(n => typeof n === 'string' && _MOD_JAR_NAME.test(n) && !/^iceymod-/i.test(n));
+  const on = (Array.isArray(wish.on) ? wish.on : []).filter(n => typeof n === 'string' && _MOD_JAR_NAME.test(n));
+  for (const name of on) {
+    if (off.includes(name)) continue;
+    const jar = path.join(modsDir, name);
+    try {
+      if (fs.existsSync(jar + '.disabled')) {
+        if (fs.existsSync(jar)) fs.unlinkSync(jar + '.disabled');
+        else fs.renameSync(jar + '.disabled', jar);
+        _mcConsole('Mod switched back on: ' + name, 'info');
+      }
+    } catch (e) { log('warn', '[MODS] could not switch on ' + name + ': ' + e.message); }
+  }
+  for (const name of off) {
+    const jar = path.join(modsDir, name);
+    try {
+      if (fs.existsSync(jar)) {
+        fs.renameSync(jar, jar + '.disabled');
+        _mcConsole('Mod switched off in game: ' + name, 'info');
+      }
+    } catch (e) { log('warn', '[MODS] could not switch off ' + name + ': ' + e.message); }
+  }
+  if (on.length || off.length !== (wish.off || []).length) {
+    try { fs.writeFileSync(file, JSON.stringify({ off, on: [] })); } catch (_) {}
+  }
+}
+
+// Switching a mod on in the launcher also takes it off the game's "keep off" list.
+function _forgetInGameModSwitch(gameDir, jarName) {
+  try {
+    const file = path.join(gameDir, 'config', 'iceymod-mods-off.json');
+    const wish = _readJsonSafe(file);
+    if (!wish || !Array.isArray(wish.off) || !wish.off.includes(jarName)) return;
+    fs.writeFileSync(file, JSON.stringify({ off: wish.off.filter(n => n !== jarName), on: Array.isArray(wish.on) ? wish.on : [] }));
+  } catch (_) {}
+}
+
 async function _repairLaunchConflicts(modsDir, mcVersion) {
   const mods = _scanMods(modsDir);
   const conflicts = _findModConflicts(mods);
@@ -6236,6 +6287,7 @@ app.whenReady().then(() => {
 
       fs.renameSync(filePath, newPath);
       const newFilename = path.basename(newPath);
+      if (newFilename.endsWith('.jar')) _forgetInGameModSwitch(gameDir, newFilename);
       log('info', 'Toggled mod: ' + filename + ' -> ' + newFilename);
       return { success: true, filename: newFilename };
     } catch (e) {

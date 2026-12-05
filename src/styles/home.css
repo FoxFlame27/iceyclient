@@ -461,6 +461,7 @@
 .home-liquid-installs .home-inst-card-platform {
   font-size: 10px;
   padding: 3px 10px;
+  align-self: flex-start;      /* a tag beside the name's left edge, not a bar across the card */
 }
 .home-liquid-installs .home-inst-card-check {
   width: 24px;

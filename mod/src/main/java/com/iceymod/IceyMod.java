@@ -39,7 +39,7 @@ public class IceyMod implements ClientModInitializer {
     public static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath(MOD_ID, "textures/gui/logo.png");
     public static final String KEY_CATEGORY = "key.categories.iceymod";
     /** Bumped with every release; shown in the log at start and at the bottom of the scene menu. */
-    public static final String BUILD = "v1.87.40";
+    public static final String BUILD = "v1.87.41";
 
     private static KeyMapping menuKey;
     private static KeyMapping replyKey;
@@ -57,6 +57,7 @@ public class IceyMod implements ClientModInitializer {
     private static KeyMapping biomeKey;
     private static KeyMapping leaderboardKey;
     private static KeyMapping autoBreakKey;
+    private static KeyMapping modListKey;
 
     @Override
     public void onInitializeClient() {
@@ -101,6 +102,7 @@ public class IceyMod implements ClientModInitializer {
         leaderboardKey  = registerKey("key.iceymod.openboard",    InputConstants.KEY_U);
 
         autoBreakKey    = registerKey("key.iceymod.autobreak",    InputConstants.UNKNOWN.getValue());
+        modListKey      = registerKey("key.iceymod.modlist",      InputConstants.UNKNOWN.getValue());
 
         replyKey = registerKey("key.iceymod.reply", InputConstants.KEY_O);
 
@@ -172,6 +174,9 @@ public class IceyMod implements ClientModInitializer {
             while (wasPressed(toggleBrightKey)) {
                 HudModule m = findModule("fullbright");
                 if (m != null) m.toggle();
+            }
+            while (wasPressed(modListKey)) {
+                if (com.iceymod.compat.MC.screen(client) == null) com.iceymod.compat.MC.setScreen(client, new com.iceymod.screen.ModListScreen(null));
             }
             while (wasPressed(autoBreakKey)) {
                 HudModule m = findModule("autobreak");

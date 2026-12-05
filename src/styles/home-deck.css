@@ -280,11 +280,12 @@
 .hq-card:active { transform-origin: 50% 100%; }
 .hq-card.active {
   filter: none;
-  /* The chosen card is framed in black. */
+  /* The chosen card is framed in black. No coloured glow under it: the
+     deck sits 12px above the frame's bottom edge, which cut the glow off
+     into a blue (accent) band along the bottom of the home page. */
   border-color: #000;
   box-shadow: 0 0 0 2px #000,
               inset 0 1px 0 rgba(255,255,255,0.34),
-              0 16px 46px rgba(var(--tint),0.30),
               0 14px 28px rgba(0,0,0,0.55);
 }
 .hq-card:focus-visible { outline: 2px solid rgba(255,255,255,0.8); outline-offset: 2px; }
