@@ -1097,3 +1097,231 @@ select option { background: #0d1220; color: var(--text-primary); }
 .hg-skin-wrap .hg-skin { display: none; }
 .hg-skin-wrap .hg-skin.shown { display: block; }
 .hg-skin-wrap .hg-skin-canvas:not(.shown) { position: absolute; }
+
+/* ── Classic home, second arrangement (.hc) ──
+   What is about to be played is the headline, bottom left, with the launch
+   control under it. The player stands on the right. Installations and
+   servers lie on a shelf along the bottom instead of a column. */
+.home-glass.hc {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 0;
+}
+.hc .hc-main {
+  grid-column: 1;
+  grid-row: 1;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 6px 0 clamp(14px, 3.4vh, 40px) clamp(18px, 3.6vw, 60px);
+}
+.hc .hg-identity {
+  margin: 0 0 auto -12px;
+  align-items: flex-start;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+.hc .hg-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  margin-right: 0;
+  color: var(--text-secondary);
+  text-shadow: none;
+  max-width: 40vw;
+}
+.hc .hg-identity:hover .hg-name { color: #fff; }
+
+.hc-now { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; min-width: 0; }
+.hc-now.empty .hc-kicker { visibility: hidden; }
+.hc-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.hc-title {
+  margin-top: 6px;
+  max-width: 100%;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: clamp(34px, min(6.2vw, 11vh), 88px);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 2px 18px rgba(0,0,0,0.45);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-bottom: 0.08em;
+}
+
+/* Launch control: one flat bar, the installation arrow joined to it */
+.hc .hg-launch-row { margin-top: clamp(14px, 2.6vh, 26px); gap: 2px; }
+.hc .home-launch-bar, .hc .launch-bar-snow { border-radius: 12px 0 0 12px; }
+.hc .hg-launch-row .launch-btn {
+  height: 62px;
+  min-width: clamp(220px, 24vw, 320px);
+  padding: 0 26px;
+  align-items: flex-start;
+  border-radius: 12px 0 0 12px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.hc .launch-btn-idle {
+  background: rgb(var(--accent-rgb));
+  border-color: transparent;
+}
+.hc .launch-btn-idle:hover {
+  background: color-mix(in srgb, rgb(var(--accent-rgb)) 86%, #fff);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.hc .launch-btn-idle:active { transform: none; }
+.hc .launch-btn-starting { background: rgba(var(--accent-rgb),0.30); border-color: transparent; }
+.hc .launch-btn-running { background: rgb(214,58,58); border-color: transparent; box-shadow: none; }
+.hc .launch-btn-running:hover { background: rgb(228,74,74); border-color: transparent; transform: none; }
+.hc .launch-btn-title { letter-spacing: 0.16em; }
+.hc .hg-launch-caret {
+  width: 54px;
+  border-radius: 0 12px 12px 0;
+  color: #06121d;
+  background: rgb(var(--accent-rgb));
+  border: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.hc .hg-launch-caret:hover,
+.hc .hg-launch-caret.open {
+  color: #06121d;
+  background: color-mix(in srgb, rgb(var(--accent-rgb)) 86%, #fff);
+}
+.hc .hg-inst-menu {
+  left: 0;
+  transform: none;
+  border-radius: 14px;
+  animation: hcMenuIn 0.16s ease both;
+}
+@keyframes hcMenuIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.hc .hg-stage .home-timer { align-self: flex-start; border-radius: 10px; }
+
+/* The player, right */
+.hc .hc-skin {
+  grid-column: 2;
+  grid-row: 1;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  align-self: stretch;
+  justify-content: center;
+  overflow: hidden;
+}
+.hc .hc-skin .hg-skin-canvas { position: absolute; bottom: 0; height: auto; filter: drop-shadow(0 18px 26px rgba(0,0,0,0.5)); }
+.hc .hc-skin .hg-skin { max-height: 100%; }
+
+/* The shelf */
+.hc .hc-shelf {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: auto;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  gap: 10px;
+  overflow: hidden;
+}
+.hc .hg-tabs {
+  align-self: flex-start;
+  grid-template-columns: auto auto;
+  border-radius: 10px;
+  padding: 3px;
+}
+.hc .hg-tab { height: 30px; padding: 0 14px; border-radius: 7px; font-size: 12px; }
+.hc .hg-side[data-tab="installations"] .hg-tab[data-tab="installations"],
+.hc .hg-side[data-tab="servers"] .hg-tab[data-tab="servers"] {
+  background: rgba(255,255,255,0.12);
+  box-shadow: none;
+}
+.hc .hg-pane {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  flex: 0 0 auto;
+  height: 88px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 2px;
+}
+.hc .hg-pane::-webkit-scrollbar { height: 4px; }
+.hc .hg-pane::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 2px; }
+
+.hc .hg-side .home-inst-cards { flex-direction: row; gap: 10px; flex: 0 0 auto; }
+.hc .hg-side .home-inst-card {
+  display: flex;
+  flex-direction: row;
+  width: 264px;
+  flex: 0 0 264px;
+  height: 100%;
+  border-radius: 12px;
+}
+.hc .hg-side .home-inst-card-img {
+  width: 112px;
+  height: auto;
+  flex: 0 0 112px;
+  border-radius: 11px 0 0 11px;
+}
+.hc .hg-side .home-inst-card-version-overlay { font-size: 17px; }
+.hc .hg-side .home-inst-card-body {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 30px 8px 12px;
+}
+.hc .hg-side .home-inst-card-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc .hg-side .home-inst-card-check { top: 8px; right: 8px; width: 20px; height: 20px; }
+.hc .hg-side .home-inst-empty { display: flex; align-items: center; padding: 0 22px; white-space: nowrap; }
+
+.hc .hg-side .home-server-list { flex-direction: row; gap: 10px; padding-top: 0; }
+.hc .hg-side .home-custom-servers { display: contents; }
+.hc .hg-side .home-server-bar,
+.hc .hg-side .home-server-bar.featured {
+  width: 244px;
+  flex: 0 0 244px;
+  height: auto;
+  min-height: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-content: center;
+}
+.hc .hg-side .server-bar-icon { width: 34px; height: 34px; border-radius: 7px; }
+.hc .hc-shelf .home-add-server-btn {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .home-glass.hc { grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr); }
+}
+@media (max-width: 760px) {
+  .home-glass.hc { grid-template-columns: minmax(0, 1fr); }
+  .hc .hc-skin { display: none; }
+}
+@media (max-height: 640px) {
+  .hc .hg-pane { height: 70px; }
+  .hc .hg-launch-row .launch-btn { height: 54px; }
+}

@@ -110,31 +110,22 @@ async function HomePageInit() {
     </div>
   `;
 
-  // Classic home: the player's skin centre stage with the launch button
-  // under it, servers in a glass panel on the right. The installation is
-  // picked from the menu on the launch button's arrow.
+  // Classic home: what is about to be played, large and on the left, with
+  // the launch control under it; the player stands on the right; the
+  // installations and servers sit on a shelf along the bottom.
   const _skinName = encodeURIComponent(_liquidAuthUser || 'MHF_Steve');
 
   const classicHero = `
-    <div class="home-glass">
-      <div class="hg-stage">
-        <svg class="hg-waves" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M-20 330 C 220 210, 420 470, 640 330 S 1020 230, 1220 350"/>
-          <path d="M-20 390 C 260 300, 440 520, 680 390 S 1000 300, 1220 420"/>
-          <path d="M-20 270 C 200 380, 460 180, 660 290 S 1040 390, 1220 260"/>
-        </svg>
-
+    <div class="home-glass hc">
+      <div class="hg-stage hc-main">
         <button class="hg-identity" onclick="_liquidOpenAccount()" title="Accounts">
           <span class="hg-name">${_escapeHtml(_liquidAuthUser || 'Player')}</span>
           ${_liquidAuthUser ? '' : '<span class="hg-tag"><span class="hg-tag-dot"></span>Not signed in</span>'}
         </button>
 
-        <div class="hg-skin-wrap">
-          <div class="hg-skin-glow"></div>
-          <canvas class="hg-skin-canvas" id="hg-skin-canvas"></canvas>
-          <img class="hg-skin" id="hg-skin-img" alt="" draggable="false"
-               data-src="https://nmsr.nickac.dev/fullbody/${_skinName}?overlay=true"
-               onerror="_homeSkinFallback(this)">
+        <div class="hc-now">
+          <div class="hc-kicker">Installation</div>
+          <div class="hc-title" id="hc-title" data-no-i18n>&nbsp;</div>
         </div>
 
         <div class="hg-launch-row">
@@ -157,8 +148,15 @@ async function HomePageInit() {
         </div>
       </div>
 
-      <!-- Right: installations (with their pictures), servers on a second tab -->
-      <div class="home-servers-col hg-side" data-tab="${_homeSideTab}">
+      <div class="hg-skin-wrap hc-skin">
+        <canvas class="hg-skin-canvas" id="hg-skin-canvas"></canvas>
+        <img class="hg-skin" id="hg-skin-img" alt="" draggable="false"
+             data-src="https://nmsr.nickac.dev/fullbody/${_skinName}?overlay=true"
+             onerror="_homeSkinFallback(this)">
+      </div>
+
+      <!-- Bottom shelf: installations (with their pictures), servers on a second tab -->
+      <div class="home-servers-col hg-side hc-shelf" data-tab="${_homeSideTab}">
         <div class="hg-tabs">
           <button class="hg-tab" data-tab="installations" onclick="_homeSetSideTab('installations')">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -353,6 +351,12 @@ async function _loadHomeInstMenu() {
         ${inst.selected ? '<svg class="hg-inst-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
       </button>`;
   }).join('');
+  // Classic home: the chosen installation is the page's headline.
+  const chosen = installations.find(i => i.selected);
+  const title = document.getElementById('hc-title');
+  if (title) title.textContent = chosen ? chosen.name : '';
+  const now = title && title.parentElement;
+  if (now) now.classList.toggle('empty', !chosen);
   menu.innerHTML = `
     <div class="hg-inst-menu-title">Installation</div>
     <div class="hg-inst-list">${items || '<div class="hg-inst-none">No installations yet</div>'}</div>
