@@ -153,6 +153,17 @@ public class ModListScreen extends VirtualScreen {
         }
     }
 
+    /** Leaves a flag for the launcher, which starts the game again, and quits. */
+    private void restartNow() {
+        try {
+            save();
+            Files.writeString(wishFile().resolveSibling("iceymod-relaunch.flag"), "1", StandardCharsets.UTF_8);
+            minecraft.stop();
+        } catch (Throwable t) {
+            say("Could not restart: " + t.getMessage());
+        }
+    }
+
     private void say(String s) { note = s; noteUntil = System.currentTimeMillis() + 4500; }
 
     /** On for the next start? */
@@ -343,7 +354,21 @@ public class ModListScreen extends VirtualScreen {
                 : pending > 0 ? pending + (pending == 1 ? " change waits" : " changes wait") + " for the next start of the game from Icey Client"
                 : "A mod is switched on or off the next time the game starts";
         icon(g, noted ? Icons.WARNING : Icons.INFO, x + 26, y + h - foot / 2f - 3, 12, noted ? 0xFFF0A878 : pending > 0 ? Glass.lighten(accent, 0.3f) : 0xFF8E9AB0);
-        text(g, fit(line, w - 60, 1f), x + 38, y + h - foot / 2f - 7, 1f, noted ? 0xFFF0A878 : pending > 0 ? 0xFFE2E9F4 : 0xFF8E9AB0);
+        // With changes waiting: one click that restarts the game so they apply
+        float rbw = 0;
+        if (pending > 0 && !noted) {
+            String rl = "Restart now";
+            rbw = textW("§l" + rl, 1f) + 20;
+            float rbx = x + w - 18 - rbw, rby = y + h - foot / 2f - 14;
+            boolean rhov = over(rbx, rby, rbw, 22);
+            float rhv = ease("restart", rhov, 16f);
+            rect(g, rbx, rby, rbw, 22, 6, mix(accent, Glass.lighten(accent, 0.2f), rhv));
+            textC(g, "§l" + rl, rbx + rbw / 2f, rby + 7, 1f, SceneMenuScreen.ink(accent));
+            if (rhov && clicked) { click(); swallowClick(); restartNow(); return; }
+            rbw += 10;
+            line = pending + (pending == 1 ? " change waits" : " changes wait") + " for a restart";
+        }
+        text(g, fit(line, w - 60 - rbw, 1f), x + 38, y + h - foot / 2f - 7, 1f, noted ? 0xFFF0A878 : pending > 0 ? 0xFFE2E9F4 : 0xFF8E9AB0);
 
         if (clicked) searchOn = false;
         search.setFocused(searchOn);

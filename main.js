@@ -1796,6 +1796,23 @@ function launchMinecraft(installationId, opts = {}) {
         if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
           stopPresenceHeartbeat(launchUuid);
         }
+        // "Restart now" in the game's mod list: the game leaves a flag and
+        // quits, and it is started again here so the switches apply at once.
+        let relaunch = false;
+        try {
+          const flag = path.join(installGameDir, 'config', 'iceymod-relaunch.flag');
+          if (fs.existsSync(flag)) {
+            const fresh = Date.now() - fs.statSync(flag).mtimeMs < 120000;
+            fs.unlinkSync(flag);
+            relaunch = fresh;
+          }
+        } catch (_) {}
+        if (relaunch) {
+          log('info', `MC #${launchId} asked for a restart (mod switches)`);
+          setTimeout(() => {
+            launchMinecraft(installationId, Object.assign({}, opts, { server: undefined })).catch(e => log('error', 'Restart after mod switches failed: ' + e.message));
+          }, 1200);
+        }
         if (mainWindow) {
           broadcast('mc-event', { type: 'mc-stopped', code, launchId });
 
