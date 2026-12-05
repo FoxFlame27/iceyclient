@@ -293,7 +293,7 @@ public class SceneMenuScreen extends VirtualScreen {
         // Where the panels are this frame.
         float show = intro ? outCubic(span(t, 0.45f, 1.0f)) : outCubic(span(t, 0f, 0.28f));
         float pageK = ease("page", page != 0, 13f);
-        pW = 232; pH = 204; pX = VW - M - pW + (1f - show) * 36f + pageK * (pW + 40); pY = VH - M - pH;
+        pW = 284; pH = 256; pX = VW - M - pW + (1f - show) * 36f + pageK * (pW + 40); pY = VH - M - pH;
         pgW = Math.min(660, VW - 2 * M - 8);
         // The pane is as tall as what is on the page, up to the window.
         if (page != 0) pgWant = page == 1 ? serversPage.wantH() : page == 2 ? worldsPage.wantH() : optionsPage.wantH();
@@ -626,97 +626,126 @@ public class SceneMenuScreen extends VirtualScreen {
 
     void playPanel(Gfx g, float show, int accent, boolean busy) {
         float x = pX, y = pY, w = pW, h = pH;
-        glass(g, x, y, w, h, 6, show);
+        glass(g, x, y, w, h, 10, show);
         float al = show;
         // Servers | Worlds
-        float tx = x + 10, ty = y + 10, tw = w - 20, th = 22;
-        rect(g, tx, ty, tw, th, 5, a(0x52000000, al));
+        float tx = x + 12, ty = y + 12, tw = w - 24, th = 22;
+        rect(g, tx, ty, tw, th, 6, a(0x52000000, al));
         float slide = ease("tab", tab == 1, 16f);
-        rect(g, tx + 2 + slide * (tw / 2f - 2), ty + 2, tw / 2f - 2, th - 4, 4, a(accent, al));
+        rect(g, tx + 2 + slide * (tw / 2f - 2), ty + 2, tw / 2f - 2, th - 4, 5, a(accent, al));
         String[] tabs = { "Servers", "Worlds" };
         for (int i = 0; i < 2; i++) {
             float cx = tx + tw / 4f + i * tw / 2f;
             float sel = i == 0 ? 1f - slide : slide;
-            textC(g, (sel > 0.5f ? "§l" : "") + tabs[i], cx, ty + 7, 1f, a(mix(0xFFC3CEDF, 0xFF06101C, sel), al));
+            textC(g, (sel > 0.5f ? "§l" : "") + tabs[i], cx, ty + 7, 1f, a(mix(0xFFC3CEDF, ink(accent), sel), al));
             if (!busy && clicked && over(tx + i * tw / 2f, ty, tw / 2f, th) && tab != i) { click(); tab = i; lastTab = i; swallowClick(); }
         }
 
         List<Entry> list = tab == 0 ? servers : worlds;
-        int sel = tab == 0 ? selServer : selWorld;
-        float scroll = tab == 0 ? scrollS : scrollW;
-        float ly = y + 40, lh = 104, rowH = 26;
-        float maxScroll = Math.max(0, list.size() * rowH - lh);
-        scroll = Math.max(0, Math.min(maxScroll, scroll));
-        if (tab == 0) scrollS = scroll; else scrollW = scroll;
+        int sel = Math.max(0, Math.min(tab == 0 ? selServer : selWorld, list.size() - 1));
+        Entry cur = list.isEmpty() ? null : list.get(sel);
 
-        if (list.isEmpty()) {
+        // ── The chosen one, large ──
+        float hy = y + 46;
+        if (cur == null) {
             String a1 = tab == 0 ? "No servers yet" : worldsLoaded ? "No worlds yet" : "Loading worlds…";
-            String a2 = tab == 0 ? "Add one under All servers" : worldsLoaded ? "Create one under All worlds" : "";
-            textC(g, "§l" + a1, x + w / 2f, ly + 34, 1.25f, a(0xFFFFFFFF, al));
-            textC(g, a2, x + w / 2f, ly + 52, 1f, a(0xFF9FB0C8, al));
+            String a2 = tab == 0 ? "Add one and it shows up here" : worldsLoaded ? "Create one and it shows up here" : "";
+            textC(g, "§l" + a1, x + w / 2f, hy + 24, 1.5f, a(0xFFFFFFFF, al));
+            textC(g, a2, x + w / 2f, hy + 46, 1f, a(0xFF9FB0C8, al));
         } else {
-            g.enableScissor(Math.round(x + 6), Math.round(ly), Math.round(x + w - 6), Math.round(ly + lh));
-            try {
-                for (int i = 0; i < list.size(); i++) {
-                    float ry = ly + i * rowH - scroll;
-                    if (ry + rowH < ly || ry > ly + lh) continue;
-                    Entry e = list.get(i);
-                    boolean hov = !busy && !accountOpen && over(x + 8, Math.max(ry, ly), w - 16, Math.min(rowH, ly + lh - ry)) && my >= ly && my < ly + lh;
-                    float hv = ease("row" + tab + ":" + i, hov, 16f);
-                    float sv = ease("sel" + tab + ":" + i, i == sel, 16f);
-                    if (sv > 0.02f || hv > 0.02f) rect(g, x + 8, ry + 1, w - 16, rowH - 2, 4, a(0xFFFFFFFF, (0.08f * hv + 0.13f * sv) * al));
-                    if (sv > 0.02f) rect(g, x + 8, ry + 6 + (1 - sv) * 6, 2, (rowH - 12) * sv, 1, a(accent, al));
-                    icon(g, e, x + 15, ry + 3, 20, al);
-                    String line2 = e.sub;
-                    int line2Col = 0xFF9FB0C8;
-                    if (e.server != null) {
-                        com.iceymod.menu.ServerPing.Result ping = com.iceymod.menu.ServerPing.get(e.server.ip);
-                        if (e.icon == null && ping.icon != null) e.icon = MenuTextures.fromBytes(e.server.ip, ping.icon);
-                        if (ping.state == 1) { line2 = ping.online + " online  ·  " + ping.ms + " ms"; line2Col = 0xFF8FD8A8; }
-                        else if (ping.state == 2) line2 = "No answer";
-                        else line2 = e.title().equals(e.server.ip) ? "Checking…" : e.server.ip;
-                    }
-                    text(g, fit(e.title(), w - 60, 1f), x + 41, ry + 4, 1f, a(e.disabled ? 0xFF8C96A8 : 0xFFFFFFFF, al));
-                    text(g, fit(line2, w - 60, 1f), x + 41, ry + 14, 1f, a(line2Col, al));
-                    if (hov && clicked) {
-                        long nowMs = System.currentTimeMillis();
-                        boolean twice = lastRowIndex == i && nowMs - lastRowClick < 350;
-                        lastRowIndex = i; lastRowClick = nowMs;
-                        if (tab == 0) selServer = i; else selWorld = i;
-                        click();
-                        if (twice) play();
-                        swallowClick();
-                    }
-                }
-            } finally { g.disableScissor(); }
-            if (maxScroll > 0) {
-                float bar = Math.max(14, lh * lh / (list.size() * rowH));
-                rect(g, x + w - 6, ly + (lh - bar) * (scroll / maxScroll), 2, bar, 1, a(0x66FFFFFF, al));
+            float sv = ease("hero" + tab + ":" + sel, true, 9f);          // a newly chosen one settles in
+            float ha = al * (0.35f + 0.65f * sv), slideIn = (1f - sv) * 6f;
+            String status = cur.sub, motd = "";
+            int statusCol = 0xFF9FB0C8, dot = 0;
+            if (cur.server != null) {
+                com.iceymod.menu.ServerPing.Result ping = com.iceymod.menu.ServerPing.get(cur.server.ip);
+                if (cur.icon == null && ping.icon != null) cur.icon = MenuTextures.fromBytes(cur.server.ip, ping.icon);
+                if (ping.state == 1) { status = ping.online + " / " + ping.max + " online  ·  " + ping.ms + " ms"; statusCol = 0xFF8FD8A8; dot = 0xFF4ADE80; }
+                else if (ping.state == 2) { status = "No answer"; statusCol = 0xFFE0A070; dot = 0xFFE0705A; }
+                else status = "Checking…";
+                motd = ping.motd == null ? "" : ping.motd.replaceAll("§.", "").replaceAll("\\s+", " ").trim();
+            }
+            rect(g, x + 14, hy, 60, 60, 8, a(0x40000000, ha));
+            icon(g, cur, x + 16 + slideIn, hy + 2, 56, ha);
+            float nx = x + 84 + slideIn, nw = w - 84 - 14;
+            String title = cur.title();
+            float size = textW("§l" + title, 2f) <= nw ? 2f : 1.5f;
+            text(g, fit("§l" + title, nw, size), nx, hy + (size == 2f ? 3 : 6), size, a(cur.disabled ? 0xFF8C96A8 : 0xFFFFFFFF, ha));
+            String second = cur.server != null && !title.equals(cur.server.ip) ? cur.server.ip : "";
+            float sy2 = hy + 25;
+            if (!second.isEmpty()) { text(g, fit(second, nw, 1f), nx, sy2, 1f, a(0xFF9FB0C8, ha)); sy2 += 13; }
+            float stx = nx;
+            if (dot != 0) { rect(g, stx, sy2 + 2, 5, 5, 2, a(dot, ha)); stx += 9; }
+            text(g, fit(status, nw - (stx - nx), 1f), stx, sy2, 1f, a(statusCol, ha));
+            // What the server says about itself, two lines at most.
+            if (!motd.isEmpty()) {
+                List<String> lines = wrap(motd, w - 28);
+                for (int l = 0; l < lines.size() && l < 2; l++) text(g, l == 1 && lines.size() > 2 ? fit(lines.get(l) + " …", w - 28, 1f) : lines.get(l), x + 14, hy + 68 + l * 11, 1f, a(0xFFB8C4D6, ha));
             }
         }
 
-        // The big button
-        Entry cur = list.isEmpty() ? null : list.get(Math.min(sel, list.size() - 1));
-        float bx = x + 10, by = y + 152, bw = w - 20, bh = 30;
+        // ── The big button ──
+        float bx = x + 14, by = y + 142, bw = w - 28, bh = 36;
         boolean can = cur != null && !cur.disabled;
         boolean bh2 = can && !busy && !accountOpen && over(bx, by, bw, bh);
         float bv = ease("playbtn", bh2, 14f);
         float press = ease("playpress", bh2 && down, 30f);
-        int fill = can ? mix(accent, 0xFFFFFFFF, 0.14f * bv) : 0xFF3A4458;
-        rect(g, bx - bv + press, by - bv * 0.5f + press, bw + (bv - press) * 2, bh + (bv - press), 6, a(fill, al));
-        rect(g, bx + 1, by + 1, bw - 2, 9, 5, a(0x30FFFFFF, al * (can ? 1f : 0.3f)));
-        String label = cur == null ? (tab == 0 ? "Add a server" : "Create a world") : "Play " + cur.title();
-        textC(g, fit("§l" + label, bw - 16, 1.25f), bx + bw / 2f, by + 10, 1.25f, a(can ? 0xFF06101C : 0xFF9AA5B8, al));
+        int fill = can ? mix(0xFF000000 | accent, 0xFFFFFFFF, 0.14f * bv) : cur == null ? 0xFF000000 | accent : 0xFF3A4458;
+        rect(g, bx - bv + press, by - bv * 0.5f + press, bw + (bv - press) * 2, bh + (bv - press), 8, a(fill, al));
+        String label = cur == null ? (tab == 0 ? "Add a server" : "Create a world") : "PLAY";
+        int inkC = can || cur == null ? ink(accent) : 0xFF9AA5B8;
+        float lw0 = textW("§l" + label, 1.5f) + (cur != null && iconsUsable() ? 20 : 0), lx0 = bx + (bw - lw0) / 2f;
+        if (cur != null && iconsUsable()) { icon(g, Icons.PLAY, lx0 + 7, by + bh / 2f, 14, a(inkC, al)); lx0 += 20; }
+        text(g, "§l" + label, lx0, by + 12, 1.5f, a(inkC, al));
         if (bh2 && clicked) { click(); play(); swallowClick(); }
         if (cur == null && !busy && clicked && over(bx, by, bw, bh)) { click(); nav(tab == 0 ? 1 : 2); swallowClick(); }
 
+        // ── The others, as a row of icons: a click chooses, a double click plays ──
+        float ry = y + 190, tile = 30, gap = 6, rw = w - 28;
+        float maxScroll = Math.max(0, list.size() * (tile + gap) - gap - rw);
+        float scroll = Math.max(0, Math.min(maxScroll, tab == 0 ? scrollS : scrollW));
+        if (tab == 0) scrollS = scroll; else scrollW = scroll;
+        String tip = null; float tipX = 0;
+        g.enableScissor(Math.round(x + 14), Math.round(ry - 3), Math.round(x + 14 + rw), Math.round(ry + tile + 3));
+        try {
+            for (int i = 0; i < list.size(); i++) {
+                float ix = x + 14 + i * (tile + gap) - scroll;
+                if (ix + tile < x + 14 || ix > x + 14 + rw) continue;
+                Entry e = list.get(i);
+                if (e.server != null && e.icon == null) {
+                    com.iceymod.menu.ServerPing.Result ping = com.iceymod.menu.ServerPing.get(e.server.ip);
+                    if (ping.icon != null) e.icon = MenuTextures.fromBytes(e.server.ip, ping.icon);
+                }
+                boolean hov = !busy && !accountOpen && over(Math.max(ix, x + 14), ry, Math.min(tile, x + 14 + rw - ix), tile);
+                float hv = ease("tile" + tab + ":" + i, hov, 16f), sv = ease("sel" + tab + ":" + i, i == sel, 16f);
+                float grow = hv * 1.5f + sv * 1.5f;
+                icon(g, e, ix - grow, ry - grow, tile + 2 * grow, al * (0.62f + 0.38f * Math.max(hv, sv)));
+                if (sv > 0.02f) ring(g, ix - 2 - grow, ry - 2 - grow, tile + 4 + 2 * grow, tile + 4 + 2 * grow, 5, a(0xFF000000 | accent, al * sv));
+                if (hov) { tip = e.title(); tipX = ix + tile / 2f; }
+                if (hov && clicked) {
+                    long nowMs = System.currentTimeMillis();
+                    boolean twice = lastRowIndex == i && nowMs - lastRowClick < 350;
+                    lastRowIndex = i; lastRowClick = nowMs;
+                    if (tab == 0) selServer = i; else selWorld = i;
+                    click();
+                    if (twice) play();
+                    swallowClick();
+                }
+            }
+        } finally { g.disableScissor(); }
+        if (tip != null) {
+            float tw2 = textW(tip, 1f) + 12, px2 = Math.max(x + 4, Math.min(tipX - tw2 / 2f, x + w - tw2 - 4));
+            rect(g, px2, ry - 22, tw2, 15, 4, a(0xF00A0E1A, al));
+            text(g, tip, px2 + 6, ry - 18, 1f, a(0xFFFFFFFF, al));
+        }
+
         // Under it
-        text(g, list.size() + (tab == 0 ? " saved" : list.size() == 1 ? " world" : " worlds"), x + 12, y + 189, 1f, a(0xFF9FB0C8, al));
+        text(g, list.size() + (tab == 0 ? " saved" : list.size() == 1 ? " world" : " worlds") + (maxScroll > 0 ? "  ·  scroll for more" : ""), x + 14, y + h - 19, 1f, a(0xFF9FB0C8, al));
         String all = tab == 0 ? "All servers ›" : "All worlds ›";
         float lw = textW(all, 1f);
-        boolean lhv = !busy && !accountOpen && over(x + w - 12 - lw - 4, y + 184, lw + 8, 16);
+        boolean lhv = !busy && !accountOpen && over(x + w - 14 - lw - 4, y + h - 24, lw + 8, 16);
         float lv = ease("all", lhv, 14f);
-        text(g, all, x + w - 12 - lw, y + 189, 1f, a(mix(0xFFC3CEDF, accent, lv), al));
+        text(g, all, x + w - 14 - lw, y + h - 19, 1f, a(mix(0xFFC3CEDF, 0xFF000000 | accent, lv), al));
         if (lhv && clicked) { click(); nav(tab == 0 ? 1 : 2); swallowClick(); }
     }
 

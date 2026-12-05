@@ -39,7 +39,7 @@ public class IceyMod implements ClientModInitializer {
     public static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath(MOD_ID, "textures/gui/logo.png");
     public static final String KEY_CATEGORY = "key.categories.iceymod";
     /** Bumped with every release; shown in the log at start and at the bottom of the scene menu. */
-    public static final String BUILD = "v1.87.38";
+    public static final String BUILD = "v1.87.39";
 
     private static KeyMapping menuKey;
     private static KeyMapping replyKey;
@@ -56,6 +56,7 @@ public class IceyMod implements ClientModInitializer {
     private static KeyMapping freecamKey;
     private static KeyMapping biomeKey;
     private static KeyMapping leaderboardKey;
+    private static KeyMapping autoBreakKey;
 
     @Override
     public void onInitializeClient() {
@@ -98,6 +99,8 @@ public class IceyMod implements ClientModInitializer {
         // doesn't fall back to a stale `;` binding saved in older options.txt.
         // U since 1.87.23: N now switches the shaders on and off (set up by the launcher).
         leaderboardKey  = registerKey("key.iceymod.openboard",    InputConstants.KEY_U);
+
+        autoBreakKey    = registerKey("key.iceymod.autobreak",    InputConstants.UNKNOWN.getValue());
 
         replyKey = registerKey("key.iceymod.reply", InputConstants.KEY_O);
 
@@ -169,6 +172,15 @@ public class IceyMod implements ClientModInitializer {
             while (wasPressed(toggleBrightKey)) {
                 HudModule m = findModule("fullbright");
                 if (m != null) m.toggle();
+            }
+            while (wasPressed(autoBreakKey)) {
+                HudModule m = findModule("autobreak");
+                if (m != null) {
+                    m.toggle();
+                    HudManager.save();
+                    if (client.player != null) Chat.message(net.minecraft.network.chat.Component.literal(
+                            "\u00A7b[Icey] " + (m.isEnabled() ? "\u00A7aAuto Break ON" : "\u00A77Auto Break off")), true);
+                }
             }
             while (wasPressed(toggleTotemKey)) {
                 HudModule m = findModule("autototem");

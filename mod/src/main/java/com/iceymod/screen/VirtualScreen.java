@@ -132,6 +132,20 @@ abstract class VirtualScreen extends IceyScreen {
             g.drawString(this.font, UiFont.icon(c), 0, 0, color, false);
         } finally { g.pose().popMatrix(); }
     }
+    /** A module's icon: the item it is about when there is one, else its line icon. */
+    protected void moduleIcon(Gfx g, String moduleId, float cx, float cy, float size, int color) {
+        net.minecraft.world.item.ItemStack st = null;
+        try { st = Icons.item(moduleId); } catch (Throwable ignored) {}
+        if (st == null || (color >>> 24) < 200) { icon(g, Icons.of(moduleId), cx, cy, size, color); return; }
+        float k = size / 16f;
+        g.pose().pushMatrix();
+        try {
+            g.pose().translate(cx - size / 2f, cy - size / 2f);
+            g.pose().scale(k, k);
+            g.renderItem(st, 0, 0);
+        } catch (Throwable ignored) {
+        } finally { g.pose().popMatrix(); }
+    }
     protected boolean iconsUsable() { return UiFont.iconsUsable(this.font); }
 
     // ── Shapes (rounded ones come from the glass sprites) ──
@@ -197,6 +211,9 @@ abstract class VirtualScreen extends IceyScreen {
         orbitYaw += (((mx / VW) - 0.5f) * -11f + sway - orbitYaw) * k;
         orbitPitch += (((my / VH) - 0.5f) * 3.6f - orbitPitch) * k;
         if (scene == null || model == null) { g.fill(0, 0, VW, VH, 0xFF0A0F1C); return; }
+        // The time of day moves on: the sky and the players follow every frame, the place is repainted in small steps.
+        scene = Scenes.now(model.scene);
+        model.light(scene, scene.stamp);
         // A very wide window sees no more to the sides than the model has: it gets a closer picture instead.
         model.bounds(0, 0, VW, VH);
         model.view(orbitYaw + extraYaw, orbitPitch, model.focalFor(Math.max(VH, VW / 1.95f)) * zoom, VW / 2f, VH / 2f);
@@ -208,6 +225,7 @@ abstract class VirtualScreen extends IceyScreen {
             g.fill(0, horizon * i / bands, VW, horizon * (i + 1) / bands, mix(0xFF000000 | scene.skyTop, 0xFF000000 | scene.skyBottom, t * (2f - t)));
         }
         if (horizon < VH) g.fill(0, horizon, VW, VH, 0xFF000000 | scene.skyBottom);
+        if (scene.night > 0.04f && !scene.raining && !scene.snowing) stars(g, horizon, extraYaw, scene.night * alpha);
         g.nextStratum();
         if (blurAll) {
             model.draw(g, 0, 0, VW, VH, alpha);
@@ -250,6 +268,26 @@ abstract class VirtualScreen extends IceyScreen {
                 if (x < GW) clipped(g, x, prev, GW, y, alpha);
             }
             prev = y;
+        }
+    }
+
+    /** Stars over the horizon: they stay where they are in the sky while the camera turns, and twinkle a little. */
+    private void stars(Gfx g, int horizon, float extraYaw, float alpha) {
+        float perDegree = model.focalFor(Math.max(VH, VW / 1.95f)) * 0.01745f;
+        float sx = -(orbitYaw + extraYaw) * perDegree, sy = orbitPitch * perDegree;
+        float tt = (System.currentTimeMillis() % 1000000L) / 1000f;
+        float span = VW + 80;
+        for (int i = 0; i < 110; i++) {
+            float seed = i * 9.173f;
+            float fx = (float) ((Math.sin(seed) * 43758.5453) % 1.0); if (fx < 0) fx += 1;
+            float fy = (float) ((Math.sin(seed * 1.31f) * 24634.6345) % 1.0); if (fy < 0) fy += 1;
+            float x = ((fx * span + sx) % span + span) % span - 40;
+            float y = fy * fy * (horizon + 30) - 20 + sy;
+            if (y < 0 || y >= horizon - 2) continue;
+            float tw = 0.72f + 0.28f * (float) Math.sin(tt * (0.7f + (i % 5) * 0.23f) + i);
+            float low = 1f - 0.75f * (y / horizon);                       // fewer and fainter towards the horizon
+            int size = i % 9 == 0 ? 2 : 1;
+            g.fill(Math.round(x), Math.round(y), Math.round(x) + size, Math.round(y) + size, a(i % 7 == 0 ? 0xFFCFE0FF : 0xFFFFFFFF, alpha * tw * low * (0.5f + (i % 4) * 0.16f)));
         }
     }
 

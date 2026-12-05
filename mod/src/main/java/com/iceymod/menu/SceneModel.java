@@ -97,18 +97,20 @@ public final class SceneModel {
             m.cam = new float[n * 13]; m.sub = new byte[n]; m.keys = new long[n];
             // Every face gets its own square of the picture, with its light painted in.
             int cols = n <= 4096 ? 64 : 128;
+            m.cols = cols; m.tiles = tiles;
             m.atlasW = cols * TILE;
             m.atlasH = Math.max(TILE, Integer.highestOneBit(Math.max(1, ((n + cols - 1) / cols) * TILE - 1)) << 1);
-            NativeImage img = new NativeImage(m.atlasW, m.atlasH, true);
+            m.fSrc = new int[n]; m.fU = new int[n]; m.fV = new int[n]; m.fSw = new int[n]; m.fSh = new int[n]; m.fTint = new int[n];
+            m.fSky = new int[n]; m.fBlk = new int[n]; m.fEmit = new int[n]; m.fAo = new int[n]; m.fSun = new int[n];
+            m.fNdl = new float[n]; m.fDist = new float[n];
             // Where the camera is at rest (for the haze).
             m.view(0, 0, 100, 0, 0);
             float c0x = m.camX, c0y = m.camY, c0z = m.camZ;
-            float[][] base = new float[4][3], sunL = new float[4][3];
-            float[] grid = new float[16];
             int i = 0;
             for (JsonElement e : q) {
                 JsonArray a = e.getAsJsonArray();
-                Tex src = tiles[Math.max(0, Math.min(tiles.length - 1, a.get(0).getAsInt()))];
+                int srcIdx = Math.max(0, Math.min(tiles.length - 1, a.get(0).getAsInt()));
+                Tex src = tiles[srcIdx];
                 if (src == null) continue;                    // a texture this game version does not have: leave the face out
                 m.px[i] = a.get(1).getAsFloat(); m.py[i] = a.get(2).getAsFloat(); m.pz[i] = a.get(3).getAsFloat();
                 m.ux[i] = a.get(4).getAsFloat(); m.uy[i] = a.get(5).getAsFloat(); m.uz[i] = a.get(6).getAsFloat();
@@ -116,86 +118,151 @@ public final class SceneModel {
                 m.flags[i] = a.get(19).getAsInt();
                 // Where the face's picture is in its texture: block textures count in sixteenths, mob textures in their own pixels.
                 boolean whole = (m.flags[i] & 8) != 0;
-                float unit = whole ? 1f : src.w / 16f;
                 int u = Math.max(0, Math.min(whole ? src.w - 1 : 15, a.get(10).getAsInt())), v = Math.max(0, Math.min(whole ? src.h - 1 : 15, a.get(11).getAsInt()));
                 int sw = Math.max(1, Math.min((whole ? src.w : 16) - u, a.get(12).getAsInt())), sh = Math.max(1, Math.min((whole ? src.h : 16) - v, a.get(13).getAsInt()));
-                int w = Math.min(TILE, sw), h = Math.min(TILE, sh);
-                int tint = a.get(14).getAsInt();
-                int sky = a.get(15).getAsInt(), blk = a.get(16).getAsInt(), emit = a.get(17).getAsInt();
+                m.fSrc[i] = srcIdx; m.fU[i] = u; m.fV[i] = v; m.fSw[i] = sw; m.fSh[i] = sh;
+                m.fTint[i] = a.get(14).getAsInt();
+                m.fSky[i] = a.get(15).getAsInt(); m.fBlk[i] = a.get(16).getAsInt(); m.fEmit[i] = a.get(17).getAsInt();
                 int face = Math.max(0, Math.min(5, a.get(18).getAsInt()));
-                int aoBits = a.size() > 20 ? a.get(20).getAsInt() : 0, sunBits = a.size() > 21 ? a.get(21).getAsInt() : 15;
-                boolean thin = (m.flags[i] & 1) != 0, water = (m.flags[i] & 2) != 0, flat = (m.flags[i] & 4) != 0, fill = (m.flags[i] & 64) != 0;
+                m.fAo[i] = a.size() > 20 ? a.get(20).getAsInt() : 0; m.fSun[i] = a.size() > 21 ? a.get(21).getAsInt() : 15;
+                boolean thin = (m.flags[i] & 1) != 0, flat = (m.flags[i] & 4) != 0;
                 if ((m.flags[i] & 16) != 0 && a.size() > 24) { m.nx[i] = a.get(22).getAsFloat(); m.ny[i] = a.get(23).getAsFloat(); m.nz[i] = a.get(24).getAsFloat(); }
                 else { m.nx[i] = NORMAL[face][0]; m.ny[i] = NORMAL[face][1]; m.nz[i] = NORMAL[face][2]; }
-                float ndl = thin || flat ? 0.62f : Math.max(0f, m.nx[i] * lx + m.ny[i] * ly + m.nz[i] * lz);
-                for (int k = 0; k < 4; k++) corner(scene, base[k], sunL[k], sky, blk, emit, ndl, AO[(aoBits >> (k * 2)) & 3]);
-                // Where the sun reaches: sixteen spots across the face (older files: its four corners).
-                if ((m.flags[i] & 32) != 0) for (int k = 0; k < 16; k++) grid[k] = ((sunBits >> k) & 1) != 0 ? 1f : 0f;
-                else for (int k = 0; k < 16; k++) grid[k] = ((sunBits >> (((k & 3) >= 2 ? 1 : 0) | ((k >> 2) >= 2 ? 2 : 0))) & 1) != 0 ? 1f : 0f;
+                m.fNdl[i] = thin || flat ? 0.62f : Math.max(0f, m.nx[i] * lx + m.ny[i] * ly + m.nz[i] * lz);
                 m.cx[i] = m.px[i] + (m.ux[i] + m.vx[i]) * 0.5f; m.cy[i] = m.py[i] + (m.uy[i] + m.vy[i]) * 0.5f; m.cz[i] = m.pz[i] + (m.uz[i] + m.vz[i]) * 0.5f;
-                // Haze: further from the camera, closer to the colour of the air.
                 float ddx = m.cx[i] - c0x, ddy = m.cy[i] - c0y, ddz = m.cz[i] - c0z;
-                float d = (float) Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-                float fogT = (d - scene.fogStart) / (scene.fogEnd - scene.fogStart);
-                fogT = fogT < 0 ? 0 : fogT > 1 ? 1 : fogT;
-                fogT = fogT * fogT * (3 - 2 * fogT) * scene.fogMax;
-                int fr = (scene.fog >> 16) & 0xFF, fg = (scene.fog >> 8) & 0xFF, fb = scene.fog & 0xFF;
-                int tr = (tint >> 16) & 0xFF, tg = (tint >> 8) & 0xFF, tb = tint & 0xFF;
-                int ox = (i % cols) * TILE, oy = (i / cols) * TILE;
-                // Leaves are drawn solid: what shows through their holes is the dark inside of the tree.
-                int holeR = 0, holeG = 0, holeB = 0;
-                if (fill) {
-                    long sr = 0, sg = 0, sb = 0; int cnt = 0;
-                    for (int t2 = 0; t2 < src.px.length; t2++) { int p = src.px[t2]; if ((p >>> 24) > 40) { sr += (p >> 16) & 0xFF; sg += (p >> 8) & 0xFF; sb += p & 0xFF; cnt++; } }
-                    if (cnt > 0) { holeR = (int) (sr / cnt * 0.52f); holeG = (int) (sg / cnt * 0.52f); holeB = (int) (sb / cnt * 0.52f); }
-                }
-                for (int y = 0; y < h; y++) {
-                    float fy = (y + 0.5f) / h;
-                    for (int x = 0; x < w; x++) {
-                        float fx = (x + 0.5f) / w;
-                        int sxp = Math.min(src.w - 1, (int) ((u + (x + 0.5f) * sw / w) * unit)), syp = Math.min(src.h - 1, (int) ((v + (y + 0.5f) * sh / h) * unit));
-                        int p = src.px[syp * src.w + sxp];
-                        int al = p >>> 24;
-                        if (al < 26) {
-                            if (!fill) { img.setPixel(ox + x, oy + y, 0); continue; }
-                            p = 0xFF000000 | (holeR << 16) | (holeG << 8) | holeB; al = 255;
-                        } else if (fill) al = 255;
-                        // Water, ice and tinted glass are drawn solid, a little darker the more see-through they are (the depth
-                        // behind them). Drawn see-through, the places where two pieces of a face overlap would add up to stripes.
-                        float depth = 1f;
-                        if (al < 255 || water) { depth = 0.45f + 0.55f * (water ? Math.min(al, 200) : al) / 255f; al = 255; }
-                        float w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-                        // How much sun this spot gets: between the four nearest of the sixteen samples.
-                        float gx = Math.max(0f, Math.min(3f, fx * 4f - 0.5f)), gy = Math.max(0f, Math.min(3f, fy * 4f - 0.5f));
-                        int gx0 = Math.min(2, (int) gx), gy0 = Math.min(2, (int) gy);
-                        float tx = gx - gx0, ty = gy - gy0;
-                        float sun = (grid[gy0 * 4 + gx0] * (1 - tx) + grid[gy0 * 4 + gx0 + 1] * tx) * (1 - ty) + (grid[gy0 * 4 + 4 + gx0] * (1 - tx) + grid[gy0 * 4 + 5 + gx0] * tx) * ty;
-                        sun = sun * sun * (3 - 2 * sun);
-                        float lr = base[0][0] * w00 + base[1][0] * w10 + base[2][0] * w01 + base[3][0] * w11 + sun * (sunL[0][0] * w00 + sunL[1][0] * w10 + sunL[2][0] * w01 + sunL[3][0] * w11);
-                        float lg = base[0][1] * w00 + base[1][1] * w10 + base[2][1] * w01 + base[3][1] * w11 + sun * (sunL[0][1] * w00 + sunL[1][1] * w10 + sunL[2][1] * w01 + sunL[3][1] * w11);
-                        float lb = base[0][2] * w00 + base[1][2] * w10 + base[2][2] * w01 + base[3][2] * w11 + sun * (sunL[0][2] * w00 + sunL[1][2] * w10 + sunL[2][2] * w01 + sunL[3][2] * w11);
-                        if (emit >= 10) { lr = Math.max(lr, 1.05f); lg = Math.max(lg, 0.95f); lb = Math.max(lb, 0.78f); }
-                        float r = grade(((p >> 16) & 0xFF) * tr / 65025f * lr * depth), g = grade(((p >> 8) & 0xFF) * tg / 65025f * lg * depth), b = grade((p & 0xFF) * tb / 65025f * lb * depth);
-                        // A little more colour, the way a shader pack's picture has it.
-                        float lum = 0.299f * r + 0.587f * g + 0.114f * b;
-                        r = lum + (r - lum) * SATURATION; g = lum + (g - lum) * SATURATION; b = lum + (b - lum) * SATURATION;
-                        r = r * 255f; g = g * 255f; b = b * 255f;
-                        r += (fr - r) * fogT; g += (fg - g) * fogT; b += (fb - b) * fogT;
-                        int R = r > 255 ? 255 : r < 0 ? 0 : Math.round(r), G = g > 255 ? 255 : g < 0 ? 0 : Math.round(g), B = b > 255 ? 255 : b < 0 ? 0 : Math.round(b);
-                        img.setPixel(ox + x, oy + y, (al << 24) | (R << 16) | (G << 8) | B);
-                    }
-                }
-                m.tu[i] = ox; m.tv[i] = oy; m.tw[i] = w; m.th[i] = h;
+                m.fDist[i] = (float) Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+                m.tu[i] = (i % cols) * TILE; m.tv[i] = (i / cols) * TILE; m.tw[i] = Math.min(TILE, sw); m.th[i] = Math.min(TILE, sh);
                 i++;
             }
             m.n = i;
+            m.buf = new int[m.atlasW * m.atlasH];
+            m.bake(scene, m.buf);
+            m.img = new NativeImage(m.atlasW, m.atlasH, true);
+            m.copy();
             m.atlas = Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "menu/atlas/" + scene.id);
-            mc.getTextureManager().register(m.atlas, new DynamicTexture(() -> "icey scene " + scene.id, img));
+            m.tex = new DynamicTexture(() -> "icey scene " + scene.id, m.img);
+            mc.getTextureManager().register(m.atlas, m.tex);
             m.ready = m.n > 0;
             return m.ready ? m : null;
         } catch (Throwable t) {
             System.out.println("[IceyMod] scene model " + scene.id + " not read: " + t);
             return null;
+        }
+    }
+
+    // What every face needs to be lit again (the time of day changes while the menu is open).
+    private Tex[] tiles;
+    private int cols;
+    private int[] fSrc, fU, fV, fSw, fSh, fTint, fSky, fBlk, fEmit, fAo, fSun;
+    private float[] fNdl, fDist;
+    private int[] buf;
+    private NativeImage img;
+    private DynamicTexture tex;
+    private volatile boolean baking, fresh;
+    private float litStamp = Float.NaN;
+    private static final java.util.concurrent.ExecutorService BAKER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Icey menu light");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
+    /**
+     * Asks for the place under this light (the same place at another time of day). Call it every frame: the
+     * picture is painted on a background thread and swapped in when it is done; {@code stamp} says which
+     * light it is, and nothing happens while it stays the same.
+     */
+    public void light(Scenes.Scene s, float stamp) {
+        if (!ready || buf == null) return;
+        try {
+            if (fresh) { fresh = false; copy(); tex.upload(); }
+        } catch (Throwable t) { buf = null; return; }
+        if (baking || stamp == litStamp) return;
+        litStamp = stamp; baking = true;
+        BAKER.execute(() -> {
+            try { bake(s, buf); fresh = true; } catch (Throwable ignored) {} finally { baking = false; }
+        });
+    }
+
+    /** The painted picture goes into the texture's own memory (the rows in use). */
+    private void copy() {
+        int rows = Math.min(atlasH, ((n + cols - 1) / cols) * TILE);
+        for (int y = 0; y < rows; y++) {
+            int o = y * atlasW;
+            for (int x = 0; x < atlasW; x++) img.setPixel(x, y, buf[o + x]);
+        }
+    }
+
+    /** Paints every face's square under the light of {@code scene}: ARGB, row by row, into {@code out}. */
+    private void bake(Scenes.Scene scene, int[] out) {
+        float[][] base = new float[4][3], sunL = new float[4][3];
+        float[] grid = new float[16];
+        int fr = (scene.fog >> 16) & 0xFF, fg = (scene.fog >> 8) & 0xFF, fb = scene.fog & 0xFF;
+        for (int i = 0; i < n; i++) {
+            Tex src = tiles[fSrc[i]];
+            boolean whole = (flags[i] & 8) != 0;
+            float unit = whole ? 1f : src.w / 16f;
+            int u = fU[i], v = fV[i], sw = fSw[i], sh = fSh[i], w = tw[i], h = th[i];
+            int tint = fTint[i], emit = fEmit[i], aoBits = fAo[i], sunBits = fSun[i];
+            boolean water = (flags[i] & 2) != 0, fill = (flags[i] & 64) != 0;
+            for (int k = 0; k < 4; k++) corner(scene, base[k], sunL[k], fSky[i], fBlk[i], emit, fNdl[i], AO[(aoBits >> (k * 2)) & 3]);
+            // Where the sun reaches: sixteen spots across the face (older files: its four corners).
+            if ((flags[i] & 32) != 0) for (int k = 0; k < 16; k++) grid[k] = ((sunBits >> k) & 1) != 0 ? 1f : 0f;
+            else for (int k = 0; k < 16; k++) grid[k] = ((sunBits >> (((k & 3) >= 2 ? 1 : 0) | ((k >> 2) >= 2 ? 2 : 0))) & 1) != 0 ? 1f : 0f;
+            // Haze: further from the camera, closer to the colour of the air.
+            float fogT = (fDist[i] - scene.fogStart) / (scene.fogEnd - scene.fogStart);
+            fogT = fogT < 0 ? 0 : fogT > 1 ? 1 : fogT;
+            fogT = fogT * fogT * (3 - 2 * fogT) * scene.fogMax;
+            int tr = (tint >> 16) & 0xFF, tg = (tint >> 8) & 0xFF, tb = tint & 0xFF;
+            int ox = tu[i], oy = tv[i];
+            // Leaves are drawn solid: what shows through their holes is the dark inside of the tree.
+            int holeR = 0, holeG = 0, holeB = 0;
+            if (fill) {
+                if (src.hole < 0) {
+                    long sr = 0, sg = 0, sb = 0; int cnt = 0;
+                    for (int t2 = 0; t2 < src.px.length; t2++) { int p = src.px[t2]; if ((p >>> 24) > 40) { sr += (p >> 16) & 0xFF; sg += (p >> 8) & 0xFF; sb += p & 0xFF; cnt++; } }
+                    src.hole = cnt > 0 ? ((int) (sr / cnt * 0.52f) << 16) | ((int) (sg / cnt * 0.52f) << 8) | (int) (sb / cnt * 0.52f) : 0;
+                }
+                holeR = (src.hole >> 16) & 0xFF; holeG = (src.hole >> 8) & 0xFF; holeB = src.hole & 0xFF;
+            }
+            for (int y = 0; y < h; y++) {
+                float fy = (y + 0.5f) / h;
+                int row = (oy + y) * atlasW + ox;
+                for (int x = 0; x < w; x++) {
+                    float fx = (x + 0.5f) / w;
+                    int sxp = Math.min(src.w - 1, (int) ((u + (x + 0.5f) * sw / w) * unit)), syp = Math.min(src.h - 1, (int) ((v + (y + 0.5f) * sh / h) * unit));
+                    int p = src.px[syp * src.w + sxp];
+                    int al = p >>> 24;
+                    if (al < 26) {
+                        if (!fill) { out[row + x] = 0; continue; }
+                        p = 0xFF000000 | (holeR << 16) | (holeG << 8) | holeB; al = 255;
+                    } else if (fill) al = 255;
+                    // Water, ice and tinted glass are drawn solid, a little darker the more see-through they are (the depth
+                    // behind them). Drawn see-through, the places where two pieces of a face overlap would add up to stripes.
+                    float depth = 1f;
+                    if (al < 255 || water) { depth = 0.45f + 0.55f * (water ? Math.min(al, 200) : al) / 255f; al = 255; }
+                    float w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+                    // How much sun this spot gets: between the four nearest of the sixteen samples.
+                    float gx = Math.max(0f, Math.min(3f, fx * 4f - 0.5f)), gy = Math.max(0f, Math.min(3f, fy * 4f - 0.5f));
+                    int gx0 = Math.min(2, (int) gx), gy0 = Math.min(2, (int) gy);
+                    float tx = gx - gx0, ty = gy - gy0;
+                    float sun = (grid[gy0 * 4 + gx0] * (1 - tx) + grid[gy0 * 4 + gx0 + 1] * tx) * (1 - ty) + (grid[gy0 * 4 + 4 + gx0] * (1 - tx) + grid[gy0 * 4 + 5 + gx0] * tx) * ty;
+                    sun = sun * sun * (3 - 2 * sun);
+                    float lr = base[0][0] * w00 + base[1][0] * w10 + base[2][0] * w01 + base[3][0] * w11 + sun * (sunL[0][0] * w00 + sunL[1][0] * w10 + sunL[2][0] * w01 + sunL[3][0] * w11);
+                    float lg = base[0][1] * w00 + base[1][1] * w10 + base[2][1] * w01 + base[3][1] * w11 + sun * (sunL[0][1] * w00 + sunL[1][1] * w10 + sunL[2][1] * w01 + sunL[3][1] * w11);
+                    float lb = base[0][2] * w00 + base[1][2] * w10 + base[2][2] * w01 + base[3][2] * w11 + sun * (sunL[0][2] * w00 + sunL[1][2] * w10 + sunL[2][2] * w01 + sunL[3][2] * w11);
+                    if (emit >= 10) { lr = Math.max(lr, 1.05f); lg = Math.max(lg, 0.95f); lb = Math.max(lb, 0.78f); }
+                    float r = grade(((p >> 16) & 0xFF) * tr / 65025f * lr * depth), g = grade(((p >> 8) & 0xFF) * tg / 65025f * lg * depth), b = grade((p & 0xFF) * tb / 65025f * lb * depth);
+                    // A little more colour, the way a shader pack's picture has it.
+                    float lum = 0.299f * r + 0.587f * g + 0.114f * b;
+                    r = lum + (r - lum) * SATURATION; g = lum + (g - lum) * SATURATION; b = lum + (b - lum) * SATURATION;
+                    r = r * 255f; g = g * 255f; b = b * 255f;
+                    r += (fr - r) * fogT; g += (fg - g) * fogT; b += (fb - b) * fogT;
+                    int R = r > 255 ? 255 : r < 0 ? 0 : Math.round(r), G = g > 255 ? 255 : g < 0 ? 0 : Math.round(g), B = b > 255 ? 255 : b < 0 ? 0 : Math.round(b);
+                    out[row + x] = (al << 24) | (R << 16) | (G << 8) | B;
+                }
+            }
         }
     }
 
@@ -231,6 +298,8 @@ public final class SceneModel {
 
     private static final class Tex {
         int[] px; int w, h;
+        /** The dark colour seen through the holes of leaves (worked out when first needed). */
+        int hole = -1;
     }
 
     /**

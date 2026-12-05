@@ -358,7 +358,7 @@ public class CardMenuScreen extends VirtualScreen {
         // The icon, in the middle of what is above the bar.
         float iy = y + (h - BAR_H) / 2f + 1;
         int iconInk = mix(mix(0xFF8E9AB2, 0xFFD6DEEC, hv), 0xFFFFFFFF, k);
-        if (iconsUsable()) icon(g, Icons.of(m.getId()), x + w / 2f, iy - hv * 1.5f, 26 + hv * 2f, a(iconInk, in));
+        if (iconsUsable()) moduleIcon(g, m.getId(), x + w / 2f, iy - hv * 1.5f, 26 + hv * 2f, a(iconInk, in));
         else textC(g, "§l" + m.getName().substring(0, 1).toUpperCase(), x + w / 2f, iy - 8, 2f, a(iconInk, in));
 
         // On or off, top right.
@@ -379,11 +379,11 @@ public class CardMenuScreen extends VirtualScreen {
         if (clicked) {
             click();
             swallowClick();
-            if (gear) { HudManager.save(); MC.setScreen(minecraft, new ModuleSettingsScreen(m, this)); }
+            if (gear) { HudManager.save(); MC.setScreen(minecraft, new HudEditScreen(this, m)); }
             else { m.toggle(); HudManager.save(); }
         } else if (rightClicked) {
             rightClicked = false;
-            if (hasSettings) { click(); HudManager.save(); MC.setScreen(minecraft, new ModuleSettingsScreen(m, this)); }
+            if (hasSettings) { click(); HudManager.save(); MC.setScreen(minecraft, new HudEditScreen(this, m)); }
         }
     }
 

@@ -34,7 +34,7 @@ final class ServersPage {
     void scroll(float step) { scroll -= step; }
 
     /** How tall the pane wants to be for what is on this page. */
-    float wantH() { return form != 0 ? 300 : s.servers.isEmpty() ? 250 : 63 + s.servers.size() * 52 + 12; }
+    float wantH() { return form != 0 ? 300 : s.servers.isEmpty() ? 250 : 63 + s.servers.size() * 66 + 12; }
 
     private void openForm(int kind, ServerData d) {
         form = kind; editing = d;
@@ -101,7 +101,7 @@ final class ServersPage {
 
         if (form != 0) { form(g, x, y + 58, w, h - 58, al, accent, delta); return; }
 
-        float top = y + 63, bottom = y + h - 10, rowH = 52;
+        float top = y + 63, bottom = y + h - 10, rowH = 66;
         float max = Math.max(0, list.size() * rowH - (bottom - top));
         scroll = Math.max(0, Math.min(max, scroll));
         if (list.isEmpty()) {
@@ -125,11 +125,12 @@ final class ServersPage {
                 s.ring(g, x + 12, ry, w - 24, rowH - 6, 8, SceneMenuScreen.a(SceneMenuScreen.mix(0x1CFFFFFF, 0x55FFFFFF, hv), al));
                 ServerPing.Result ping = ServerPing.get(e.server.ip);
                 if (e.icon == null && ping.icon != null) e.icon = MenuTextures.fromBytes(e.server.ip, ping.icon);
-                s.icon(g, e, x + 20, ry + 7, 32, al);
+                s.rect(g, x + 20, ry + 7, 46, 46, 8, SceneMenuScreen.a(0x40000000, al));
+                s.icon(g, e, x + 21, ry + 8, 44, al);
                 float right = x + w - 22, mid = ry + (rowH - 6) / 2f;
                 if (confirmDelete == e.server) {
-                    s.text(g, "§l" + s.fit(e.title(), w - 330, 1f), x + 62, mid - 11, 1f, SceneMenuScreen.a(0xFFFFFFFF, al));
-                    s.text(g, "Remove this server from the list?", x + 62, mid + 2, 1f, SceneMenuScreen.a(0xFFF0A878, al));
+                    s.text(g, "§l" + s.fit(e.title(), w - 350, 1.25f), x + 78, mid - 13, 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
+                    s.text(g, "Remove this server from the list?", x + 78, mid + 4, 1f, SceneMenuScreen.a(0xFFF0A878, al));
                     float rw = s.buttonW(Icons.TRASH, "Remove"), kw = s.buttonW((char) 0, "Keep");
                     if (s.button(g, right - rw, mid - 12, rw, 24, Icons.TRASH, "Remove", 2, al)) { delete(e.server); return; }
                     if (s.button(g, right - rw - 8 - kw, mid - 12, kw, 24, (char) 0, "Keep", 0, al)) confirmDelete = null;
@@ -137,13 +138,13 @@ final class ServersPage {
                 }
                 // From the right: Join, edit and remove (plain until the mouse is on the row), then how the server is doing.
                 float jw = s.buttonW(Icons.PLAY, "Join");
-                if (s.button(g, right - jw, mid - 12, jw, 24, Icons.PLAY, "Join", hv > 0.5f ? 1 : 0, al)) { s.join(e.server); return; }
+                if (s.button(g, right - jw, mid - 12, jw, 24, Icons.PLAY, "Join", 1, al)) { s.join(e.server); return; }
                 float bx = right - jw - 8;
-                if (s.iconButton(g, bx - 24, mid - 12, 24, Icons.TRASH, "Remove", true, 0.35f + 0.65f * hv, al)) { confirmDelete = e.server; }
-                if (s.iconButton(g, bx - 24 - 4 - 24, mid - 12, 24, Icons.PENCIL, "Edit", false, 0.35f + 0.65f * hv, al)) { openForm(2, e.server); return; }
+                if (s.iconButton(g, bx - 24, mid - 12, 24, Icons.TRASH, "Remove", true, 0.15f + 0.85f * hv, al)) { confirmDelete = e.server; }
+                if (s.iconButton(g, bx - 24 - 4 - 24, mid - 12, 24, Icons.PENCIL, "Edit", false, 0.15f + 0.85f * hv, al)) { openForm(2, e.server); return; }
                 float statusRight = bx - 24 - 4 - 24 - 14;
                 int col = ping.state == 1 ? (ping.ms < 80 ? 0xFF4ADE80 : ping.ms < 180 ? 0xFFE8C860 : 0xFFF08A7A) : ping.state == 2 ? 0xFFF08A7A : 0xFF9FB0C8;
-                String line1 = ping.state == 0 ? "Checking…" : ping.state == 2 ? "No answer" : ping.online + " / " + ping.max;
+                String line1 = ping.state == 0 ? "Checking…" : ping.state == 2 ? "No answer" : "§l" + ping.online + " online";
                 String line2 = ping.state == 1 ? ping.ms + " ms" : "";
                 float sw = 0;
                 if (w > 430) {
@@ -151,10 +152,13 @@ final class ServersPage {
                     s.textR(g, line1, statusRight, line2.isEmpty() ? mid - 4 : mid - 11, 1f, SceneMenuScreen.a(ping.state == 1 ? 0xFFFFFFFF : col, al));
                     if (!line2.isEmpty()) s.textR(g, line2, statusRight, mid + 2, 1f, SceneMenuScreen.a(col, al));
                 }
-                float tw = statusRight - sw - 12 - (x + 62);
-                s.text(g, "§l" + s.fit(e.title(), tw, 1f), x + 62, mid - 11, 1f, SceneMenuScreen.a(0xFFFFFFFF, al));
-                String sub = ping.state == 1 && !ping.motd.isEmpty() ? ping.motd : e.server.ip;
-                s.text(g, s.fit(sub, tw, 1f), x + 62, mid + 2, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
+                float tw = statusRight - sw - 12 - (x + 78);
+                String motd = ping.state == 1 && ping.motd != null ? ping.motd.replaceAll("§.", "").replaceAll("\\s+", " ").trim() : "";
+                boolean named = !e.title().equals(e.server.ip);
+                boolean three = !motd.isEmpty() && named;
+                s.text(g, "§l" + s.fit(e.title(), tw, 1.25f), x + 78, mid - (three ? 19 : 13), 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
+                s.text(g, s.fit(motd.isEmpty() ? (named ? e.server.ip : "Saved server") : motd, tw, 1f), x + 78, mid + (three ? -3 : 4), 1f, SceneMenuScreen.a(0xFFB8C4D6, al));
+                if (three) s.text(g, s.fit(e.server.ip, tw, 1f), x + 78, mid + 9, 1f, SceneMenuScreen.a(0xFF7F8CA3, al));
                 if (hov && s.clicked) {
                     long now = System.currentTimeMillis();
                     if (lastIndex == i && now - lastClick < 350) { s.click(); s.join(e.server); return; }

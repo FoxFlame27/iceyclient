@@ -108,6 +108,9 @@ public class HudManager {
         modules.add(new AntiAFKModule());
         modules.add(new AutoTotemModule());
         modules.add(new SafeWalkModule());
+        modules.add(new AutoDropModule());
+        modules.add(new AutoBreakModule());
+        modules.add(new ItemPhysicsModule());
         // Optimization modules (invisible, enabled by default)
         modules.add(new FpsBoostParticlesModule());
         modules.add(new FpsBoostCloudsModule());

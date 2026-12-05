@@ -51,10 +51,10 @@ public class PanelMenuScreen extends IceyScreen {
             "bedcoords", "biomelocator", "structurelocator", "waypoints", "chunk", "nethercoords",
             "lookat", "hostilecount", "nearesthostile", "mobkills", "blocksmined", "distwalked",
             "hitboxes", "itemglow", "biome", "weather", "worldtime", "daycounter", "entitycount",
-            "blockunder");
+            "blockunder", "itemphysics");
     private static final Set<String> PLAYER_IDS = Set.of(
             "zoom", "perspective", "freelook", "freecam", "fullbright", "autosprint", "autorespawn",
-            "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "automaceswap", "autototem");
+            "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "automaceswap", "autototem", "autodrop", "autobreak");
 
     private static final int GROUPS = Group.values().length;
     private static final int MIN_CANVAS_W = 640;

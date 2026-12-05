@@ -159,7 +159,7 @@ public class IceyModScreen extends IceyScreen {
                     b -> {
                         selectedIndex = thisIdx;
                         if (settingsMode) {
-                            com.iceymod.compat.MC.setScreen(minecraft, new ModuleSettingsScreen(module, this));
+                            com.iceymod.compat.MC.setScreen(minecraft, new HudEditScreen(this, module));
                         } else {
                             module.toggle();
                             b.setMessage(getModuleText(module, true));
@@ -299,7 +299,7 @@ public class IceyModScreen extends IceyScreen {
             if (selectedIndex >= 0 && selectedIndex < filtered.size()) {
                 HudModule m = filtered.get(selectedIndex);
                 if (settingsMode) {
-                    com.iceymod.compat.MC.setScreen(minecraft, new ModuleSettingsScreen(m, this));
+                    com.iceymod.compat.MC.setScreen(minecraft, new HudEditScreen(this, m));
                 } else {
                     m.toggle();
                     rebuild();

@@ -12,6 +12,7 @@
     "CameraMixin",
     "KeyboardInputMixin",
     "EntityIsGlowingMixin",
+    "ItemEntityRendererMixin",
     "SplashTextMixin",
     "AbstractClientPlayerEntityMixin",
     "PlayerListHudMixin"

@@ -168,6 +168,9 @@ final class Icons {
         MODULE.put("pitchyaw", '\ue2ea');
         MODULE.put("potions", '\ue0d5');
         MODULE.put("safewalk", '\ue3b9');
+        MODULE.put("autodrop", TRASH);
+        MODULE.put("autobreak", '\ue5c6');
+        MODULE.put("itemphysics", '\ue1f3');
         MODULE.put("saturation", '\ue25b');
         MODULE.put("server", '\ue153');
         MODULE.put("session", '\ue1ad');
@@ -186,6 +189,28 @@ final class Icons {
     }
 
     /** The icon of a module (by its id); a puzzle piece for one that has none yet. */
+    /** Modules that are about one item show that item itself, not a line icon. */
+    static net.minecraft.world.item.ItemStack item(String moduleId) {
+        net.minecraft.world.item.ItemStack st = ITEMS.get(moduleId);
+        if (st != null || ITEMS.containsKey(moduleId)) return st;
+        net.minecraft.world.item.Item it = switch (moduleId) {
+            case "autototem", "totems", "totempops" -> net.minecraft.world.item.Items.TOTEM_OF_UNDYING;
+            case "automaceswap", "macedamage" -> net.minecraft.world.item.Items.MACE;
+            case "gapples" -> net.minecraft.world.item.Items.GOLDEN_APPLE;
+            case "pearls" -> net.minecraft.world.item.Items.ENDER_PEARL;
+            case "obsidian" -> net.minecraft.world.item.Items.OBSIDIAN;
+            case "arrows" -> net.minecraft.world.item.Items.ARROW;
+            case "elytra" -> net.minecraft.world.item.Items.ELYTRA;
+            case "autobreak" -> net.minecraft.world.item.Items.DIAMOND_PICKAXE;
+            case "crystaltracker", "crystalcps" -> net.minecraft.world.item.Items.END_CRYSTAL;
+            default -> null;
+        };
+        st = it == null ? null : new net.minecraft.world.item.ItemStack(it);
+        ITEMS.put(moduleId, st);
+        return st;
+    }
+    private static final Map<String, net.minecraft.world.item.ItemStack> ITEMS = new HashMap<>();
+
     static char of(String moduleId) {
         Character c = MODULE.get(moduleId);
         return c != null ? c : FALLBACK;

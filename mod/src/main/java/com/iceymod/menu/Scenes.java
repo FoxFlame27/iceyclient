@@ -50,26 +50,98 @@ public final class Scenes {
         public int skyTop = 0x5B8DD6, skyBottom = 0xBFD8F2;
         public final List<Spot> spots = new ArrayList<>();
 
-        /** This place under today's weather: the same place, lit for rain or snowfall when the dice say so. */
-        Scene withWeather(Random dice) {
+        /** The place this one was made from (the one in the file), when it is a copy under some weather or time of day. */
+        Scene base;
+        /** How much of the night is in this light (0..1): the stars follow it. */
+        public float night;
+        /** Which light this is: stays the same while nothing about it changes. */
+        public float stamp;
+
+        Scene copy() {
             Scene s = new Scene();
             s.id = id; s.name = name; s.rain = rain; s.snowfall = snowfall;
             s.light = light; s.day = day; s.glow = glow; s.ambient = ambient; s.sun = sun; s.shade = shade;
             s.fog = fog; s.fogStart = fogStart; s.fogEnd = fogEnd; s.fogMax = fogMax; s.skyTop = skyTop; s.skyBottom = skyBottom;
             s.spots.addAll(spots);
-            if (dice.nextFloat() < snowfall) {
-                s.snowing = true;
-                s.fog = blend(fog, 0xE4ECF6, 0.35f); s.fogStart = fogStart - 2f;
-            } else if (dice.nextFloat() < rain) {
-                s.raining = true;
-                s.day = day * 0.45f; s.ambient = ambient * 0.92f; s.glow = glow * 1.15f;
-                s.sun = blend(sun, 0xB8C4D4, 0.7f); s.shade = blend(shade, 0x8C9AB0, 0.6f);
-                s.fog = blend(fog, 0x8795A8, 0.75f); s.fogStart = fogStart - 3f; s.fogMax = Math.min(0.92f, fogMax + 0.1f);
-                s.skyTop = blend(skyTop, 0x4A5566, 0.8f); s.skyBottom = blend(skyBottom, 0x8A96A6, 0.8f);
-                s.light = blend(light, 0xB4BECC, 0.6f);
-            }
             return s;
         }
+
+        /** This place under today's weather: the same place, lit for rain or snowfall when the dice say so. */
+        Scene withWeather(Random dice) {
+            Scene s = copy();
+            s.base = this;
+            if (dice.nextFloat() < snowfall) s.snowing = true;
+            else if (dice.nextFloat() < rain) s.raining = true;
+            s.weather();
+            return s;
+        }
+
+        /** Dims and greys this light for the weather it has. */
+        void weather() {
+            if (snowing) {
+                fog = blend(fog, 0xE4ECF6, 0.35f * (1f - night * 0.8f)); fogStart = fogStart - 2f;
+            } else if (raining) {
+                day = day * 0.45f; ambient = ambient * 0.92f; glow = glow * 1.15f;
+                float k = 1f - night * 0.7f;          // at night there is little left to grey
+                sun = blend(sun, 0xB8C4D4, 0.7f * k); shade = blend(shade, 0x8C9AB0, 0.6f * k);
+                fog = blend(fog, 0x8795A8, 0.75f * k); fogStart = fogStart - 3f; fogMax = Math.min(0.92f, fogMax + 0.1f);
+                skyTop = blend(skyTop, 0x4A5566, 0.8f * k); skyBottom = blend(skyBottom, 0x8A96A6, 0.8f * k);
+                light = blend(light, 0xB4BECC, 0.6f * k);
+            }
+        }
+
+        /** 0 = a place in daylight, 1 = at dusk or dawn, 2 = at night, -1 = one without a sky that changes (the Nether, the End, underground). */
+        int kind() {
+            if (day <= 0.05f || "end_city".equals(id)) return -1;
+            float lum = (0.299f * ((skyTop >> 16) & 0xFF) + 0.587f * ((skyTop >> 8) & 0xFF) + 0.114f * (skyTop & 0xFF)) / 255f;
+            return lum < 0.1f ? 2 : lum < 0.35f ? 1 : 0;
+        }
+    }
+
+    // ── Day and night ──
+    /** How long a whole day in the menu takes. */
+    private static final float DAY_SECONDS = 200f;
+    private static final long T0 = System.currentTimeMillis();
+    private static final Scene[] LOOK = { look(1.3f, 0xffedc4, 0xa6c4ff, 0.54f, 0.9f, 0xc6defa, 0x3f86ea, 0xc6defa, 0xfff6e6),
+            look(1.0f, 0xff9a55, 0x8a80d0, 0.5f, 1.3f, 0xf2a47e, 0x2f3378, 0xf2a47e, 0xf6cdb8),
+            look(0.5f, 0xa9bcff, 0x566cb4, 0.4f, 1.7f, 0x18244c, 0x050918, 0x18244c, 0xa9b6de) };
+    private static Scene look(float day, int sun, int shade, float ambient, float glow, int fog, int skyTop, int skyBottom, int light) {
+        Scene s = new Scene();
+        s.day = day; s.sun = sun; s.shade = shade; s.ambient = ambient; s.glow = glow; s.fog = fog; s.skyTop = skyTop; s.skyBottom = skyBottom; s.light = light;
+        return s;
+    }
+
+    /**
+     * The place at this moment of the menu's day: daylight, dusk, night and dawn follow each other, starting
+     * with the light the place was made in. Its weather stays. Places without a changing sky come back as they are.
+     */
+    public static Scene now(Scene today) {
+        Scene base = today.base != null ? today.base : today;
+        int kind = base.kind();
+        if (kind < 0) return today;
+        float start = kind == 0 ? 0.12f : kind == 1 ? 0.49f : 0.66f;
+        float p = (start + (System.currentTimeMillis() - T0) / 1000f / DAY_SECONDS) % 1f;
+        // day .. 0.40 > dusk 0.50 > night 0.58 .. 0.86 > dawn 0.93 > day 1.0
+        int from, to; float t;
+        if (p < 0.40f) { from = to = 0; t = 0; }
+        else if (p < 0.50f) { from = 0; to = 1; t = (p - 0.40f) / 0.10f; }
+        else if (p < 0.58f) { from = 1; to = 2; t = (p - 0.50f) / 0.08f; }
+        else if (p < 0.86f) { from = to = 2; t = 0; }
+        else if (p < 0.93f) { from = 2; to = 1; t = (p - 0.86f) / 0.07f; }
+        else { from = 1; to = 0; t = (p - 0.93f) / 0.07f; }
+        t = Math.round(t * t * (3 - 2 * t) * 90f) / 90f;                 // in small steps: each one is painted once
+        Scene a = from == kind ? base : LOOK[from], b = to == kind ? base : LOOK[to];
+        Scene s = base.copy();
+        s.base = base;
+        s.name = base.name.replaceAll(" at (Night|Dusk|Dawn)$", "");
+        s.day = a.day + (b.day - a.day) * t; s.glow = a.glow + (b.glow - a.glow) * t; s.ambient = a.ambient + (b.ambient - a.ambient) * t;
+        s.sun = blend(a.sun, b.sun, t); s.shade = blend(a.shade, b.shade, t); s.fog = blend(a.fog, b.fog, t);
+        s.skyTop = blend(a.skyTop, b.skyTop, t); s.skyBottom = blend(a.skyBottom, b.skyBottom, t); s.light = blend(a.light, b.light, t);
+        s.night = from == 2 && to == 2 ? 1f : to == 2 ? t : from == 2 ? 1f - t : 0f;
+        s.raining = today.raining; s.snowing = today.snowing;
+        s.weather();
+        s.stamp = from * 100 + to * 10 + t;
+        return s;
     }
 
     private static int blend(int a, int b, float t) {
