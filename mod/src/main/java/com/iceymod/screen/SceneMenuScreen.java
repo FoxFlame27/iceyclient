@@ -720,7 +720,7 @@ public class SceneMenuScreen extends VirtualScreen {
                 float hv = ease("tile" + tab + ":" + i, hov, 16f), sv = ease("sel" + tab + ":" + i, i == sel, 16f);
                 float grow = hv * 1.5f + sv * 1.5f;
                 icon(g, e, ix - grow, ry - grow, tile + 2 * grow, al * (0.62f + 0.38f * Math.max(hv, sv)));
-                if (sv > 0.02f) ring(g, ix - grow, ry - grow, tile + 2 * grow, tile + 2 * grow, 5, a(0xFF000000 | accent, al * sv));      // inside the clip: a ring cut off by it showed as a loose blue line
+                if (sv > 0.02f) ring(g, Math.round(ix - grow), Math.round(ry - grow), Math.round(tile + 2 * grow), Math.round(tile + 2 * grow), Math.max(2, Math.round((tile + 2 * grow) * 0.11f)), a(0xFF000000 | accent, al * sv));      // inside the clip: a ring cut off by it showed as a loose blue line
                 if (hov) { tip = e.title(); tipX = ix + tile / 2f; }
                 if (hov && clicked) {
                     long nowMs = System.currentTimeMillis();
@@ -751,14 +751,27 @@ public class SceneMenuScreen extends VirtualScreen {
 
     void icon(Gfx g, Entry e, float x, float y, float size, float al) {
         if (e.icon != null) {
-            g.pose().pushMatrix();
-            try {
-                g.pose().translate(x, y);
-                g.pose().scale(size / e.icon.width, size / e.icon.height);
-                g.blit(e.icon.id, 0, 0, 0f, 0f, e.icon.width, e.icon.height, e.icon.width, e.icon.height, a(0xFFFFFFFF, al));
-            } finally { g.pose().popMatrix(); }
+            // Rounded corners: the picture is drawn once for the middle and once per line of each corner band, each time clipped to that line.
+            int X = Math.round(x), Y = Math.round(y), S = Math.round(size), r = Math.max(2, Math.round(size * 0.11f));
+            for (int band = -r; band <= r; band++) {
+                int y0, y1, inset;
+                if (band == 0) { y0 = Y + r; y1 = Y + S - r; inset = 0; }
+                else {
+                    int i = Math.abs(band) - 1;                       // 0 is the outermost line
+                    float d = r - i - 0.5f;
+                    inset = Math.round(r - (float) Math.sqrt(Math.max(0, r * r - d * d)));
+                    y0 = band < 0 ? Y + i : Y + S - 1 - i; y1 = y0 + 1;
+                }
+                g.enableScissor(X + inset, y0, X + S - inset, y1);
+                g.pose().pushMatrix();
+                try {
+                    g.pose().translate(x, y);
+                    g.pose().scale(size / e.icon.width, size / e.icon.height);
+                    g.blit(e.icon.id, 0, 0, 0f, 0f, e.icon.width, e.icon.height, e.icon.width, e.icon.height, a(0xFFFFFFFF, al));
+                } finally { g.pose().popMatrix(); g.disableScissor(); }
+            }
         } else {
-            rect(g, x, y, size, size, 4, a(0x40FFFFFF, al));
+            rect(g, x, y, size, size, Math.max(2, Math.round(size * 0.11f)), a(0x40FFFFFF, al));
             String c = e.title().isEmpty() ? "?" : e.title().substring(0, 1).toUpperCase();
             textC(g, "§l" + c, x + size / 2f, y + size / 2f - 4, 1f, a(0xFFFFFFFF, al));
         }

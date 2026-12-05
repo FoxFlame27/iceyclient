@@ -172,7 +172,8 @@ public class HudEditScreen extends VirtualScreen {
         moduleIcon(g, m.getId(), x + 26, y + 26, 16, a(Glass.lighten(accent, 0.35f), al));
         text(g, fit("§l" + m.getName(), PW - 90, 1.5f), x + 48, y + 13, 1.5f, a(0xFFFFFFFF, al));
         String kind = m.getCategory() == HudModule.Category.OPTIMIZATION ? "Performance" : boxed(m) ? "HUD" : "Gameplay";
-        text(g, kind, x + 48, y + 30, 1f, a(MUTED, al));
+        String what = com.iceymod.hud.ModuleInfo.of(m.getId());
+        text(g, what == null ? kind : fit(what, PW - 60, 1f), x + 48, y + 30, 1f, a(MUTED, al));
         float cx = x + PW - 12 - 22;
         boolean chov = over(cx, y + 14, 22, 22);
         float chv = ease("pclose", chov, 16f);

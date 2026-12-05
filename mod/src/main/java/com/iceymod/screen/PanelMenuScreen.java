@@ -397,7 +397,9 @@ public class PanelMenuScreen extends IceyScreen {
         g.drawString(font, shown, x + 7, y + 4, color, false);
 
         if (!hover) return;
-        if (!shown.equals(m.getName())) tooltip = m.getName();
+        String what = com.iceymod.hud.ModuleInfo.of(m.getId());
+        if (what != null) tooltip = shown.equals(m.getName()) ? what : m.getName() + ": " + what;
+        else if (!shown.equals(m.getName())) tooltip = m.getName();
         if (leftPressed) {
             leftPressed = false;
             m.toggle();

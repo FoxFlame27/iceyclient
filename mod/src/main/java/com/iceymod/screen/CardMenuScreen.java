@@ -381,7 +381,10 @@ public class CardMenuScreen extends VirtualScreen {
 
         if (!hover) return;
         if (gear) tooltip = "Settings";
-        else if (!label.equals(m.getName())) tooltip = m.getName();
+        else {
+            String what = com.iceymod.hud.ModuleInfo.of(m.getId());
+            tooltip = what != null ? (label.equals(m.getName()) ? what : m.getName() + ": " + what) : label.equals(m.getName()) ? null : m.getName();
+        }
         if (clicked) {
             click();
             swallowClick();
