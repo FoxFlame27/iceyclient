@@ -36,6 +36,8 @@ abstract class VirtualScreen extends IceyScreen {
     protected Scenes.Scene scene;
     protected SceneModel model;
     protected float orbitYaw, orbitPitch;
+    /** How far the mouse turns the view, in degrees from one edge of the window to the other. */
+    protected float mouseTurn = 11f;
 
     protected VirtualScreen(Component title) { super(title); }
 
@@ -208,7 +210,7 @@ abstract class VirtualScreen extends IceyScreen {
     protected void drawPlace(Gfx g, float zoom, float extraYaw, float alpha, boolean blurAll) {
         float k = 1f - (float) Math.exp(-dt * 3.5f);
         float sway = (float) Math.sin(System.nanoTime() / 1e9 * 0.22) * 0.9f;
-        orbitYaw += (((mx / VW) - 0.5f) * -11f + sway - orbitYaw) * k;
+        orbitYaw += (((mx / VW) - 0.5f) * -mouseTurn + sway - orbitYaw) * k;
         orbitPitch += (((my / VH) - 0.5f) * 3.6f - orbitPitch) * k;
         if (scene == null || model == null) { g.fill(0, 0, VW, VH, 0xFF0A0F1C); return; }
         // The time of day moves on: the sky and the players follow every frame, the place is repainted in small steps.
