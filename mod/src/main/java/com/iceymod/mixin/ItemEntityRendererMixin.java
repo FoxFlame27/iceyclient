@@ -10,6 +10,7 @@ import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -21,7 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * the bob and the turn are exactly zero, and the item is laid down (or
  * tumbled) by a rotation put on the stack before the game draws it. The
  * drawing method is called "render" up to 1.21.8 and "submit" after;
- * both start with the same two arguments, which is all that is taken.
+ * the two hooks below each take one argument of it by its type (a hook
+ * that names only the first arguments is refused by newer loaders, and
+ * that took the whole game down in v1.87.39). The game gets a copy of
+ * the stack with the rotation on it, so nothing has to be undone after.
+ * This mixin sits in its own config (iceymod.loose.mixins.json, not
+ * required): if it ever fails to apply, the game only loses Item Physics.
  */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
@@ -43,38 +49,59 @@ public abstract class ItemEntityRendererMixin {
         } catch (Throwable ignored) {}
     }
 
-    @Inject(method = {
+    // The two hooks run at the start of the same call, in an order that is not promised: the second one does the work.
+    private static ItemEntityRenderState iceymod$state;
+    private static PoseStack iceymod$pose;
+
+    @ModifyVariable(method = {
             "render(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
             "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"
-    }, at = @At("HEAD"), require = 0, expect = 0)
-    private void iceymod$physBefore(ItemEntityRenderState state, PoseStack pose, CallbackInfo ci) {
-        pose.pushPose();
+    }, at = @At("HEAD"), argsOnly = true, require = 0, expect = 0)
+    private ItemEntityRenderState iceymod$physState(ItemEntityRenderState state) {
         try {
-            float[] p = ItemPhysicsModule.POSE.get(state);
-            if (p == null || state.item.isEmpty()) return;
-            boolean block = state.item.usesBlockLight();      // a block: stands on the ground as it is, a flat item is laid down
-            boolean ground = p[2] > 0.5f;
-            // How far the game lifts the model so that it stands on the ground (taken back before turning it, put on after).
-            float lift = block ? 0.19f : 0.31f;
-            if (ground && block) {
-                pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationY(p[0])));
-                return;
-            }
-            float up = ground ? 0.02f + Math.max(0, state.count - 1) * 0.024f : 0.25f;
-            pose.translate(0f, up, 0f);
-            pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationY(p[0])));
-            pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationX(ground ? 1.5707964f : p[1])));
-            pose.translate(0f, -lift, 0f);
+            if (iceymod$pose != null) { iceymod$lay(iceymod$pose, state); iceymod$pose = null; }
+            else iceymod$state = state;
         } catch (Throwable ignored) {}
+        return state;
     }
 
-    @Inject(method = {
+    @ModifyVariable(method = {
             "render(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
             "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"
-    }, at = @At("RETURN"), require = 0, expect = 0)
-    private void iceymod$physAfter(ItemEntityRenderState state, PoseStack pose, CallbackInfo ci) {
-        pose.popPose();
+    }, at = @At("HEAD"), argsOnly = true, require = 0, expect = 0)
+    private PoseStack iceymod$physPose(PoseStack pose) {
+        try {
+            ItemEntityRenderState state = iceymod$state;
+            iceymod$state = null;
+            if (!ItemPhysicsModule.on()) { iceymod$pose = null; return pose; }
+            PoseStack copy = new PoseStack();
+            copy.last().pose().set(pose.last().pose());
+            copy.last().normal().set(pose.last().normal());
+            if (state != null) iceymod$lay(copy, state);
+            else iceymod$pose = copy;
+            return copy;
+        } catch (Throwable t) {
+            return pose;
+        }
+    }
+
+    private static void iceymod$lay(PoseStack pose, ItemEntityRenderState state) {
+        float[] p = ItemPhysicsModule.POSE.get(state);
+        if (p == null || state.item.isEmpty()) return;
+        boolean block = state.item.usesBlockLight();      // a block: stands on the ground as it is, a flat item is laid down
+        boolean ground = p[2] > 0.5f;
+        // How far the game lifts the model so that it stands on the ground (taken back before turning it, put on after).
+        float lift = block ? 0.19f : 0.31f;
+        if (ground && block) {
+            pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationY(p[0])));
+            return;
+        }
+        float up = ground ? 0.02f + Math.max(0, state.count - 1) * 0.024f : 0.25f;
+        pose.translate(0f, up, 0f);
+        pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationY(p[0])));
+        pose.mulPose(new Matrix4f().rotation(new Quaternionf().rotationX(ground ? 1.5707964f : p[1])));
+        pose.translate(0f, -lift, 0f);
     }
 }

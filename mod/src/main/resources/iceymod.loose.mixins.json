@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "package": "com.iceymod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ItemEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

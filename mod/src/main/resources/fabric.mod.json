@@ -13,7 +13,8 @@
     "client": ["com.iceymod.IceyMod"]
   },
   "mixins": [
-    "iceymod.mixins.json"
+    "iceymod.mixins.json",
+    "iceymod.loose.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.0",
