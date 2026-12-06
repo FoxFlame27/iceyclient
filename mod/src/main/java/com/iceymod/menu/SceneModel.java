@@ -106,7 +106,8 @@ public final class SceneModel {
             int cols = n <= 4096 ? 64 : n <= 16384 ? 128 : 256;
             m.cols = cols; m.tiles = tiles;
             m.atlasW = cols * TILE;
-            m.atlasH = Math.max(TILE, Integer.highestOneBit(Math.max(1, ((n + cols - 1) / cols) * TILE - 1)) << 1);
+            // (as high as its rows need: a power of two would double a large place's picture for nothing)
+            m.atlasH = Math.max(TILE, ((n + cols - 1) / cols) * TILE);
             m.fSrc = new int[n]; m.fU = new int[n]; m.fV = new int[n]; m.fSw = new int[n]; m.fSh = new int[n]; m.fTint = new int[n];
             m.fSky = new int[n]; m.fBlk = new int[n]; m.fEmit = new int[n]; m.fAo = new int[n]; m.fSun = new int[n];
             m.fNdl = new float[n]; m.fDist = new float[n];
@@ -168,6 +169,7 @@ public final class SceneModel {
     private DynamicTexture tex;
     private volatile boolean baking, fresh;
     private float litStamp = Float.NaN;
+    private long bakedAt;
     private static final java.util.concurrent.ExecutorService BAKER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Icey menu light");
         t.setDaemon(true);
@@ -183,17 +185,27 @@ public final class SceneModel {
     public void light(Scenes.Scene s, float stamp) {
         if (!ready || buf == null) return;
         try {
-            if (fresh) { fresh = false; copy(); tex.upload(); }
+            if (fresh) { fresh = false; tex.upload(); }
         } catch (Throwable t) { buf = null; return; }
         if (baking || stamp == litStamp) return;
+        // A large place (one made for a flight) is not painted again more often than every few seconds:
+        // each time its whole picture goes to the graphics card.
+        long now = System.currentTimeMillis();
+        if (n > 8000 && now - bakedAt < 4000) return;
+        bakedAt = now;
         litStamp = stamp; baking = true;
+        final int[] into = buf;
         BAKER.execute(() -> {
-            try { bake(s, buf); fresh = true; } catch (Throwable ignored) {} finally { baking = false; }
+            // Painted and copied into the texture's memory here, off the game's own thread (the copy of a
+            // large place took a tenth of a second there, which showed as a stutter); only the upload is left to it.
+            try { bake(s, into); if (buf == into) { copy(); fresh = true; } } catch (Throwable ignored) {} finally { baking = false; }
         });
     }
 
     /** The painted picture goes into the texture's own memory (the rows in use). */
     private void copy() {
+        final int[] buf = this.buf;
+        if (buf == null) return;
         int rows = Math.min(atlasH, ((n + cols - 1) / cols) * TILE);
         for (int y = 0; y < rows; y++) {
             int o = y * atlasW;

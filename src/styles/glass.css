@@ -1254,7 +1254,7 @@ select option { background: #0d1220; color: var(--text-primary); }
   align-items: stretch;
   gap: 10px;
   flex: 0 0 auto;
-  height: clamp(104px, 19vh, 150px);
+  height: clamp(132px, 23vh, 176px);
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0 0 2px;
@@ -1265,31 +1265,32 @@ select option { background: #0d1220; color: var(--text-primary); }
 .hc .hg-side .home-inst-cards { flex-direction: row; gap: 10px; flex: 0 0 auto; }
 .hc .hg-side .home-inst-card {
   display: flex;
-  flex-direction: row;
-  width: 360px;
-  flex: 0 0 360px;
+  flex-direction: column;
+  width: 236px;
+  flex: 0 0 236px;
   height: 100%;
   border-radius: 12px;
 }
 .hc .hg-side .home-inst-card-img {
-  width: 176px;
+  width: 100%;
   height: auto;
-  flex: 0 0 176px;
-  border-radius: 11px 0 0 11px;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 11px 11px 0 0;
 }
 .hc .hg-side .home-inst-card-version-overlay { font-size: 26px; }
 .hc .hg-side .home-inst-card-body {
-  flex: 1;
+  flex: 0 0 auto;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 10px 36px 10px 16px;
+  padding: 8px 12px;
 }
-.hc .hg-side .home-inst-card-name { font-size: 19px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc .hg-side .home-inst-card-name { font-size: 14px; font-weight: 600; flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc .hg-side .home-inst-card-check { top: 10px; right: 10px; width: 24px; height: 24px; }
-.hc .hg-side .home-inst-card-platform { font-size: 13px; }
+.hc .hg-side .home-inst-card-platform.icon img { width: 20px; height: 20px; }
 .hc .hg-side .home-inst-empty { display: flex; align-items: center; padding: 0 22px; white-space: nowrap; }
 
 .hc .hg-side .home-server-list { flex-direction: row; gap: 10px; padding-top: 0; }
@@ -1328,6 +1329,6 @@ select option { background: #0d1220; color: var(--text-primary); }
   .hc .hc-skin { display: none; }
 }
 @media (max-height: 640px) {
-  .hc .hg-pane { height: 92px; }
+  .hc .hg-pane { height: 116px; }
   .hc .hg-launch-row .launch-btn { height: 54px; }
 }

@@ -99,6 +99,70 @@ def friends(spots, me):
     return [[s[0], s[1], s[2]] for s in chosen]
 
 
+# Outpost: the bare stone on the shore is a flat pale patch in the evening sun; as cobblestone it reads as rock.
+SWAP = {'outpost': {'block/stone': 'block/cobblestone'}}
+# The village well of the test world has a column of water standing on it: its water is put back at the rim (x0, x1, z0, z1).
+WELLS = {'plains_village': (19, 24, -20, -15), 'village_dusk': (-20, -15, 10, 15)}
+
+
+def slim(quads, yaw, path, fog_end):
+    """Fewer faces for a place the camera flies round (each face costs time every frame):
+    what lies in full haze is left out. (Below: far away, four whole faces side by side become one. It saved
+    under a tenth of the faces and is switched off; the frame rate was held down by the light being painted, not by the faces.)"""
+    import math
+    arc, r0, r1, h0, h1, look = path
+    def cam(u):
+        a = math.radians(yaw + arc * (u - 0.5))
+        r, h = r0 + (r1 - r0) * u, h0 + (h1 - h0) * u
+        return (math.sin(a) * r, look + h, -math.cos(a) * r)
+    cams = [cam(k / 8.0) for k in range(9)]
+    mid = cam(0.5)
+    def centre(q):
+        return (q[1] + (q[4] + q[7]) / 2, q[2] + (q[5] + q[8]) / 2, q[3] + (q[6] + q[9]) / 2)
+    def dist(a, b):
+        return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
+    kept = [q for q in quads if dist(centre(q), mid) <= fog_end + 1]
+    return kept
+    out, groups = [], {}
+    for q in kept:
+        u, v = tuple(q[4:7]), tuple(q[7:10])
+        whole = q[10] == 0 and q[11] == 0 and q[12] == 16 and q[13] == 16 and not (q[19] & 1)
+        unit = sorted(abs(x) for x in u) == [0, 0, 1] and sorted(abs(x) for x in v) == [0, 0, 1]
+        c = centre(q)
+        if not (whole and unit) or min(dist(c, k) for k in cams) < 42:
+            out.append(q)
+            continue
+        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        plane = round(q[1] * n[0] + q[2] * n[1] + q[3] * n[2], 2)
+        i = math.floor(q[1] * u[0] + q[2] * u[1] + q[3] * u[2] + 1e-4)
+        j = math.floor(q[1] * v[0] + q[2] * v[1] + q[3] * v[2] + 1e-4)
+        key = (q[0], q[18], q[19], q[14], q[17] >= 10, u, v, plane, i // 2, j // 2)
+        groups.setdefault(key, {})[(i % 2, j % 2)] = q
+    for g in groups.values():
+        if len(g) < 4:
+            out.extend(g.values())
+            continue
+        a = g[(0, 0)]
+        sun = 0
+        for gv in range(4):
+            for gu in range(4):
+                sub = g[(gu // 2, gv // 2)][21]
+                lit = sum((sub >> (su + 4 * sv)) & 1 for su in (2 * (gu % 2), 2 * (gu % 2) + 1) for sv in (2 * (gv % 2), 2 * (gv % 2) + 1))
+                if lit >= 2:
+                    sun |= 1 << (gu + 4 * gv)
+        ao = 0
+        for k in range(4):
+            ao |= ((g[(k & 1, k >> 1)][20] >> (k * 2)) & 3) << (k * 2)
+        m = list(a)
+        m[4:7] = [x * 2 for x in a[4:7]]
+        m[7:10] = [x * 2 for x in a[7:10]]
+        m[15] = max(x[15] for x in g.values())
+        m[16] = max(x[16] for x in g.values())
+        m[20], m[21] = ao, sun
+        out.append(m)
+    return out
+
+
 def main():
     src = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
@@ -110,12 +174,33 @@ def main():
             continue
         data = json.load(open(path))
         quads = data['quads']
+        # Touch-ups of single places (the positions are those of the recording kept in the edit kit).
+        for a, b in SWAP.get(sid, {}).items():
+            if a in data['textures'] and b in data['textures']:
+                ia, ib = data['textures'].index(a), data['textures'].index(b)
+                for q in quads:
+                    if q[0] == ia:
+                        q[0] = ib
+        if sid in WELLS and 'block/water_still' in data['textures']:
+            x0, x1, z0, z1 = WELLS[sid]
+            wi = data['textures'].index('block/water_still')
+            inside = lambda q: q[0] == wi and x0 <= q[1] <= x1 and z0 <= q[3] <= z1
+            tops = [q for q in quads if inside(q) and q[5] == 0 and q[8] == 0]
+            if tops:
+                low = min(q[2] for q in tops)
+                quads = [q for q in quads if not (inside(q) and q[8] < 0 and q[2] > low + 0.1)]
+                for q in tops:
+                    q[2] = low
         spots = friends(data['spots'], data['me'])
         model = {'yaw': data['yaw'], 'pitch': data['pitch'], 'dist': data['dist'], 'fov': data['fov'], 'far': data['far'], 'sun': data.get('sun'), 'textures': data['textures'], 'quads': quads}
         if data.get('path'):
             # A place for a flight: the camera is further away, so the haze starts and ends further out.
             model['path'] = data['path']
-            lit = dict(lit, fogStart=lit['fogStart'] + 28, fogEnd=80)
+            lit = dict(lit, fogStart=lit['fogStart'] + 22, fogEnd=68)
+            before = len(quads)
+            quads = slim(quads, data['yaw'], data['path'], lit['fogEnd'])
+            model['quads'] = quads
+            print('   flight: %d faces -> %d' % (before, len(quads)))
         with open(os.path.join(OUT, sid + '.json'), 'w') as f:
             json.dump(model, f, separators=(',', ':'))
         out.append(dict(id=sid, name=name, snowfall=snowfall, rain=rain, spots=spots, **lit))

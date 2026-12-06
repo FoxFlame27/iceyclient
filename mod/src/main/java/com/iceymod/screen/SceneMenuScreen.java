@@ -715,17 +715,23 @@ public class SceneMenuScreen extends VirtualScreen {
     void icon(Gfx g, Entry e, float x, float y, float size, float al) {
         if (e.icon != null) {
             // Rounded corners: the picture is drawn once for the middle and once per line of each corner band, each time clipped to that line.
-            int X = Math.round(x), Y = Math.round(y), S = Math.round(size), r = Math.max(2, Math.round(size * 0.11f));
+            // The clip is worked out in whole pixels of the game's own GUI: given in canvas units, the game rounds its
+            // corner and its size down separately, and with a canvas finer than the GUI that cut two pixels off the right and the bottom.
+            float k = this.s;
+            int X = Math.round(x * k), Y = Math.round(y * k), X1 = Math.round((x + size) * k), Y1 = Math.round((y + size) * k);
+            int r = Math.max(1, Math.min((Y1 - Y) / 2, Math.round(size * k * 0.11f)));
             for (int band = -r; band <= r; band++) {
                 int y0, y1, inset;
-                if (band == 0) { y0 = Y + r; y1 = Y + S - r; inset = 0; }
+                if (band == 0) { y0 = Y + r; y1 = Y1 - r; inset = 0; }
                 else {
                     int i = Math.abs(band) - 1;                       // 0 is the outermost line
                     float d = r - i - 0.5f;
                     inset = Math.round(r - (float) Math.sqrt(Math.max(0, r * r - d * d)));
-                    y0 = band < 0 ? Y + i : Y + S - 1 - i; y1 = y0 + 1;
+                    y0 = band < 0 ? Y + i : Y1 - 1 - i; y1 = y0 + 1;
                 }
-                g.enableScissor(X + inset, y0, X + S - inset, y1);
+                if (y1 <= y0) continue;
+                g.pose().pushMatrix();
+                try { g.pose().identity(); g.enableScissor(X + inset, y0, X1 - inset, y1); } finally { g.pose().popMatrix(); }
                 g.pose().pushMatrix();
                 try {
                     g.pose().translate(x, y);

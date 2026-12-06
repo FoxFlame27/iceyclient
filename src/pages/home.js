@@ -159,11 +159,9 @@ async function HomePageInit() {
       <div class="home-servers-col hg-side hc-shelf" data-tab="${_homeSideTab}">
         <div class="hg-tabs">
           <button class="hg-tab" data-tab="installations" onclick="_homeSetSideTab('installations')">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             Installations
           </button>
           <button class="hg-tab" data-tab="servers" onclick="_homeSetSideTab('servers')">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="7.5" x2="7.01" y2="7.5"/><line x1="7" y1="16.5" x2="7.01" y2="16.5"/></svg>
             Servers
           </button>
         </div>
@@ -302,7 +300,9 @@ async function _loadHomeInstallations() {
       const imageUrl = inst.image
         ? `file://${inst.image.replace(/\\/g, '/')}`
         : 'assets/installbg-default.png';
-      const platformLabel = inst.platform === 'fabric' ? 'Fabric' : 'Vanilla';
+      const platformLabel = inst.platform === 'fabric'
+        ? '<img src="assets/fabric.png" alt="Fabric" title="Fabric">'
+        : '<img class="vanilla" src="assets/vanilla-icon.png" alt="Vanilla" title="Vanilla">';
       const platformClass = inst.platform === 'fabric' ? 'fabric' : 'vanilla';
       return `
         <div class="home-inst-card ${isSelected ? 'selected' : ''}" onclick="_homeSelectInstallation('${inst.id}')">
@@ -311,7 +311,7 @@ async function _loadHomeInstallations() {
           </div>
           <div class="home-inst-card-body">
             <div class="home-inst-card-name">${inst.name}</div>
-            <span class="home-inst-card-platform ${platformClass}">${platformLabel}</span>
+            <span class="home-inst-card-platform icon ${platformClass}">${platformLabel}</span>
           </div>
           ${isSelected ? '<div class="home-inst-card-check"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>' : ''}
         </div>
