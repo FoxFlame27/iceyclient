@@ -157,7 +157,10 @@ public class ModListScreen extends VirtualScreen {
     private void restartNow() {
         try {
             save();
-            Files.writeString(wishFile().resolveSibling("iceymod-relaunch.flag"), "1", StandardCharsets.UTF_8);
+            // The server the player is on goes along, so the game comes back on it.
+            String back = "1";
+            try { var sd = minecraft.getCurrentServer(); if (sd != null && sd.ip != null && !sd.ip.isBlank()) back = sd.ip.trim(); } catch (Throwable ignored) {}
+            Files.writeString(wishFile().resolveSibling("iceymod-relaunch.flag"), back, StandardCharsets.UTF_8);
             minecraft.stop();
         } catch (Throwable t) {
             say("Could not restart: " + t.getMessage());
@@ -356,7 +359,7 @@ public class ModListScreen extends VirtualScreen {
         // With changes waiting: one click that restarts the game so they apply
         float rbw = 0;
         if (pending > 0 && !noted) {
-            String rl = "Restart now";
+            String rl = "Apply now";
             rbw = textW("§l" + rl, 1f) + 20;
             float rbx = x + w - 18 - rbw, rby = y + h - foot / 2f - 14;
             boolean rhov = over(rbx, rby, rbw, 22);
@@ -365,7 +368,7 @@ public class ModListScreen extends VirtualScreen {
             textC(g, "§l" + rl, rbx + rbw / 2f, rby + 7, 1f, SceneMenuScreen.ink(accent));
             if (rhov && clicked) { click(); swallowClick(); restartNow(); return; }
             rbw += 10;
-            line = pending + (pending == 1 ? " change waits" : " changes wait") + " for a restart";
+            line = pending + (pending == 1 ? " change waits" : " changes wait") + ": Apply now restarts the game" + (minecraft.getCurrentServer() != null ? " and rejoins the server" : "");
         }
         text(g, fit(line, w - 60 - rbw, 1f), x + 38, y + h - foot / 2f - 7, 1f, noted ? 0xFFF0A878 : pending > 0 ? 0xFFE2E9F4 : 0xFF8E9AB0);
 

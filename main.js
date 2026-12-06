@@ -1798,11 +1798,16 @@ function launchMinecraft(installationId, opts = {}) {
         }
         // "Restart now" in the game's mod list: the game leaves a flag and
         // quits, and it is started again here so the switches apply at once.
-        let relaunch = false;
+        let relaunch = false, relaunchServer;
         try {
           const flag = path.join(installGameDir, 'config', 'iceymod-relaunch.flag');
           if (fs.existsSync(flag)) {
             const fresh = Date.now() - fs.statSync(flag).mtimeMs < 120000;
+            // The flag holds the server the player was on (or "1"): the game comes back on it.
+            try {
+              const back = fs.readFileSync(flag, 'utf8').trim();
+              if (back.length > 1 && back.length < 260 && /^[A-Za-z0-9._:\-\[\]]+$/.test(back) && _parseServerAddress(back)) relaunchServer = back;
+            } catch (_) {}
             fs.unlinkSync(flag);
             relaunch = fresh;
           }
@@ -1810,7 +1815,7 @@ function launchMinecraft(installationId, opts = {}) {
         if (relaunch) {
           log('info', `MC #${launchId} asked for a restart (mod switches)`);
           setTimeout(() => {
-            launchMinecraft(installationId, Object.assign({}, opts, { server: undefined })).catch(e => log('error', 'Restart after mod switches failed: ' + e.message));
+            launchMinecraft(installationId, Object.assign({}, opts, { server: relaunchServer })).catch(e => log('error', 'Restart after mod switches failed: ' + e.message));
           }, 1200);
         }
         if (mainWindow) {
