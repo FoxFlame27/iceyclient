@@ -16,6 +16,10 @@
 #define HAND_LIGHT
 #define SATURATION 1.12          // [0.9 1.0 1.12 1.25 1.4]
 #define EXPOSURE 1.0             // [0.8 0.9 1.0 1.1 1.2]
+#define ENTITY_SHADE 1.0         // [0.0 0.25 0.5 0.75 1.0]
+#define SHADE_LIGHT 1.0          // [0.6 0.8 1.0 1.25 1.5 1.8]
+#define TORCH_STRENGTH 1.0       // [0.6 0.8 1.0 1.25 1.5]
+#define SNOW_SIZE 2.0            // [1.0 1.5 2.0 2.5 3.0]
 
 // What the dimension allows on top of what the player switched on
 #ifdef SHADOWS

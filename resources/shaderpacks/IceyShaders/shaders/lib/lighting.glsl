@@ -39,6 +39,9 @@ vec3 shade(vec3 albedo, vec3 viewPos, vec3 N, vec2 lm, float mat, float dither) 
     float NdotL = dot(N, L);
     bool foliage = abs(mat - MAT_FOLIAGE) < 0.5;
     float diffuse = foliage ? 0.62 + 0.18 * NdotL : max(NdotL, 0.0);
+    // Players, mobs and your hand: how much of the shading they keep (0: evenly lit from every side)
+    bool body = abs(mat - MAT_ENTITY) < 0.5 || abs(mat - MAT_HAND) < 0.5;
+    if (body) diffuse = mix(0.70, diffuse, ENTITY_SHADE);
 
     float sky = lm.y * lm.y;
     float block = lm.x;
@@ -62,15 +65,16 @@ vec3 shade(vec3 albedo, vec3 viewPos, vec3 N, vec2 lm, float mat, float dither) 
 #else
     float shadow = 1.0;
     if (diffuse > 0.0 && lm.y > 0.02 && abs(mat - MAT_HAND) > 0.5) shadow = shadowAt(viewPos, N, max(NdotL, 0.0), dither);
+    if (body) shadow = mix(1.0, shadow, ENTITY_SHADE);
     // Light leaking into caves through the edge of the shadow map is held back by sky light
     vec3 direct = lightColorNow(sunH) * diffuse * shadow * smoothstep(0.0, 0.25, lm.y);
     vec3 up = normalize(upPosition);
-    vec3 ambient = ambientColorNow(sunH) * sky * (0.72 + 0.28 * dot(N, up));
+    vec3 ambient = ambientColorNow(sunH) * sky * (0.72 + 0.28 * dot(N, up)) * SHADE_LIGHT;
     ambient += vec3(0.030, 0.034, 0.046);                                   // never pitch black
 #endif
 
     // Torch light: warm, tight falloff, a little hotter right at the source
-    vec3 torch = vec3(1.00, 0.56, 0.24) * (pow(block, 3.2) * 2.6 + block * 0.10);
+    vec3 torch = vec3(1.00, 0.56, 0.24) * (pow(block, 3.2) * 2.6 + block * 0.10) * TORCH_STRENGTH;
     // Players, mobs and your own hand keep a base glow in the dark, as in the
     // unshaded game: a skin that turns into a black cut-out in a cave is
     // worse than one that is a little too readable.

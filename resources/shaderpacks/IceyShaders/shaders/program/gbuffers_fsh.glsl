@@ -41,7 +41,12 @@ void main() {
 #endif
     vec4 col = tint;
 #ifdef TEXTURED
+#ifdef WEATHER
+    // Larger flakes: the snow's picture is stretched (it repeats, so nothing is cut off)
+    col *= texture(gtexture, biome_precipitation == 2 ? uv / SNOW_SIZE : uv);
+#else
     col *= texture(gtexture, uv);
+#endif
 #endif
 #ifdef SKYBASIC
     col = vec4(0.0, 0.0, 0.0, 1.0);          // the sky itself is drawn by the deferred pass

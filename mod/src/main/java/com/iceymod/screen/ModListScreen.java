@@ -194,7 +194,14 @@ public class ModListScreen extends VirtualScreen {
                 String why = locked(r);
                 if (why != null) { say(why + ": switch that one off first"); return; }
                 off.add(r.file);
-            } else off.remove(r.file);
+                // Off at once, as far as a running game allows; the jar itself leaves at the next start.
+                int n = com.iceymod.SoftOff.off(r.id);
+                say(n > 0 ? r.name + " is off now. It leaves the game fully at the next start"
+                          : r.name + " has nothing that can be taken out while the game runs: it is off at the next start");
+            } else {
+                off.remove(r.file);
+                com.iceymod.SoftOff.on(r.id);
+            }
         } else {
             if (on.contains(r.file)) on.remove(r.file); else on.add(r.file);
         }
@@ -335,7 +342,7 @@ public class ModListScreen extends VirtualScreen {
                 if (hov && clicked) { click(); swallowClick(); toggle(r); }
 
                 // Texts
-                String state = changed ? (want ? "On after a restart" : "Off after a restart") : r.loaded ? "" : "Off";
+                String state = changed ? (want ? "On after a restart" : com.iceymod.SoftOff.isOff(r.id) ? "Off now" : "Off after a restart") : r.loaded ? "" : "Off";
                 float stW = state.isEmpty() ? 0 : textW(state, 1f) + 12;
                 if (!state.isEmpty()) textR(g, state, swX - 10, ry + (rowH - 4) / 2f - 4, 1f, changed ? Glass.lighten(accent, 0.3f) : 0xFF8E9AB0);
                 float tx = ix + isz + 10, tw = swX - 10 - stW - tx;
@@ -359,7 +366,7 @@ public class ModListScreen extends VirtualScreen {
         // With changes waiting: one click that restarts the game so they apply
         float rbw = 0;
         if (pending > 0 && !noted) {
-            String rl = "Apply now";
+            String rl = "Restart now";
             rbw = textW("§l" + rl, 1f) + 20;
             float rbx = x + w - 18 - rbw, rby = y + h - foot / 2f - 14;
             boolean rhov = over(rbx, rby, rbw, 22);
@@ -368,7 +375,7 @@ public class ModListScreen extends VirtualScreen {
             textC(g, "§l" + rl, rbx + rbw / 2f, rby + 7, 1f, SceneMenuScreen.ink(accent));
             if (rhov && clicked) { click(); swallowClick(); restartNow(); return; }
             rbw += 10;
-            line = pending + (pending == 1 ? " change waits" : " changes wait") + ": Apply now restarts the game" + (minecraft.getCurrentServer() != null ? " and rejoins the server" : "");
+            line = pending + (pending == 1 ? " change is" : " changes are") + " complete after a restart" + (minecraft.getCurrentServer() != null ? " (you come back on this server)" : "");
         }
         text(g, fit(line, w - 60 - rbw, 1f), x + 38, y + h - foot / 2f - 7, 1f, noted ? 0xFFF0A878 : pending > 0 ? 0xFFE2E9F4 : 0xFF8E9AB0);
 
