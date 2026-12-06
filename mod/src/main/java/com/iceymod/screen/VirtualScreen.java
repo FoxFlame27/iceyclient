@@ -164,6 +164,8 @@ abstract class VirtualScreen extends IceyScreen {
     protected void setScene(Scenes.Scene sc) {
         model = SceneModel.of(sc);
         scene = model != null ? model.scene : sc;          // the place under today's weather
+        flightAt = System.nanoTime();
+        if (model != null && model.flies()) SceneModel.keepOnly(model);
     }
 
     /** Falling snow or rain in front of the place (drawn sharp, after the blur). */
@@ -207,6 +209,12 @@ abstract class VirtualScreen extends IceyScreen {
      * @param extraYaw  degrees added to the turn (the sweep at the first start)
      * @param blurAll  the whole place soft, as a backdrop
      */
+    /** When the camera set off on its way round the place, and how long the way takes. */
+    protected long flightAt = System.nanoTime();
+    protected static final float FLIGHT_SECONDS = 48f;
+    /** How far along its way the camera is: 0 at the start, 1 at the end (a little past it while the next place comes). */
+    protected float flight() { return Math.min(1.03f, (System.nanoTime() - flightAt) / 1e9f / FLIGHT_SECONDS); }
+
     protected void drawPlace(Gfx g, float zoom, float extraYaw, float alpha, boolean blurAll) {
         float k = 1f - (float) Math.exp(-dt * 3.5f);
         float sway = (float) Math.sin(System.nanoTime() / 1e9 * 0.22) * 0.9f;
@@ -218,7 +226,8 @@ abstract class VirtualScreen extends IceyScreen {
         model.light(scene, scene.stamp);
         // A very wide window sees no more to the sides than the model has: it gets a closer picture instead.
         model.bounds(0, 0, VW, VH);
-        model.view(orbitYaw + extraYaw, orbitPitch, model.focalFor(Math.max(VH, VW / 1.95f)) * zoom, VW / 2f, VH / 2f);
+        if (model.flies()) model.fly(flight(), (orbitYaw - sway) * 0.5f, orbitPitch * 0.5f, model.focalFor(Math.max(VH, VW / 1.95f)), VW * 0.56f, VH / 2f);
+        else model.view(orbitYaw + extraYaw, orbitPitch, model.focalFor(Math.max(VH, VW / 1.95f)) * zoom, VW / 2f, VH / 2f);
         // The sky: deep at the top, the colour of the haze at the horizon and under it.
         int horizon = Math.max(8, Math.min(VH, Math.round(model.horizonY())));
         int bands = 28;

@@ -35,9 +35,6 @@ PICKS = [
     ('taiga_village', 'Taiga Village at Night', 0.0, 0.3, NIGHT),
     ('outpost', 'Pillager Outpost', 0.0, 0.25, DUSK),
     ('igloo', 'Snowfield at Dawn', 0.7, 0.0, DAWN),
-    ('trial_chambers', 'Trial Chambers', 0.0, 0.0, dict(day=0.0, sun='ffffff', shade='ffe2c4', ambient=0.4, glow=1.4, fog='120d0c', fogStart=14, fogEnd=40, fogMax=1.0, skyTop='0b0909', skyBottom='120d0c', light='ecccaa')),
-    ('end_city', 'End City', 0.0, 0.0, dict(day=0.6, sun='e8d4ff', shade='b9a2e6', ambient=0.95, glow=1.0, fog='110c20', fogStart=20, fogEnd=56, fogMax=1.0, skyTop='07050e', skyBottom='110c20', light='d4c6ec')),
-    ('bastion', 'Bastion Remnant', 0.0, 0.0, dict(day=0.0, sun='ffffff', shade='ffb49a', ambient=0.52, glow=1.45, fog='2e0d0b', fogStart=13, fogEnd=42, fogMax=1.0, skyTop='190706', skyBottom='2e0d0b', light='dcb4a2')),
 ]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,6 +112,10 @@ def main():
         quads = data['quads']
         spots = friends(data['spots'], data['me'])
         model = {'yaw': data['yaw'], 'pitch': data['pitch'], 'dist': data['dist'], 'fov': data['fov'], 'far': data['far'], 'sun': data.get('sun'), 'textures': data['textures'], 'quads': quads}
+        if data.get('path'):
+            # A place for a flight: the camera is further away, so the haze starts and ends further out.
+            model['path'] = data['path']
+            lit = dict(lit, fogStart=lit['fogStart'] + 28, fogEnd=80)
         with open(os.path.join(OUT, sid + '.json'), 'w') as f:
             json.dump(model, f, separators=(',', ':'))
         out.append(dict(id=sid, name=name, snowfall=snowfall, rain=rain, spots=spots, **lit))

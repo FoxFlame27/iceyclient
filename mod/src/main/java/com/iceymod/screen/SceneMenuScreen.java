@@ -290,6 +290,8 @@ public class SceneMenuScreen extends VirtualScreen {
             if (p >= 1f) swapAt = 0;
         }
         if (scene == null || model == null) { SceneMenu.failed = true; return; }
+        // The flight is over: on to the next place.
+        if (model.flies() && flight() >= 1f && swapAt == 0 && leaveRun == null) { swapAt = now - 1; swapped = false; }
         drawPlace(g, zoom, viewYaw, 1f, false);
         // Dark on the left, where the name and the list stand on the picture itself.
         for (int i = 0; i < 340; i += 2) g.fill(i, 0, i + 2, VH, a(0xFF060912, 0.80f * (1f - i / 340f) * (1f - i / 340f)));
@@ -311,6 +313,7 @@ public class SceneMenuScreen extends VirtualScreen {
         lX = VW - M - lW + (1f - show) * 36f; lY = VH - M - lH;
 
         weather(g, show);
+        bigMe(g, show * (1f - pageK), busy);
 
         column(g, show, accent, busy);
         account(g, show, accent, busy);
@@ -435,6 +438,48 @@ public class SceneMenuScreen extends VirtualScreen {
     }
 
     // ───────────────────────── top bar ─────────────────────────
+
+    float turn = -0.42f, turnSpeed;
+    boolean turning;
+    float lastTurnX;
+
+    /**
+     * You, large, in the middle of the picture: hold the mouse on the figure and move it to turn the figure
+     * round; let go while moving and it turns on a little by itself.
+     */
+    void bigMe(Gfx g, float al, boolean busy) {
+        float h = VH * 0.60f, x = COL + (VW - COL) * 0.47f, y = VH * 0.88f;
+        boolean on = al > 0.6f && !busy && !accountOpen && left == 0;
+        if (turning && (!down || !on)) turning = false;
+        if (!turning && on && clicked && over(x - h * 0.30f, y - h * 1.04f, h * 0.60f, h * 1.08f)) { turning = true; lastTurnX = mx; turnSpeed = 0; swallowClick(); }
+        if (turning) {
+            float d = (mx - lastTurnX) * 0.016f;
+            lastTurnX = mx;
+            turn += d;
+            turnSpeed = dt > 0 ? turnSpeed * 0.6f + (d / dt) * 0.4f : 0;
+        } else if (Math.abs(turnSpeed) > 0.01f) {
+            turn += turnSpeed * dt;
+            turnSpeed *= (float) Math.exp(-dt * 3.2f);
+        }
+        if (turn > Math.PI) turn -= 2 * (float) Math.PI;
+        if (turn < -Math.PI) turn += 2 * (float) Math.PI;
+        if (al <= 0.01f) return;
+        float tt = (System.currentTimeMillis() % 1000000L) / 1000f;
+        String uuid = minecraft.getUser().getProfileId().toString();
+        MenuTextures.Tex skin = MenuTextures.skin(uuid);
+        Doll.Pose p = new Doll.Pose();
+        p.pitch = 0.10f;
+        p.yaw = turn;
+        // The head follows the mouse while the figure faces this way.
+        float facing = Math.max(0f, (float) Math.cos(turn));
+        float lookX = Math.max(-1f, Math.min(1f, (mx - x) / (VW * 0.4f))), lookY = Math.max(-1f, Math.min(1f, (my - (y - h * 0.85f)) / (VH * 0.5f)));
+        p.headYaw = turning ? 0 : (0.55f * lookX - Math.max(-0.5f, Math.min(0.5f, turn))) * facing;
+        p.headPitch = turning ? 0 : 0.28f * lookY * facing;
+        float breathe = (float) Math.sin(tt * 1.7f);
+        p.rArmZ = -(0.07f + 0.025f * breathe); p.lArmZ = 0.07f + 0.025f * breathe;
+        p.rArmX = 0.06f * (float) Math.sin(tt * 1.1f); p.lArmX = -p.rArmX;
+        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h * (0.94f + 0.06f * al), p, a(0xFFFFFFFF, al));
+    }
 
     /** Width kept free on the left for the name and the list, and where their text starts. */
     static final int COL = 196, CX = 26;

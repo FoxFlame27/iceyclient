@@ -49,6 +49,12 @@ public final class SceneModel {
     private boolean ready;
     /** The camera at rest: which way it looks, how far it is from the player's middle, its opening angle, how far it sees. */
     public float yaw, pitch, dist = 8f, fov = 50f, far = 46f;
+    /**
+     * A place made for a flight has a way for the camera: degrees of the arc round the middle, how far out
+     * and how high at its start and its end, and how high over the ground the point is that it looks at.
+     */
+    public float[] path;
+    public boolean flies() { return path != null; }
 
     private SceneModel(Scenes.Scene scene) { this.scene = scene; }
 
@@ -79,6 +85,7 @@ public final class SceneModel {
             if (o.has("dist")) m.dist = o.get("dist").getAsFloat();
             if (o.has("fov")) m.fov = o.get("fov").getAsFloat();
             if (o.has("far")) m.far = o.get("far").getAsFloat();
+            if (o.has("path")) { JsonArray pa = o.getAsJsonArray("path"); m.path = new float[6]; for (int k = 0; k < 6; k++) m.path[k] = pa.get(k).getAsFloat(); }
             JsonArray sunDir = o.has("sun") ? o.getAsJsonArray("sun") : null;
             float lx = sunDir != null ? sunDir.get(0).getAsFloat() : -0.4f, ly = sunDir != null ? sunDir.get(1).getAsFloat() : 0.67f, lz = sunDir != null ? sunDir.get(2).getAsFloat() : 0.6f;
             JsonArray tex = o.getAsJsonArray("textures");
@@ -96,7 +103,7 @@ public final class SceneModel {
             m.nx = new float[n]; m.ny = new float[n]; m.nz = new float[n];
             m.cam = new float[n * 13]; m.sub = new byte[n]; m.keys = new long[n];
             // Every face gets its own square of the picture, with its light painted in.
-            int cols = n <= 4096 ? 64 : 128;
+            int cols = n <= 4096 ? 64 : n <= 16384 ? 128 : 256;
             m.cols = cols; m.tiles = tiles;
             m.atlasW = cols * TILE;
             m.atlasH = Math.max(TILE, Integer.highestOneBit(Math.max(1, ((n + cols - 1) / cols) * TILE - 1)) << 1);
@@ -364,6 +371,7 @@ public final class SceneModel {
      * the middle of the picture at (centreX, centreY).
      */
     public void view(float dYaw, float dPitch, float focalPx, float centreX, float centreY) {
+        if (path != null) { fly(0.5f, dYaw, dPitch, focalPx, centreX, centreY); return; }
         double y = Math.toRadians(yaw + dYaw), p = Math.toRadians(pitch + dPitch);
         // The player's middle sits a little under the middle of the picture.
         double ang = p + Math.atan(0.2 * Math.tan(Math.toRadians(fov / 2)));
@@ -375,6 +383,39 @@ public final class SceneModel {
         focal = focalPx; sx0 = centreX; sy0 = centreY;
         baseYaw = (float) Math.toRadians(yaw);
         prepared = false;
+    }
+
+    /**
+     * Puts the camera on its way round the place: {@code u} from 0 (start) to 1 (end). It looks at the
+     * middle of the place, turned from there by {@code dYaw}/{@code dPitch} degrees (the mouse).
+     */
+    public void fly(float u, float dYaw, float dPitch, float focalPx, float centreX, float centreY) {
+        double a = Math.toRadians(yaw + path[0] * (u - 0.5f));
+        double r = path[1] + (path[2] - path[1]) * u, h = path[3] + (path[4] - path[3]) * u;
+        camX = (float) (Math.sin(a) * r); camY = path[5] + (float) h; camZ = (float) (-Math.cos(a) * r);
+        double lx = -camX, ly = path[5] - camY, lz = -camZ, ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+        double p = Math.asin(-ly / ll) + Math.toRadians(dPitch), y = Math.atan2(-lx, lz) + Math.toRadians(dYaw);
+        fx = (float) (-Math.sin(y) * Math.cos(p)); fy = (float) -Math.sin(p); fz = (float) (Math.cos(y) * Math.cos(p));
+        rx = (float) -Math.cos(y); ry = 0; rz = (float) -Math.sin(y);
+        uxv = ry * fz - rz * fy; uyv = rz * fx - rx * fz; uzv = rx * fy - ry * fx;
+        focal = focalPx; sx0 = centreX; sy0 = centreY;
+        baseYaw = (float) y;
+        prepared = false;
+    }
+
+    /** Lets go of every place but this one: a place for a flight is large, and only one is on the screen. */
+    public static void keepOnly(SceneModel keep) {
+        try {
+            var it = LOADED.entrySet().iterator();
+            while (it.hasNext()) {
+                SceneModel m = it.next().getValue();
+                if (m == null || m == keep || m.path == null) continue;
+                it.remove();
+                m.ready = false;
+                try { Minecraft.getInstance().getTextureManager().release(m.atlas); } catch (Throwable ignored) {}
+                m.buf = null;
+            }
+        } catch (Throwable ignored) {}
     }
 
     /** The focal length for a picture this high (canvas pixels), so the camera's opening angle fills it. */
