@@ -7706,11 +7706,19 @@ echo "$(date) update from $DMG"
 i=0
 while kill -0 "$PID" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done
 MNT=$(mktemp -d /tmp/icey-update.XXXXXX)
-NEW="$APP.new"; OLD="$APP.old"
-rm -rf "$NEW" "$OLD"
+# One update at a time: two of these at once took each other's copy away
+# and left an empty app (9 December 2026).
+LOCK="$APP.updating"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || exit 0
+  else echo "$(date) another update is running, leaving it to that one"; exit 0; fi
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+NEW="$APP.new.$$"; OLD="$APP.old.$$"
+rm -rf "$NEW" "$OLD" "$APP.new" "$APP.old"
 if hdiutil attach "$DMG" -nobrowse -readonly -noautoopen -mountpoint "$MNT" >/dev/null; then
   SRC=$(ls -d "$MNT"/*.app 2>/dev/null | head -1)
-  if [ -n "$SRC" ] && ditto "$SRC" "$NEW"; then
+  if [ -n "$SRC" ] && ditto "$SRC" "$NEW" && [ -f "$NEW/Contents/Info.plist" ] && [ -f "$NEW/Contents/Resources/app.asar" ] && [ -n "$(ls "$NEW/Contents/MacOS" 2>/dev/null)" ]; then
     xattr -dr com.apple.quarantine "$NEW" 2>/dev/null
     if pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; then
       # Started again while this was copying: taking the app away from
