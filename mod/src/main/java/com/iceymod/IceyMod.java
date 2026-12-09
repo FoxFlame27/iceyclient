@@ -39,10 +39,11 @@ public class IceyMod implements ClientModInitializer {
     public static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath(MOD_ID, "textures/gui/logo.png");
     public static final String KEY_CATEGORY = "key.categories.iceymod";
     /** Bumped with every release; shown in the log at start and at the bottom of the scene menu. */
-    public static final String BUILD = "v1.87.53";
+    public static final String BUILD = "v1.87.54";
 
     private static KeyMapping menuKey;
     private static KeyMapping replyKey;
+    private static boolean enterWasDown;
     private static KeyMapping zoomKey;
     private static KeyMapping perspectiveKey;
     private static KeyMapping waypointKey;
@@ -114,11 +115,22 @@ public class IceyMod implements ClientModInitializer {
                 }
             } catch (Throwable ignored) {}
             while (wasPressed(replyKey)) {
+                // The friends screen: on the conversation with whoever wrote last, else on the list.
                 String[] to = com.iceymod.hud.SocialNoticeHud.replyTarget();
-                if (to != null && com.iceymod.compat.MC.screen(client) == null) {
-                    com.iceymod.compat.MC.setScreen(client, new com.iceymod.screen.ReplyScreen(to[0], to[1]));
+                if (com.iceymod.compat.MC.screen(client) == null) {
+                    com.iceymod.compat.MC.setScreen(client, to != null
+                            ? new com.iceymod.screen.FriendsScreen(to[0], to[1]) : new com.iceymod.screen.FriendsScreen());
                 }
             }
+            // Enter answers a message that came in during the last half minute.
+            try {
+                boolean enter = com.iceymod.compat.Input.keyDown(InputConstants.KEY_RETURN);
+                if (enter && !enterWasDown && client.player != null && com.iceymod.compat.MC.screen(client) == null) {
+                    String[] to = com.iceymod.hud.SocialNoticeHud.freshMessage();
+                    if (to != null) com.iceymod.compat.MC.setScreen(client, new com.iceymod.screen.FriendsScreen(to[0], to[1]));
+                }
+                enterWasDown = enter;
+            } catch (Throwable ignored) {}
             while (wasPressed(menuKey)) {
                 if (com.iceymod.compat.MC.screen(client) == null) {
                     com.iceymod.compat.MC.setScreen(client,
@@ -229,6 +241,7 @@ public class IceyMod implements ClientModInitializer {
                 }
             }
 
+            com.iceymod.hud.ToggleKeys.tick(client);
             HudManager.tick();
             // The main menu the player chose (asked once at the first start).
             try { com.iceymod.screen.SceneMenu.onTick(client); } catch (Throwable ignored) {}
@@ -248,6 +261,11 @@ public class IceyMod implements ClientModInitializer {
             // What it does get: a small "Menu style" button, so the choice of main menu can be changed from here too.
             if (screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
                 try { com.iceymod.screen.TitleStylePill.attach(screen); } catch (Throwable ignored) {}
+            }
+
+            // Pause menu: a way to write to a friend.
+            if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
+                try { com.iceymod.screen.FriendsPill.attach(screen); } catch (Throwable ignored) {}
             }
 
             if (screen instanceof AbstractContainerScreen) {

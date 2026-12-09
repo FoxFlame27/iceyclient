@@ -418,8 +418,7 @@ public class PanelMenuScreen extends IceyScreen {
     }
 
     private static int settingsHeight(HudModule m) {
-        if (m.getSettings().isEmpty()) return 15;
-        int h = 6;
+        int h = 6 + 13;   // the toggle key row, which every module has
         for (Setting<?> s : m.getSettings()) h += isSlider(s) ? 21 : 13;
         return h;
     }
@@ -432,9 +431,18 @@ public class PanelMenuScreen extends IceyScreen {
         int left = x + 9;
         int right = x + w - 6;
         int sy = y + 3;
-        if (m.getSettings().isEmpty()) {
-            g.drawString(font, fit("Nothing to set up", right - left), left, sy + 1, MUTED, false);
-            return;
+        {   // Toggle key: chosen in the module's settings panel.
+            boolean hover = inView && over(x + 3, sy, w - 3, 13);
+            String value = fit(com.iceymod.hud.ToggleKeys.label(m.getToggleKey()), (right - left) / 2);
+            int vx = right - font.width(value);
+            g.drawString(font, value, vx, sy + 2, Glass.lighten(accent, 0.3f), false);
+            g.drawString(font, fit("Toggle key", vx - 4 - left), left, sy + 2, hover ? TEXT_BRIGHT : TEXT, false);
+            if (hover && leftPressed) {
+                leftPressed = false;
+                HudManager.save();
+                MC.setScreen(minecraft, new HudEditScreen(this, m));
+            }
+            sy += 13;
         }
         for (Setting<?> s : m.getSettings()) {
             int rowH = isSlider(s) ? 21 : 13;

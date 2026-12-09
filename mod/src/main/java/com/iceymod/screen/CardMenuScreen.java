@@ -347,7 +347,7 @@ public class CardMenuScreen extends VirtualScreen {
         boolean hover = inView && over(x, y, w, h);
         float hv = ease("card" + m.getId(), hover, 16f), k = ease("on" + m.getId(), m.isEnabled(), 14f);
         PanelMenuScreen.Group group = PanelMenuScreen.groupOf(m);
-        boolean hasSettings = !m.getSettings().isEmpty();
+        boolean hasSettings = true;   // every module has at least its toggle key
 
         // The tile: glass, a little lighter under the mouse, its rim in the accent colour when on.
         Glass.fill(g, x, y, w, h, 8, a(mix(0x1EFFFFFF, 0x30FFFFFF, hv), in));

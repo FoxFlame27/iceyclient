@@ -40,6 +40,8 @@ public class HudEditScreen extends VirtualScreen {
     private String slider;                 // the slider held right now
     private Setting<?> openColor;
     private float listTop, listBottom;
+    private boolean listening;             // waiting for the key that will switch the chosen module
+    private boolean escHeld;
 
     public HudEditScreen(Screen parent) { this(parent, null); }
 
@@ -54,7 +56,7 @@ public class HudEditScreen extends VirtualScreen {
     protected void init() { swallowClick(); }
 
     private void select(HudModule m) {
-        selected = m; scroll = 0; openColor = null; slider = null;
+        selected = m; scroll = 0; openColor = null; slider = null; listening = false;
         tab = own(m).isEmpty() ? 1 : 0;
         placePanel();
     }
@@ -91,6 +93,7 @@ public class HudEditScreen extends VirtualScreen {
     @Override
     protected void renderScreen(Gfx g, int mouseX, int mouseY, float delta) {
         beginFrame(mouseX, mouseY);
+        if (escHeld && !com.iceymod.compat.Input.keyDown(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)) escHeld = false;
         if (minecraft.level == null) panorama(g, delta);
         g.fill(0, 0, this.width, this.height, 0x70060912);
         int accent = 0xFF000000 | MenuPrefs.accent();
@@ -179,7 +182,7 @@ public class HudEditScreen extends VirtualScreen {
         float chv = ease("pclose", chov, 16f);
         rect(g, cx, y + 14, 22, 22, 6, a(0xFFFFFFFF, (0.06f + 0.10f * chv) * al));
         icon(g, Icons.CLOSE, cx + 11, y + 25, 11, a(mix(TEXT, 0xFFFFFFFF, chv), al));
-        if (chov && clicked) { click(); swallowClick(); selected = null; return; }
+        if (chov && clicked) { click(); swallowClick(); selected = null; listening = false; return; }
 
         float cy = y + 52;
         List<Setting<?>> mine = own(m), look = style(m);
@@ -196,7 +199,7 @@ public class HudEditScreen extends VirtualScreen {
                 int ink = mix(TEXT, SceneMenuScreen.ink(accent), on);
                 icon(g, icons[i], tx + 13, cy + 11, 11, a(ink, al));
                 text(g, "§l" + tabs[i], tx + 24, cy + 7, 1f, a(ink, al));
-                if (hov && clicked && tab != i) { click(); swallowClick(); tab = i; scroll = 0; openColor = null; }
+                if (hov && clicked && tab != i) { click(); swallowClick(); tab = i; scroll = 0; openColor = null; listening = false; }
                 tx += tw + 6;
             }
             cy += 30;
@@ -213,6 +216,7 @@ public class HudEditScreen extends VirtualScreen {
                 toggle(g, x, ry, 30, m.isEnabled(), "on:" + m.getId(), accent, al);
                 if (hov && clicked) { click(); swallowClick(); m.toggle(); HudManager.save(); }
                 ry += 35;
+                ry += keyRow(g, m, x, ry, accent, al) + 5;
             }
             for (Setting<?> st : list) ry += row(g, m, st, x, ry, accent, al) + 5;
             if (list.isEmpty() && tab == 0 && mine.isEmpty() && look.isEmpty()) text(g, "Nothing else to set here.", x + 14, ry + 6, 1f, a(MUTED, al));
@@ -240,6 +244,35 @@ public class HudEditScreen extends VirtualScreen {
         for (Setting st : m.getSettings()) st.set(st.getDefault());
         HudManager.save();
     }
+
+    /** The key that switches this module while playing: click, then press the key. Escape takes it away. */
+    private float keyRow(Gfx g, HudModule m, float x, float y, int accent, float al) {
+        boolean hov = card(g, x, y, 30, "Toggle key", al);
+        boolean esc = com.iceymod.compat.Input.keyDown(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+        if (listening) {
+            if (esc) { m.setToggleKey(""); listening = false; escHeld = true; HudManager.save(); }
+            else {
+                String k = com.iceymod.hud.ToggleKeys.pressed();
+                if (k != null) { click(); m.setToggleKey(k); listening = false; HudManager.save(); }
+            }
+        }
+        if (!esc) escHeld = false;
+        String cur = listening ? "Press a key" : fit(com.iceymod.hud.ToggleKeys.label(m.getToggleKey()), 90, 1f);
+        float w = textW("§l" + cur, 1f) + 18, bx = x + PW - 12 - 9 - w;
+        rect(g, bx, y + 6, w, 18, 5, a(listening ? accent : 0xFFFFFFFF, (listening ? 1f : 0.10f) * al));
+        if (!listening) ring(g, bx, y + 6, w, 18, 5, a(0x30FFFFFF, al));
+        text(g, "§l" + cur, bx + 9, y + 11, 1f, a(listening ? SceneMenuScreen.ink(accent) : 0xFFFFFFFF, al));
+        if (hov && clicked) {
+            click(); swallowClick();
+            listening = !listening;
+            if (listening) com.iceymod.hud.ToggleKeys.listen();
+        }
+        return 30;
+    }
+
+    /** Escape takes the key away while one is being chosen; it does not close the screen then. */
+    @Override
+    public boolean shouldCloseOnEsc() { return !listening && !escHeld; }
 
     private boolean inList() { return my >= listTop && my < listBottom; }
 

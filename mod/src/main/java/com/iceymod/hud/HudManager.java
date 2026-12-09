@@ -298,6 +298,7 @@ public class HudManager {
             m.addProperty("enabled", module.isEnabled());
             m.addProperty("x", module.getX());
             m.addProperty("y", module.getY());
+            if (!module.getToggleKey().isEmpty()) m.addProperty("key", module.getToggleKey());
             if (!module.getSettings().isEmpty()) {
                 JsonObject s = new JsonObject();
                 for (Setting<?> setting : module.getSettings()) {
@@ -335,6 +336,7 @@ public class HudManager {
                     if (m.has("enabled")) module.setEnabled(m.get("enabled").getAsBoolean());
                     if (m.has("x")) module.setX(m.get("x").getAsInt());
                     if (m.has("y")) module.setY(m.get("y").getAsInt());
+                    if (m.has("key")) module.setToggleKey(m.get("key").getAsString());
                     if (m.has("settings") && m.get("settings").isJsonObject()) {
                         JsonObject s = m.getAsJsonObject("settings");
                         for (Setting<?> setting : module.getSettings()) {

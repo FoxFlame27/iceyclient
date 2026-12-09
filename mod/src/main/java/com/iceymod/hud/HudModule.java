@@ -20,6 +20,8 @@ public abstract class HudModule {
     private boolean enabled;
     private int x;
     private int y;
+    /** Name of the key that switches this module on and off ("" = none). See ToggleKeys. */
+    private String toggleKey = "";
     protected int width = 80;
     protected int height = 14;
 
@@ -177,6 +179,8 @@ public abstract class HudModule {
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public void toggle() { setEnabled(!enabled); }
+    public String getToggleKey() { return toggleKey; }
+    public void setToggleKey(String name) { toggleKey = name == null ? "" : name; }
     public int getX() { return x; }
     public int getY() { return y; }
     public void setX(int x) { this.x = x; }

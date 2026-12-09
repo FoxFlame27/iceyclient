@@ -48,6 +48,12 @@ public final class SocialNoticeHud {
         return new String[] { replyUuid, replyName };
     }
 
+    /** { uuid, name } of the friend whose message came in during the last half minute, or null. Enter answers it. */
+    public static String[] freshMessage() {
+        if (replyUuid.isEmpty() || System.currentTimeMillis() - replyAt > 30000) return null;
+        return new String[] { replyUuid, replyName };
+    }
+
     private SocialNoticeHud() {}
 
     /** A notice from the mod itself (same box as the ones the launcher sends). */
@@ -70,7 +76,7 @@ public final class SocialNoticeHud {
             if (mc == null || mc.font == null) return;
             String line1 = title, line2 = text;
             // A message can be answered with a key: say so next to the name.
-            if (shownIsMessage && !replyKeyName.isEmpty()) line1 += "  (" + replyKeyName + " to reply)";
+            if (shownIsMessage) line1 += "  (Enter to reply)";
             if (mc.font.width(line2) > 220) line2 = mc.font.plainSubstrByWidth(line2, 220 - mc.font.width("...")) + "...";
             com.iceymod.compat.MC.toast(mc, net.minecraft.network.chat.Component.literal(line1),
                     line2.isEmpty() ? null : net.minecraft.network.chat.Component.literal(line2));
@@ -134,7 +140,7 @@ public final class SocialNoticeHud {
         if (mc.font.width(line1) > maxText) line1 = mc.font.plainSubstrByWidth(line1, maxText - mc.font.width("...")) + "...";
 
         boolean two = !line2.isEmpty();
-        String hint = shownIsMessage && !replyKeyName.isEmpty() ? "Press " + replyKeyName + " to reply" : "";
+        String hint = shownIsMessage ? "Press Enter to reply" : "";
         int w = Math.max(Math.max(mc.font.width(line1), mc.font.width(line2)), mc.font.width(hint)) + 16;
         int h = (two ? 30 : 19) + (hint.isEmpty() ? 0 : 11);
         // Slides in from the right edge, and out again at the end.
