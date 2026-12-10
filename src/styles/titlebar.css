@@ -415,3 +415,19 @@
 }
 .update-skip[hidden] { display: none; }
 .update-skip:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+/* Feedback: a small message icon left of the account */
+.titlebar-feedback {
+  width: 30px;
+  height: 30px;
+  margin-right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255,255,255,0.6);
+  cursor: pointer;
+}
+.titlebar-feedback:hover { background: rgba(255,255,255,0.1); color: #fff; }

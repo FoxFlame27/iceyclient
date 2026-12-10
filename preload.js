@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('icey', {
   // Misc
   autoDetectJava: () => ipcRenderer.invoke('auto-detect-java'),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  sendFeedback: (text) => ipcRenderer.invoke('send-feedback', text),
   getInstallStamp: () => ipcRenderer.invoke('get-install-stamp'),
   openExternal: (url) => ipcRenderer.send('open-external', url),
   getDataDir: () => ipcRenderer.invoke('get-data-dir'),

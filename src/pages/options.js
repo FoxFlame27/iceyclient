@@ -249,6 +249,45 @@ async function _renderMainOptions(page, settings) {
   if (_optionsTab === 'appearance') _optLoadPanoramaPreview(selectedEntry?.filename);
 }
 
+function _optFeedback() {
+  showModal(`
+    <div class="modal-header">
+      <h2 class="modal-title">Send feedback</h2>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div>Tell us what is broken or what you would like to see.</div>
+      <textarea id="opt-feedback-text" class="options-feedback-text" maxlength="1500" rows="6" placeholder="Your feedback"></textarea>
+      <div id="opt-feedback-note" class="options-feedback-note"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn modal-btn-primary" id="opt-feedback-send" onclick="_optFeedbackSend()">Send</button>
+    </div>
+  `);
+  setTimeout(() => { const t = document.getElementById('opt-feedback-text'); if (t) t.focus(); }, 50);
+}
+
+async function _optFeedbackSend() {
+  const box = document.getElementById('opt-feedback-text');
+  const note = document.getElementById('opt-feedback-note');
+  const btn = document.getElementById('opt-feedback-send');
+  if (!box || !btn || btn.disabled) return;
+  const text = box.value.trim();
+  if (text.length < 3) { box.focus(); return; }
+  btn.disabled = true;
+  const r = await window.icey.sendFeedback(text);
+  if (r && r.ok) {
+    closeModal();
+    Toast.success('Thanks, feedback sent');
+    return;
+  }
+  btn.disabled = false;
+  if (note) note.textContent = r && r.error === 'SLOW_DOWN' ? 'Too many messages. Try again later.' : 'Could not send. Try again later.';
+}
+
 function _optSetTab(tab) {
   _optionsTab = tab;
   _optionsRender();

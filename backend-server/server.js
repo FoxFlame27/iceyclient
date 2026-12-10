@@ -504,6 +504,58 @@ app.post('/social/read', socialJson, socialAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// Feedback from the launcher: a short text, kept in one JSON file. Anyone
+// can send (no account needed); reading needs the key in data/feedback-key.
+const FEEDBACK_FILE = path.join(DATA_DIR, 'feedback.json');
+const FEEDBACK_KEY_FILE = path.join(DATA_DIR, 'feedback-key');
+const FEEDBACK_MAX_TEXT = 1500;
+const FEEDBACK_KEEP = 3000;
+let feedbackKey;
+try { feedbackKey = fs.readFileSync(FEEDBACK_KEY_FILE, 'utf8').trim(); } catch (_) {}
+if (!feedbackKey) { feedbackKey = crypto.randomBytes(18).toString('hex'); fs.writeFileSync(FEEDBACK_KEY_FILE, feedbackKey, { mode: 0o600 }); }
+let feedback = [];
+try { const saved = JSON.parse(fs.readFileSync(FEEDBACK_FILE, 'utf8')); if (Array.isArray(saved)) feedback = saved; } catch (_) {}
+const feedbackTimes = new Map(); // address -> send times
+const feedbackClean = (v, max) => String(v || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
+
+app.post('/feedback', express.json({ limit: '8kb' }), (req, res) => {
+  const b = req.body || {};
+  const text = feedbackClean(b.text, FEEDBACK_MAX_TEXT);
+  if (text.length < 3) return res.status(400).json({ error: 'empty' });
+  const peer = String(req.socket.remoteAddress || '');
+  const ip = /^(::ffff:)?127\.|^::1$/.test(peer) ? String(req.headers['x-real-ip'] || peer) : peer;
+  const now = Date.now();
+  const times = (feedbackTimes.get(ip) || []).filter(t => now - t < 3600_000);
+  if (times.length >= 5) return res.status(429).json({ error: 'slow down' });
+  times.push(now);
+  feedbackTimes.set(ip, times);
+  if (feedbackTimes.size > 5000) feedbackTimes.clear();
+  feedback.push({ at: now, text, name: feedbackClean(b.name, 32), version: feedbackClean(b.version, 20), system: feedbackClean(b.system, 30) });
+  if (feedback.length > FEEDBACK_KEEP) feedback.splice(0, feedback.length - FEEDBACK_KEEP);
+  try {
+    fs.writeFileSync(FEEDBACK_FILE + '.tmp', JSON.stringify(feedback), { mode: 0o600 });
+    fs.renameSync(FEEDBACK_FILE + '.tmp', FEEDBACK_FILE);
+  } catch (e) { console.error('feedback.json not saved: ' + e.message); return res.status(500).json({ error: 'not saved' }); }
+  res.json({ ok: true });
+});
+
+app.get('/feedback/view', (req, res) => {
+  const given = Buffer.from(String(req.query.key || ''));
+  const want = Buffer.from(feedbackKey);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(404).end();
+  const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = feedback.slice().reverse().map(f =>
+    `<article><p>${esc(f.text).replace(/\n/g, '<br>')}</p><small>${esc(new Date(f.at).toISOString().slice(0, 16).replace('T', ' '))} UTC` +
+    `${f.name ? ' · ' + esc(f.name) : ''}${f.version ? ' · v' + esc(f.version) : ''}${f.system ? ' · ' + esc(f.system) : ''}</small></article>`).join('');
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-robots-tag', 'noindex');
+  res.type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Icey Client feedback</title>' +
+    '<style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:720px;margin:32px auto;padding:0 16px}h1{font-size:20px}' +
+    'article{border-top:1px solid #263041;padding:12px 0}p{margin:0 0 4px;overflow-wrap:anywhere}small{color:#8b98a9}</style>' +
+    `<h1>Icey Client feedback (${feedback.length})</h1>${rows || '<p>Nothing yet.</p>'}`);
+});
+
 app.get('/', (_req, res) => res.json({ ok: true, service: 'icey-client-network' }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'icey-client-network' }));
 

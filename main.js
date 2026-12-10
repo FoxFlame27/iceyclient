@@ -6581,6 +6581,24 @@ app.whenReady().then(() => {
   ipcMain.handle('get-install-stamp', () => { _updateAdoptSetup(); return _installStamp(); });
 
   // App version
+  // Feedback form in Settings: one short text to the Icey service.
+  ipcMain.handle('send-feedback', async (_, text) => {
+    const body = String(text || '').trim().slice(0, 1500);
+    if (body.length < 3) return { error: 'EMPTY' };
+    let name = '';
+    try { const a = readAuth(); if (a && a.username) name = String(a.username); } catch (_) {}
+    try {
+      const res = await fetch(SOCIAL_BASE + '/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: body, name, version: String(app.getVersion()), system: process.platform + ' ' + process.arch }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.status === 429) return { error: 'SLOW_DOWN' };
+      return res.ok ? { ok: true } : { error: 'FAILED' };
+    } catch (_) { return { error: 'NETWORK' }; }
+  });
+
   ipcMain.handle('get-app-version', () => {
     try {
       const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'));
