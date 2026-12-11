@@ -1691,6 +1691,8 @@ function launchMinecraft(installationId, opts = {}) {
     catch (e) { log('warn', '[MODS] in-game switches: ' + e.message); }
     // Every mod is in place now: make sure none of them refuses another.
     if (installation.platform === 'fabric' || installation.fabricActive) {
+      try { await _fitModsToGameVersion(installGameDir, installation.version); }
+      catch (e) { log('warn', '[MODS] version fit: ' + e.message); }
       try { await _repairLaunchConflicts(path.join(installGameDir, 'mods'), installation.version); }
       catch (e) { log('warn', '[MODS] conflict repair: ' + e.message); }
     }
@@ -1850,7 +1852,21 @@ function launchMinecraft(installationId, opts = {}) {
           const cleanCode = code === 0 || code === null || code === 143 || code === 130;
           const lastLines = tail.slice(-60).join('\n');
           const looksLikeCrash = /(Exception|Error|SEVERE|Traceback|crash-reports?|Minecraft has crashed|OutOfMemory|SIGSEGV)/i.test(lastLines);
-          if (!cleanCode && looksLikeCrash) {
+          // A crash that names one of the player's own mods: switch that
+          // mod off and start again, instead of leaving them with a report.
+          let rescued = null;
+          if (!cleanCode && looksLikeCrash && !relaunch && (opts._rescues || 0) < 3) {
+            try { rescued = _rescueFromModCrash(installGameDir, tail); }
+            catch (e) { log('warn', '[MODS] crash rescue: ' + e.message); }
+          }
+          if (rescued) {
+            log('info', `MC #${launchId} crashed in ${rescued}; switched off, starting again`);
+            broadcast('mc-event', { type: 'toast', level: 'info', message: 'A mod crashed the game and was switched off. Starting again.' });
+            setTimeout(() => {
+              _mcConsole(rescued + ' crashed the game at start and was switched off. You can switch it back on in the mod list.', 'warn');
+              launchMinecraft(installationId, Object.assign({}, opts, { _rescues: (opts._rescues || 0) + 1 })).catch(e => log('error', 'Restart after crash rescue failed: ' + e.message));
+            }, 1500);
+          } else if (!cleanCode && looksLikeCrash) {
             broadcast('mc-event', {
               type: 'mc-crashed',
               launchId,
@@ -3804,6 +3820,123 @@ function _forgetInGameModSwitch(gameDir, jarName) {
     if (!wish || !Array.isArray(wish.off) || !wish.off.includes(jarName)) return;
     fs.writeFileSync(file, JSON.stringify({ off: wish.off.filter(n => n !== jarName), on: Array.isArray(wish.on) ? wish.on : [] }));
   } catch (_) {}
+}
+
+// The game went down and the output or the crash report it just wrote
+// names the mod that did it (Fabric: "Could not execute entrypoint stage
+// … provided by 'appleskin'", Mixin: "Mixin apply for mod x failed").
+// If that is one of the player's own jars it is set aside as
+// name.jar.disabled and its name returned. Icey's own jars, Fabric and
+// the game are never touched, and a warning line is not a culprit.
+function _rescueFromModCrash(installGameDir, tailLines) {
+  let text = (tailLines || []).join('\n');
+  try {
+    const dir = path.join(installGameDir, 'crash-reports');
+    const newest = fs.readdirSync(dir).filter(f => f.endsWith('.txt')).map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
+    if (newest && Date.now() - newest.t < 120000) text += '\n' + fs.readFileSync(path.join(dir, newest.f), 'utf-8').slice(0, 200000);
+  } catch (_) {}
+  const ids = [];
+  for (const re of [/due to errors, provided by '([a-z0-9_\-]{1,64})'/g, /Mixin apply for mod ([a-z0-9_\-]{1,64}) failed/g]) {
+    let m; while ((m = re.exec(text))) if (!ids.includes(m[1])) ids.push(m[1]);
+  }
+  if (!ids.length) return null;
+  const modsDir = path.join(installGameDir, 'mods');
+  const managed = new Set();
+  for (const mf of ['.icey-managed-mods.json', '.icey-javastuff.json']) {
+    const m = _readJsonSafe(path.join(installGameDir, mf));
+    for (const f of ((m && m.files) || [])) managed.add(String(f).replace(/^mods\//, ''));
+  }
+  const mods = _scanMods(modsDir);
+  for (const id of ids) {
+    if (/^(iceymod|iceyscroll|minecraft|java|fabricloader|fabric-api|fabric)$/.test(id)) continue;
+    const rec = mods.get(id);
+    if (!rec || !rec.file || rec.id !== id) continue;
+    const f = rec.file;
+    if (managed.has(f) || /^Icey/.test(f) || /^iceymod-mc/i.test(f) || /^iceyscroll-mc/i.test(f) || /^fabric-api/i.test(f)) continue;
+    fs.renameSync(path.join(modsDir, f), path.join(modsDir, f + '.disabled'));
+    // On the waiting list: a later start brings it back if a build for this game version appears.
+    try {
+      const waitFile = path.join(installGameDir, '.icey-waiting-mods.json');
+      const w = _readJsonSafe(waitFile);
+      const list = Array.isArray(w) ? w : [];
+      if (!list.includes(f)) { list.push(f); fs.writeFileSync(waitFile, JSON.stringify(list)); }
+    } catch (_) {}
+    return f;
+  }
+  return null;
+}
+
+// The player's own mods follow the installation's game version. A jar
+// that Modrinth lists for other game versions only is swapped for the
+// newest build of the same mod for this version. Where there is none
+// yet and the jar is from the other era (1.x ↔ 26.x, a certain crash at
+// start: AppleSkin for 1.21.11 on 26.4), it is set aside as
+// name.jar.disabled and noted in .icey-waiting-mods.json; every later
+// start asks again and brings it back once a build exists. Jars the
+// player switched off themselves, jars the launcher puts in, and jars
+// Modrinth does not know are left alone.
+async function _fitModsToGameVersion(installGameDir, mcVersion, post) {
+  post = post || _modrinthPostJson;
+  const modsDir = path.join(installGameDir, 'mods');
+  const waitFile = path.join(installGameDir, '.icey-waiting-mods.json');
+  let waiting = _readJsonSafe(waitFile);
+  waiting = Array.isArray(waiting) ? waiting.filter(n => typeof n === 'string' && _MOD_JAR_NAME.test(n)) : [];
+  const managed = new Set();
+  for (const mf of ['.icey-managed-mods.json', '.icey-javastuff.json']) {
+    const m = _readJsonSafe(path.join(installGameDir, mf));
+    for (const f of ((m && m.files) || [])) managed.add(String(f).replace(/^mods\//, ''));
+  }
+  const owned = (f) => managed.has(f) || /^Icey/.test(f) || /^iceymod-mc/i.test(f) || /^iceyscroll-mc/i.test(f) || /^fabric-api/i.test(f);
+  let names = [];
+  try { names = fs.readdirSync(modsDir); } catch (_) { return; }
+  waiting = waiting.filter(n => names.includes(n + '.disabled') && !names.includes(n));
+  const jars = [];   // { name (the .jar name), file (on disk), sha1, waiting }
+  for (const f of names) {
+    const isWaiting = f.endsWith('.jar.disabled') && waiting.includes(f.slice(0, -9));
+    if (!f.endsWith('.jar') && !isWaiting) continue;
+    const name = isWaiting ? f.slice(0, -9) : f;
+    if (owned(name)) continue;
+    try { jars.push({ name, file: f, sha1: _sha1File(path.join(modsDir, f)), waiting: isWaiting }); } catch (_) {}
+  }
+  const saveWaiting = () => {
+    try { if (waiting.length) fs.writeFileSync(waitFile, JSON.stringify(waiting)); else if (fs.existsSync(waitFile)) fs.unlinkSync(waitFile); } catch (_) {}
+  };
+  if (!jars.length) { saveWaiting(); return; }
+  let known;
+  try { known = await post('https://api.modrinth.com/v2/version_files', { hashes: jars.map(j => j.sha1), algorithm: 'sha1' }, 8000) || {}; }
+  catch (e) { log('warn', '[MODS] version lookup failed: ' + e.message); return; }
+  const misfits = jars.filter(j => {
+    const v = known[j.sha1];
+    return v && Array.isArray(v.game_versions) && v.game_versions.length && !v.game_versions.includes(mcVersion);
+  });
+  if (!misfits.length) { saveWaiting(); return; }
+  let newer = {};
+  try {
+    const ask = (extra) => post('https://api.modrinth.com/v2/version_files/update',
+      Object.assign({ hashes: misfits.map(j => j.sha1), algorithm: 'sha1', loaders: ['fabric'], game_versions: [mcVersion] }, extra), 8000);
+    const stable = await ask({ version_types: ['release'] }) || {};
+    const any = await ask({}) || {};
+    newer = Object.assign({}, any, stable);
+  } catch (e) { log('warn', '[MODS] update lookup failed: ' + e.message); return; }
+  const era = (ver) => (parseInt(String(ver || ''), 10) >= 26 ? 'new' : 'old');
+  for (const j of misfits) {
+    const v = newer[j.sha1];
+    const file = v && Array.isArray(v.game_versions) && v.game_versions.includes(mcVersion) && ((v.files || []).find(f => f.primary) || (v.files || [])[0]);
+    try {
+      if (file && file.url && _MOD_JAR_NAME.test(file.filename || '')) {
+        await _installResolvedFile({ filename: file.filename, url: file.url, sha1: (file.hashes && file.hashes.sha1) || null }, path.join(modsDir, file.filename));
+        if (file.filename !== j.file) fs.unlinkSync(path.join(modsDir, j.file));
+        try { if (file.filename + '.disabled' !== j.file) fs.unlinkSync(path.join(modsDir, file.filename + '.disabled')); } catch (_) {}
+        waiting = waiting.filter(n => n !== j.name);
+        _mcConsole('Mod updated for Minecraft ' + mcVersion + ': ' + j.name + ' → ' + file.filename, 'info');
+      } else if (!j.waiting && known[j.sha1].game_versions.every(g => era(g) !== era(mcVersion))) {
+        fs.renameSync(path.join(modsDir, j.file), path.join(modsDir, j.name + '.disabled'));
+        waiting.push(j.name);
+        _mcConsole(j.name + ' has no build for Minecraft ' + mcVersion + ' yet. It is switched off and comes back by itself when there is one.', 'warn');
+      }
+    } catch (e) { log('warn', '[MODS] could not fit ' + j.name + ': ' + e.message); }
+  }
+  saveWaiting();
 }
 
 async function _repairLaunchConflicts(modsDir, mcVersion) {
