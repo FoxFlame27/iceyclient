@@ -272,7 +272,7 @@
           });
           document.getElementById('sources').hidden = false;
         }
-        document.getElementById('people-note').textContent = 'Counted on this site since ' + since + '. Each device is counted once, under the first build it downloaded.';
+        document.getElementById('people-note').textContent = 'Counted on this site since ' + since + '. Each device is counted once.' + (d.leftOut ? ' ' + d.leftOut + (d.leftOut === 1 ? ' visitor that fetched the builds for three or more systems is' : ' visitors that fetched the builds for three or more systems are') + ' left out as not real installs.' : '');
       }).catch(function () {
         document.getElementById('people').textContent = '?';
         document.getElementById('people-label').textContent = 'The device count could not be loaded right now.';

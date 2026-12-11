@@ -222,6 +222,9 @@ app.get('/dl/:system', (req, res) => {
     d.last = now;
     d.n += 1;
     if (!d.systems.includes(req.params.system)) d.systems.push(req.params.system);
+    // What the browser itself runs on, so the device can be counted under
+    // its real system even when it fetches another system's build.
+    if (!d.os) d.os = /windows/i.test(ua) ? 'win' : /macintosh|mac os x/i.test(ua) ? 'mac' : /linux|x11|cros/i.test(ua) ? 'linux' : '';
     // iceymc.com/?from=tiktok hands "tiktok" on with the download link:
     // the first source a device arrives with is the one that is kept.
     const from = String(req.query.from || '').toLowerCase();
@@ -234,14 +237,20 @@ app.get('/dl/:system', (req, res) => {
 
 // Numbers only: how many different devices, in total and per system.
 app.get('/dl-stats', (_req, res) => {
-  const out = { since: dl.since, devices: 0, systems: { 'win': 0, 'mac-arm': 0, 'mac-intel': 0, 'linux': 0 }, sources: {} };
+  const out = { since: dl.since, devices: 0, systems: { 'win': 0, 'mac-arm': 0, 'mac-intel': 0, 'linux': 0 }, sources: {}, leftOut: 0 };
   for (const d of Object.values(dl.devices)) {
+    // Nobody installs on three systems: a "device" that fetched three or
+    // four different builds is a crawler in a real browser, or someone
+    // clicking through every button. It is left out.
+    if (d.systems.length >= 3) { out.leftOut += 1; continue; }
     out.devices += 1;
-    // One device, one system: the first one it downloaded. (A device that
-    // fetched two builds used to sit in both rows, so the rows added up to
-    // more than the total.)
+    // One device, one system: its own (Windows and Linux browsers say so;
+    // a Mac browser does not say which chip, so there the build decides),
+    // else the first build it downloaded.
     const first = d.systems.find(x => x in out.systems);
-    if (first) out.systems[first] += 1;
+    const sys = d.os === 'win' ? 'win' : d.os === 'linux' ? 'linux'
+      : d.os === 'mac' ? (d.systems.find(x => x === 'mac-arm' || x === 'mac-intel') || 'mac-arm') : first;
+    if (sys) out.systems[sys] += 1;
     const src = d.from || 'direct';
     out.sources[src] = (out.sources[src] || 0) + 1;
   }
