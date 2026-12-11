@@ -187,8 +187,8 @@ function dlSave() {
   } catch (e) { console.error('downloads.json not saved: ' + e.message); }
 }
 setInterval(dlSave, 15_000).unref();
-process.on('SIGTERM', () => { dlSave(); if (typeof socialSave === 'function') socialSave(); process.exit(0); });
-process.on('SIGINT', () => { dlSave(); if (typeof socialSave === 'function') socialSave(); process.exit(0); });
+process.on('SIGTERM', () => { dlSave(); if (typeof socialSave === 'function') socialSave(); if (typeof sessionsSave === 'function') sessionsSave(); process.exit(0); });
+process.on('SIGINT', () => { dlSave(); if (typeof socialSave === 'function') socialSave(); if (typeof sessionsSave === 'function') sessionsSave(); process.exit(0); });
 
 app.get('/dl/:system', (req, res) => {
   const file = DL_TARGETS[req.params.system];
@@ -346,23 +346,71 @@ function countryOf(ip) {
 }
 
 // For the owner only: who is on right now, as [player, country, doing].
-function whoRows() {
+function whoNow() {
   const now = Date.now();
-  const rows = [];
+  const list = [];
   const covered = new Set();
   const who = (uuid) => uuid ? ((social.users[uuid] && social.users[uuid].name) || uuid) : 'not signed in with Microsoft';
   const playing = (uuid) => !!uuid && ((presence.has(uuid) && now - presence.get(uuid) < PRESENCE_TTL_MS) || (isOnline(uuid) && socialOnline.get(uuid).inGame));
-  for (const u of using.values()) {
+  for (const [id, u] of using) {
     if (now - u.at > USING_TTL_MS) continue;
     if (u.uuid) covered.add(u.uuid);
-    rows.push([who(u.uuid), countryOf(u.ip), u.inGame ? 'in game' : 'launcher open']);
+    list.push({ key: u.uuid || 'run-' + id, name: who(u.uuid), country: countryOf(u.ip), inGame: !!u.inGame, old: false });
   }
   const older = new Set();
   for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
   for (const [uuid, o] of socialOnline) if (now - o.at < SOCIAL_SEEN_MS && !covered.has(uuid)) older.add(uuid);
-  for (const uuid of older) rows.push([who(uuid), seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', (playing(uuid) ? 'in game' : 'launcher open') + ' (older version)']);
-  return rows;
+  for (const uuid of older) list.push({ key: uuid, name: who(uuid), country: seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', inGame: playing(uuid), old: true });
+  return list;
 }
+const whoRows = () => whoNow().map(p => [p.name, p.country, (p.inGame ? 'in game' : 'launcher open') + (p.old ? ' (older version)' : '')]);
+
+// Who was on when, for the owner's page: one entry per visit (launcher
+// opened until closed), with how long of it was spent in a game. Kept in
+// data/sessions.json for 90 days: name, country and times, no address.
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
+const SESSION_GAP_MS = 3 * 60_000;     // back within three minutes: still the same visit
+const SESSION_KEEP_MS = 90 * 86400_000;
+const SESSION_TICK_MS = 10_000;
+let sessions = [];
+try { const saved = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8')); if (Array.isArray(saved)) sessions = saved; } catch (_) {}
+let sessionsDirty = false;
+const openSession = new Map(); // key -> entry in sessions
+{
+  const now = Date.now();
+  for (const e of sessions) if (now - e.end < SESSION_GAP_MS) openSession.set(e.key, e);
+}
+function sessionsTick() {
+  const now = Date.now();
+  let list;
+  try { list = whoNow(); } catch (e) { console.error('who is on: ' + e.message); return; }
+  for (const p of list) {
+    let e = openSession.get(p.key);
+    if (!e || now - e.end > SESSION_GAP_MS) {
+      e = { key: p.key, name: p.name, country: p.country, start: now, end: now, played: 0 };
+      sessions.push(e);
+      openSession.set(p.key, e);
+    } else if (p.inGame) e.played += Math.min(now - e.end, 2 * SESSION_TICK_MS);
+    e.end = now;
+    e.name = p.name;
+    if (p.country !== 'unknown') e.country = p.country;
+    sessionsDirty = true;
+  }
+  for (const [key, e] of openSession) if (now - e.end > SESSION_GAP_MS) openSession.delete(key);
+}
+function sessionsSave() {
+  if (!sessionsDirty) return;
+  sessionsDirty = false;
+  const oldest = Date.now() - SESSION_KEEP_MS;
+  if (sessions.length && sessions[0].end < oldest) sessions = sessions.filter(e => e.end >= oldest);
+  try {
+    fs.writeFileSync(SESSIONS_FILE + '.tmp', JSON.stringify(sessions), { mode: 0o600 });
+    fs.renameSync(SESSIONS_FILE + '.tmp', SESSIONS_FILE);
+  } catch (e) { console.error('sessions.json not saved: ' + e.message); }
+}
+setInterval(sessionsTick, SESSION_TICK_MS).unref();
+setInterval(sessionsSave, 30_000).unref();
+const sessionsFor = () => sessions.slice(-2000).reverse().map(e => ({ name: e.name, country: e.country, start: e.start, end: e.end, played: e.played, on: Date.now() - e.end < USING_TTL_MS }));
 
 // iceymc.com/who: the same list behind a password. The password is in
 // data/who-password on this machine, never in the code. Wrong tries are
@@ -394,7 +442,7 @@ function ownerOk(req, res) {
   return true;
 }
 app.post('/who', express.json({ limit: '1kb' }), (req, res) => {
-  if (ownerOk(req, res)) res.json({ rows: whoRows(), at: Date.now() });
+  if (ownerOk(req, res)) res.json({ rows: whoRows(), history: sessionsFor(), at: Date.now() });
 });
 app.get('/who', (_req, res) => {
   res.setHeader('cache-control', 'no-store');
@@ -402,18 +450,24 @@ app.get('/who', (_req, res) => {
   res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Icey Client: who is on</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:720px;margin:32px auto;padding:0 16px}h1{font-size:20px}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid #263041}th{color:#8b98a9;font-weight:500}small,a{color:#8b98a9}
-input,button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #263041;background:#161b22;color:#e6edf3}button{cursor:pointer}#msg{color:#f0a0a0;min-height:22px}</style>
+input,button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #263041;background:#161b22;color:#e6edf3}button{cursor:pointer}#msg{color:#f0a0a0;min-height:22px}
+#hist table{table-layout:fixed}#hist td{overflow-wrap:anywhere;vertical-align:top}#hist td:nth-child(1){width:34%}#hist td:nth-child(2){width:20%}#hist td:nth-child(3){width:18%}</style>
 <p><small><a href="/feedback">Feedback</a></small></p>
 <h1 id="head">Who is on</h1>
 <form id="form"><input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" autofocus> <button>Show</button><p id="msg"></p></form>
 <div id="list" hidden></div>
-<p><small id="foot" hidden>Checked again every 5 seconds. Country from the address, so a VPN shows the VPN's country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>
+<div id="past" hidden>
+  <h1 style="margin-top:34px">Who was on when</h1>
+  <p><input id="q" type="search" placeholder="Search player or country" style="width:100%;box-sizing:border-box"></p>
+  <div id="hist"></div>
+</div>
+<p><small id="foot" hidden>Checked again every 5 seconds. Times are in your own time zone. Country from the address, so a VPN shows the VPN's country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>
 <script>
 (function () {
   var pw = '', timer = null;
   try { pw = sessionStorage.getItem('icey-who') || ''; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
-  function stop(text) { clearInterval(timer); timer = null; pw = ''; try { sessionStorage.removeItem('icey-who'); } catch (e) {} $('form').hidden = false; $('list').hidden = true; $('foot').hidden = true; $('head').textContent = 'Who is on'; $('msg').textContent = text; }
+  function stop(text) { clearInterval(timer); timer = null; pw = ''; try { sessionStorage.removeItem('icey-who'); } catch (e) {} $('form').hidden = false; $('list').hidden = true; $('past').hidden = true; $('foot').hidden = true; $('head').textContent = 'Who is on'; $('msg').textContent = text; }
   function ask() {
     fetch('/net/who', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), cache: 'no-store' }).then(function (r) {
       if (r.status === 401) return stop('Wrong password.');
@@ -431,10 +485,32 @@ input,button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #2
           d.rows.forEach(function (r) { var tr = t.insertRow(); r.forEach(function (x) { tr.insertCell().textContent = x; }); });
           box.appendChild(t);
         }
+        history = d.history || []; $('past').hidden = false; drawPast();
         if (!timer) timer = setInterval(ask, 5000);
       });
     }).catch(function () {});
   }
+  var history = [];
+  function span(ms) { var m = Math.round(ms / 60000); return m < 1 ? 'under a minute' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+  function drawPast() {
+    var q = $('q').value.trim().toLowerCase(), box = $('hist'), day = '', t = null, n = 0;
+    box.textContent = '';
+    history.forEach(function (e) {
+      if (q && (e.name + ' ' + e.country).toLowerCase().indexOf(q) < 0) return;
+      n += 1;
+      var d = new Date(e.start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      if (d !== day) {
+        day = d;
+        var h = document.createElement('p'); h.style.margin = '18px 0 4px'; h.style.color = '#8b98a9'; h.textContent = d; box.appendChild(h);
+        t = document.createElement('table'); box.appendChild(t);
+      }
+      var hm = function (x) { return new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+      var tr = t.insertRow();
+      [e.name, e.country, hm(e.start) + ' to ' + (e.on ? 'now' : hm(e.end)), span(e.end - e.start) + (e.played >= 60000 ? ', ' + span(e.played) + ' in game' : '')].forEach(function (x) { tr.insertCell().textContent = x; });
+    });
+    if (!n) box.textContent = history.length ? 'Nothing matches.' : 'Nothing recorded yet. Recording started when this page was added.';
+  }
+  $('q').addEventListener('input', drawPast);
   $('form').addEventListener('submit', function (e) { e.preventDefault(); pw = $('pw').value; $('pw').value = ''; $('msg').textContent = ''; if (pw) ask(); });
   if (pw) ask();
 })();
