@@ -6279,8 +6279,104 @@ app.whenReady().then(() => {
     const dst = installations.find(i => i.id === targetId);
     if (!src || !dst) return { error: 'Installation not found' };
     if (src.id === dst.id) return { error: 'Pick a different installation to copy from' };
-    return _copyModsBetween(src, dst, getInstallGameDir(src.id), getInstallGameDir(dst.id), send);
+    const result = await _copyModsBetween(src, dst, getInstallGameDir(src.id), getInstallGameDir(dst.id), send);
+    try { result.packs = _copyPacksBetween(getInstallGameDir(src.id), getInstallGameDir(dst.id)); }
+    catch (e) { log('warn', '[COPY-MODS] packs not copied: ' + e.message); result.packs = { resource: [], shader: [] }; }
+    try { result.servers = _mergeServersDat(path.join(getInstallGameDir(src.id), 'servers.dat'), path.join(getInstallGameDir(dst.id), 'servers.dat')) || 0; }
+    catch (e) { log('warn', '[COPY-MODS] servers not copied: ' + e.message); result.servers = 0; }
+    const running = Array.from(mcProcesses.values()).some(p => p.installationId === dst.id);
+    try { result.settings = running ? 'RUNNING' : _copySettingsBetween(getInstallGameDir(src.id), getInstallGameDir(dst.id)); }
+    catch (e) { log('warn', '[COPY-MODS] settings not copied: ' + e.message); result.settings = false; }
+    return result;
   });
+
+  // The player's own resource packs and shader packs come along too, and
+  // the resource packs that were switched on in the source are switched on
+  // in the target (added to its options.txt, after what is on there).
+  // Packs the launcher puts in itself (Icey*, Java & Stuff) are left out:
+  // the target gets its own. A pack that is already there is not touched.
+  // Game settings and key binds (options.txt) and the HUD layout
+  // (config/iceymod.json) become the source's; what the target had is kept
+  // next to it as <name>.before-copy. Other mods' settings files are
+  // copied only where the target has none. Resource packs that are not in
+  // the target are taken off the list, so the game does not look for them.
+  function _copySettingsBetween(srcGame, dstGame) {
+    let did = false;
+    const replace = (rel, edit) => {
+      const from = path.join(srcGame, rel), to = path.join(dstGame, rel);
+      let text; try { text = fs.readFileSync(from, 'utf-8'); } catch (_) { return; }
+      if (edit) text = edit(text);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      let old = null; try { old = fs.readFileSync(to, 'utf-8'); } catch (_) {}
+      if (old === text) return;
+      if (old !== null) fs.writeFileSync(to + '.before-copy', old);
+      fs.writeFileSync(to, text);
+      did = true;
+    };
+    replace('options.txt', (text) => text.replace(/^(resourcePacks|incompatibleResourcePacks):(.*)$/gm, (line, k, v) => {
+      try {
+        const list = JSON.parse(v);
+        if (!Array.isArray(list)) return line;
+        return k + ':' + JSON.stringify(list.filter(e => typeof e !== 'string' || !e.startsWith('file/') || fs.existsSync(path.join(dstGame, 'resourcepacks', e.slice(5)))));
+      } catch (_) { return line; }
+    }));
+    replace(path.join('config', 'iceymod.json'));
+    try {
+      if (fs.existsSync(path.join(srcGame, 'config'))) {
+        fs.cpSync(path.join(srcGame, 'config'), path.join(dstGame, 'config'), { recursive: true, force: false, errorOnExist: false,
+          filter: (f) => !/iceymod-(notice|social|menu-open|reply|mods-off)/.test(path.basename(f)) });
+      }
+    } catch (e) { log('warn', '[COPY-MODS] config: ' + e.message); }
+    return did;
+  }
+
+  function _copyPacksBetween(srcGame, dstGame) {
+    const managed = new Set();
+    for (const mf of ['.icey-managed-mods.json', '.icey-javastuff.json']) {
+      const m = _readJsonSafe(path.join(srcGame, mf));
+      for (const f of ((m && m.files) || [])) managed.add(String(f));
+    }
+    const out = { resource: [], shader: [] };
+    for (const [folder, key] of [['resourcepacks', 'resource'], ['shaderpacks', 'shader']]) {
+      let names = [];
+      try { names = fs.readdirSync(path.join(srcGame, folder)); } catch (_) {}
+      for (const name of names) {
+        if (name.startsWith('.') || /^Icey/i.test(name) || managed.has(folder + '/' + name)) continue;
+        const from = path.join(srcGame, folder, name), to = path.join(dstGame, folder, name);
+        let st; try { st = fs.statSync(from); } catch (_) { continue; }
+        if (!st.isDirectory() && !/\.(zip|txt)$/i.test(name)) continue;
+        if (st.isFile() && /\.txt$/i.test(name) && folder !== 'shaderpacks') continue;   // shader settings files only
+        if (fs.existsSync(to)) continue;
+        try {
+          fs.mkdirSync(path.dirname(to), { recursive: true });
+          fs.cpSync(from, to, { recursive: true });
+          if (!/\.txt$/i.test(name)) out[key].push(name);
+        } catch (e) { log('warn', '[COPY-MODS] pack ' + name + ' not copied: ' + e.message); }
+      }
+    }
+    // Switch on in the target what was on in the source.
+    try {
+      const lineOf = (text, k) => { const m = new RegExp('^' + k + ':(.*)$', 'm').exec(text); if (!m) return null; try { const a = JSON.parse(m[1]); return Array.isArray(a) ? a : null; } catch (_) { return null; } };
+      const srcText = fs.readFileSync(path.join(srcGame, 'options.txt'), 'utf-8');
+      const dstFile = path.join(dstGame, 'options.txt');
+      let dstText = ''; try { dstText = fs.readFileSync(dstFile, 'utf-8'); } catch (_) {}
+      const here = (e) => typeof e === 'string' && e.startsWith('file/') && !/^file\/Icey/i.test(e) && fs.existsSync(path.join(dstGame, 'resourcepacks', e.slice(5)));
+      let changed = false;
+      for (const k of ['resourcePacks', 'incompatibleResourcePacks']) {
+        const want = (lineOf(srcText, k) || []).filter(here);
+        if (!want.length) continue;
+        const have = lineOf(dstText, k) || (k === 'resourcePacks' ? ['vanilla'] : []);
+        const merged = have.concat(want.filter(e => !have.includes(e)));
+        if (merged.length === have.length && lineOf(dstText, k)) continue;
+        const line = k + ':' + JSON.stringify(merged);
+        const re = new RegExp('^' + k + ':.*$', 'm');
+        dstText = re.test(dstText) ? dstText.replace(re, () => line) : (dstText && !dstText.endsWith('\n') ? dstText + '\n' : dstText) + line + '\n';
+        changed = true;
+      }
+      if (changed) fs.writeFileSync(dstFile, dstText);
+    } catch (_) {}
+    return out;
+  }
 
   // src: { name }, dst: { name, version }. The source folder can be any
   // game folder, also one of another client.
@@ -6364,9 +6460,18 @@ app.whenReady().then(() => {
           outName = file.filename; how = v.version_number ? ('Modrinth ' + v.version_number) : 'Modrinth';
         } else {
           const range = j.meta && j.meta.depends && j.meta.depends.minecraft;
-          const fits = !range || _satisfiesVersionRange(targetMc, range);
+          const onModrinth = !!byHash[j.sha1];
+          // A jar Modrinth knows is only good for the game versions listed
+          // there. Its own file is no help: AppleSkin names no Minecraft
+          // version at all, and its 1.21.11 build crashed 26.4 at start.
+          // A jar that names no version and is unknown to Modrinth does not
+          // cross from 1.x to 26.x either (the game's class names changed).
+          const listed = onModrinth && Array.isArray(byHash[j.sha1].game_versions) ? byHash[j.sha1].game_versions : null;
+          const era = (ver) => (parseInt(String(ver || ''), 10) >= 26 ? 'new' : 'old');
+          const fits = listed ? listed.includes(targetMc)
+            : range ? _satisfiesVersionRange(targetMc, range)
+            : !(src.version && era(src.version) !== era(targetMc));
           if (!fits) {
-            const onModrinth = !!byHash[j.sha1];
             failed.push({ name: j.name, reason: onModrinth ? ('no build for ' + targetMc + ' on Modrinth') : ('needs Minecraft ' + range + ', not ' + targetMc) });
             done++; continue;
           }

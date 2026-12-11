@@ -899,8 +899,17 @@ async function _modsRunCopyFrom(sourceId) {
     const box = document.getElementById('copy-mods-progress');
     const li = (arr, cls, fmt) => arr.map(x => `<li class="${cls}">${fmt(x)}</li>`).join('');
     const ok = r.copied.length, sk = r.skipped.length, bad = r.failed.length;
+    const rp = (r.packs && r.packs.resource.length) || 0, sp = (r.packs && r.packs.shader.length) || 0;
+    const extras = [];
+    if (rp) extras.push(`<span>Resource packs copied:</span> <b>${rp}</b>`);
+    if (sp) extras.push(`<span>Shader packs copied:</span> <b>${sp}</b>`);
+    if (r.servers) extras.push(`<span>Servers added:</span> <b>${r.servers}</b>`);
+    if (r.settings === true) extras.push('<span>Settings and key binds copied</span>');
+    if (r.settings === 'RUNNING') extras.push('<span>Settings not copied: close that game first</span>');
+    const packsHtml = extras.length ? `<div class="mod-dl-done-hint">${extras.join(' · ')}</div>` : '';
     const summaryHtml = r.total === 0
-      ? `<div class="mods-empty">${_escapeHtml(r.sourceName)} has no mods of its own to copy (mods Icey Client installs for you are managed per installation).</div>`
+      ? `<div class="mods-empty">${_escapeHtml(r.sourceName)} has no mods of its own to copy (mods Icey Client installs for you are managed per installation).</div>${packsHtml}
+        <button class="mod-dl-install-btn" onclick="closeModal()"><span>Done</span></button>`
       : `
         <div class="copy-mods-summary">
           <div class="copy-mods-summary-title">${ok} copied${sk ? ', ' + sk + ' already there' : ''}${bad ? ', ' + bad + ' not available for ' + _escapeHtml(r.targetMc) : ''}</div>
@@ -910,6 +919,7 @@ async function _modsRunCopyFrom(sourceId) {
             ${li(r.failed, 'bad', x => `<b>${_escapeHtml(x.name)}</b> <span>${_escapeHtml(x.reason)}</span>`)}
           </ul>
           ${ok ? '<div class="mod-dl-done-hint">Restart Minecraft to load them.</div>' : ''}
+          ${packsHtml}
         </div>
         <button class="mod-dl-install-btn" onclick="closeModal()"><span>Done</span></button>`;
     if (box) box.outerHTML = summaryHtml;
