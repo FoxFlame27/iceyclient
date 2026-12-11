@@ -2,7 +2,6 @@ package com.iceymod.cape;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.ByteArrayInputStream;
@@ -130,10 +129,9 @@ public final class CapeLoader {
             // 1.21.11 so the same source compiles for both matrix
             // jars.
             Supplier<String> labelSupplier = () -> "iceymod_local_cape";
-            DynamicTexture tex = new DynamicTexture(labelSupplier, img);
             Minecraft mc = Minecraft.getInstance();
             if (mc == null || mc.getTextureManager() == null) return null;
-            mc.getTextureManager().register(CAPE_ID, tex);
+            com.iceymod.compat.Textures.register(CAPE_ID, labelSupplier, img);
             if (!noCapeReported) {
                 System.out.println("[IceyMod] CapeLoader: registered custom cape from " + capePath);
             }

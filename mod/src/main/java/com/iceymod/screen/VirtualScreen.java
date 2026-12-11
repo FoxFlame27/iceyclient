@@ -337,7 +337,7 @@ abstract class VirtualScreen extends IceyScreen {
 
     protected void click() {
         try {
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            com.iceymod.compat.UiSound.click();
         } catch (Throwable ignored) {}
     }
 

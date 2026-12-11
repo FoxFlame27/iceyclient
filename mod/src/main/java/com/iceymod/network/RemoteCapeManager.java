@@ -6,7 +6,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -57,9 +56,7 @@ public final class RemoteCapeManager {
                         NativeImage img = NativeImage.read(in);
                         String slug = uuid.toString().replace("-", "_").toLowerCase();
                         Identifier texId = Identifier.fromNamespaceAndPath("iceymod", "remote_cape_" + slug);
-                        DynamicTexture tex = new DynamicTexture(
-                            () -> "iceymod_remote_cape_" + uuid, img);
-                        mc.getTextureManager().register(texId, tex);
+                        com.iceymod.compat.Textures.register(texId, () -> "iceymod_remote_cape_" + uuid, img);
                         capes.put(uuid, texId);
                         System.out.println("[IceyMod] RemoteCapeManager: registered cape for " + uuid);
                     } catch (Throwable t) {

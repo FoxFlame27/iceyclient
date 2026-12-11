@@ -11,7 +11,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 
@@ -149,8 +148,8 @@ public final class SceneModel {
             m.img = new NativeImage(m.atlasW, m.atlasH, true);
             m.copy();
             m.atlas = Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "menu/atlas/" + scene.id);
-            m.tex = new DynamicTexture(() -> "icey scene " + scene.id, m.img);
-            mc.getTextureManager().register(m.atlas, m.tex);
+            m.texLabel = "icey scene " + scene.id;
+            com.iceymod.compat.Textures.register(m.atlas, () -> m.texLabel, m.img);
             m.ready = m.n > 0;
             return m.ready ? m : null;
         } catch (Throwable t) {
@@ -166,7 +165,7 @@ public final class SceneModel {
     private float[] fNdl, fDist;
     private int[] buf;
     private NativeImage img;
-    private DynamicTexture tex;
+    private String texLabel;
     private volatile boolean baking, fresh;
     private float litStamp = Float.NaN;
     private long bakedAt;
@@ -185,7 +184,7 @@ public final class SceneModel {
     public void light(Scenes.Scene s, float stamp) {
         if (!ready || buf == null) return;
         try {
-            if (fresh) { fresh = false; tex.upload(); }
+            if (fresh) { fresh = false; com.iceymod.compat.Textures.refresh(atlas, () -> texLabel, img); }
         } catch (Throwable t) { buf = null; return; }
         if (baking || stamp == litStamp) return;
         // A large place (one made for a flight) is not painted again more often than every few seconds:

@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -90,7 +89,7 @@ public final class MenuTextures {
         if (img == null) return null;
         Identifier id = Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "menu/" + name);
         int w = img.getWidth(), h = img.getHeight();
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "icey menu " + name, img));
+        com.iceymod.compat.Textures.register(id, () -> "icey menu " + name, img);
         return new Tex(id, w, h);
     }
 }
