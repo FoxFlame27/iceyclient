@@ -106,6 +106,25 @@ async function pingPresence(uuid) {
     log('warn', 'presence ping failed for ' + uuid + ': ' + e.message);
   }
 }
+// "Using Icey Client right now" on iceymc.com: a hello every 20 seconds
+// while the launcher is open, and at once when a game starts or ends,
+// under a random id made up for this run. The account's uuid goes along
+// only so that the service does not count this launcher twice (it already
+// sees that uuid through friends).
+const usingId = crypto.randomBytes(16).toString('hex');
+function usingHello(route) {
+  try {
+    if (readSettings().iceyNetworkPresence === false) return;
+    let uuid = '';
+    try { const a = readAuth(); if (a && a.type !== 'offline' && a.uuid) uuid = String(a.uuid); } catch (_) {}
+    fetch(SOCIAL_BASE + route, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: usingId, uuid, inGame: mcProcesses.size > 0 }),
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => {});
+  } catch (_) {}
+}
 function startPresenceHeartbeat(uuid) {
   try {
     const settings = readSettings();
@@ -1731,6 +1750,7 @@ function launchMinecraft(installationId, opts = {}) {
         if (mainWindow) broadcast('mc-event', { type: 'mc-started', launchId });
       };
       mcProcesses.set(launchId, { proc, installationId, username: launchUsername, uuid: launchUuid, tail });
+      usingHello('/using');
       // Start Icey-network presence heartbeat for this player. Only
       // for online MSA accounts (offline accounts have synthesized
       // UUIDs that mean nothing on the network).
@@ -1784,6 +1804,7 @@ function launchMinecraft(installationId, opts = {}) {
       proc.on('error', (err) => {
         log('error', `MC #${launchId} process error: ` + err.message);
         mcProcesses.delete(launchId);
+        usingHello('/using');
         if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
           stopPresenceHeartbeat(launchUuid);
         }
@@ -1793,6 +1814,7 @@ function launchMinecraft(installationId, opts = {}) {
       proc.on('close', (code) => {
         log('info', `MC #${launchId} (${launchUsername}) exited with code ${code}`);
         mcProcesses.delete(launchId);
+        usingHello('/using');
         if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
           stopPresenceHeartbeat(launchUuid);
         }
@@ -6581,27 +6603,10 @@ app.whenReady().then(() => {
   ipcMain.handle('get-install-stamp', () => { _updateAdoptSetup(); return _installStamp(); });
 
   // App version
-  // "Using Icey Client right now" on iceymc.com: a hello once a minute
-  // while the launcher is open, under a random id made up for this run.
-  // The account's uuid goes along only so that the service does not count
-  // this launcher twice (it already sees that uuid through friends).
-  {
-    const usingId = crypto.randomBytes(16).toString('hex');
-    const usingHello = (route) => {
-      try { if (readSettings().iceyNetworkPresence === false) return; } catch (_) {}
-      let uuid = '';
-      try { const a = readAuth(); if (a && a.type !== 'offline' && a.uuid) uuid = String(a.uuid); } catch (_) {}
-      fetch(SOCIAL_BASE + route, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: usingId, uuid }),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => {});
-    };
-    usingHello('/using');
-    setInterval(() => usingHello('/using'), 60_000).unref();
-    app.on('before-quit', () => usingHello('/using/leave'));
-  }
+  // "Using Icey Client right now" on iceymc.com (see usingHello).
+  usingHello('/using');
+  setInterval(() => usingHello('/using'), 20_000).unref();
+  app.on('before-quit', () => usingHello('/using/leave'));
 
   // Feedback form in Settings: one short text to the Icey service.
   ipcMain.handle('send-feedback', async (_, text) => {

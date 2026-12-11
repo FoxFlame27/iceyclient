@@ -136,7 +136,7 @@ setInterval(() => {
   }
   for (const uuid of seenFrom.keys()) {
     const inGame = presence.has(uuid) && (now - presence.get(uuid)) <= PRESENCE_TTL_MS;
-    const open = socialOnline.has(uuid) && (now - socialOnline.get(uuid).at) < 150_000;
+    const open = socialOnline.has(uuid) && (now - socialOnline.get(uuid).at) < 80_000;
     if (!inGame && !open) seenFrom.delete(uuid);
   }
 }, 60_000).unref();
@@ -255,7 +255,8 @@ app.get('/dl-stats', (_req, res) => {
 // Launchers from before this existed are seen through the two older
 // signals instead: the in-game heartbeat and the friends sync. A launcher
 // that sends its account's uuid along is not counted a second time there.
-const USING_TTL_MS = 150_000;
+const USING_TTL_MS = 50_000;         // the launcher says hello every 20 seconds
+const SOCIAL_SEEN_MS = 80_000;        // older launchers: a background one syncs about once a minute
 const USING_PER_ADDRESS = 4;
 const using = new Map(); // id -> { at, uuid, ip }
 function usingNow() {
@@ -269,9 +270,7 @@ function usingNow() {
   }
   const older = new Set();
   for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
-  // A launcher in the background syncs about once a minute, sometimes a
-  // few seconds late: allow the same margin as for the hello above.
-  for (const [uuid, o] of socialOnline) if (now - o.at < USING_TTL_MS && !covered.has(uuid)) older.add(uuid);
+  for (const [uuid, o] of socialOnline) if (now - o.at < SOCIAL_SEEN_MS && !covered.has(uuid)) older.add(uuid);
   return n + older.size;
 }
 app.post('/using', express.json({ limit: '1kb' }), (req, res) => {
@@ -284,7 +283,7 @@ app.post('/using', express.json({ limit: '1kb' }), (req, res) => {
     for (const u of using.values()) if (u.ip === ip && now - u.at <= USING_TTL_MS) same += 1;
     if (same >= USING_PER_ADDRESS) return res.status(429).json({ error: 'too many' });
   }
-  using.set(id, { at: now, uuid: normalizeUuid((req.body && req.body.uuid) || ''), ip });
+  using.set(id, { at: now, uuid: normalizeUuid((req.body && req.body.uuid) || ''), ip, inGame: !!req.body.inGame });
   res.json({ ok: true });
 });
 app.post('/using/leave', express.json({ limit: '1kb' }), (req, res) => {
@@ -337,38 +336,117 @@ function countryOf(ip) {
   try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (_) { return code; }
 }
 
-// For the owner only (same key as the feedback page): who is on right now.
-app.get('/using/view', (req, res) => {
-  const given = Buffer.from(String(req.query.key || ''));
-  const want = Buffer.from(feedbackKey);
-  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(404).end();
+// For the owner only: who is on right now, as [player, country, doing].
+function whoRows() {
   const now = Date.now();
   const rows = [];
   const covered = new Set();
   const who = (uuid) => uuid ? ((social.users[uuid] && social.users[uuid].name) || uuid) : 'not signed in with Microsoft';
-  const doing = (uuid) => {
-    const inGame = (uuid && presence.has(uuid) && now - presence.get(uuid) < PRESENCE_TTL_MS) || (uuid && isOnline(uuid) && socialOnline.get(uuid).inGame);
-    return inGame ? 'in game' : 'launcher open';
-  };
+  const playing = (uuid) => !!uuid && ((presence.has(uuid) && now - presence.get(uuid) < PRESENCE_TTL_MS) || (isOnline(uuid) && socialOnline.get(uuid).inGame));
   for (const u of using.values()) {
     if (now - u.at > USING_TTL_MS) continue;
     if (u.uuid) covered.add(u.uuid);
-    rows.push([who(u.uuid), countryOf(u.ip), doing(u.uuid)]);
+    rows.push([who(u.uuid), countryOf(u.ip), u.inGame ? 'in game' : 'launcher open']);
   }
   const older = new Set();
   for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
-  for (const [uuid, o] of socialOnline) if (now - o.at < USING_TTL_MS && !covered.has(uuid)) older.add(uuid);
-  for (const uuid of older) rows.push([who(uuid), seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', doing(uuid) + ' (older version)']);
+  for (const [uuid, o] of socialOnline) if (now - o.at < SOCIAL_SEEN_MS && !covered.has(uuid)) older.add(uuid);
+  for (const uuid of older) rows.push([who(uuid), seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', (playing(uuid) ? 'in game' : 'launcher open') + ' (older version)']);
+  return rows;
+}
+
+// iceymc.com/who: the same list behind a password. The password is in
+// data/who-password on this machine, never in the code. Wrong tries are
+// limited per address and in total, because a short password could
+// otherwise simply be tried out.
+const WHO_PASSWORD_FILE = path.join(DATA_DIR, 'who-password');
+const whoWrong = new Map(); // address -> times of wrong tries
+let whoWrongAll = [];
+// True when the request carries the owner's password; otherwise it has
+// already been answered (wrong, locked, or no password set up).
+function ownerOk(req, res) {
+  res.setHeader('cache-control', 'no-store');
+  let password = '';
+  try { password = fs.readFileSync(WHO_PASSWORD_FILE, 'utf8').trim(); } catch (_) {}
+  if (!password) { res.status(503).json({ error: 'not set up' }); return false; }
+  const ip = addressOf(req);
+  const now = Date.now();
+  const mine = (whoWrong.get(ip) || []).filter(t => now - t < 15 * 60_000);
+  whoWrongAll = whoWrongAll.filter(t => now - t < 3600_000);
+  if (mine.length >= 5 || whoWrongAll.length >= 20) { res.status(429).json({ error: 'locked' }); return false; }
+  const given = crypto.createHash('sha256').update(String((req.body && req.body.password) || '')).digest();
+  const want = crypto.createHash('sha256').update(password).digest();
+  if (!crypto.timingSafeEqual(given, want)) {
+    mine.push(now); whoWrong.set(ip, mine); whoWrongAll.push(now);
+    if (whoWrong.size > 2000) whoWrong.clear();
+    res.status(401).json({ error: 'wrong' });
+    return false;
+  }
+  return true;
+}
+app.post('/who', express.json({ limit: '1kb' }), (req, res) => {
+  if (ownerOk(req, res)) res.json({ rows: whoRows(), at: Date.now() });
+});
+app.get('/who', (_req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('x-robots-tag', 'noindex');
+  res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Icey Client: who is on</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:720px;margin:32px auto;padding:0 16px}h1{font-size:20px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid #263041}th{color:#8b98a9;font-weight:500}small,a{color:#8b98a9}
+input,button{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #263041;background:#161b22;color:#e6edf3}button{cursor:pointer}#msg{color:#f0a0a0;min-height:22px}</style>
+<p><small><a href="/feedback">Feedback</a></small></p>
+<h1 id="head">Who is on</h1>
+<form id="form"><input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" autofocus> <button>Show</button><p id="msg"></p></form>
+<div id="list" hidden></div>
+<p><small id="foot" hidden>Checked again every 5 seconds. Country from the address, so a VPN shows the VPN's country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>
+<script>
+(function () {
+  var pw = '', timer = null;
+  try { pw = sessionStorage.getItem('icey-who') || ''; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  function stop(text) { clearInterval(timer); timer = null; pw = ''; try { sessionStorage.removeItem('icey-who'); } catch (e) {} $('form').hidden = false; $('list').hidden = true; $('foot').hidden = true; $('head').textContent = 'Who is on'; $('msg').textContent = text; }
+  function ask() {
+    fetch('/net/who', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) return stop('Wrong password.');
+      if (r.status === 429) return stop('Too many wrong tries. Locked for a while.');
+      if (!r.ok) return stop('Not available right now.');
+      return r.json().then(function (d) {
+        try { sessionStorage.setItem('icey-who', pw); } catch (e) {}
+        $('form').hidden = true; $('foot').hidden = false;
+        $('head').textContent = 'On right now: ' + d.rows.length;
+        var box = $('list'); box.textContent = ''; box.hidden = false;
+        if (!d.rows.length) { box.textContent = 'Nobody.'; }
+        else {
+          var t = document.createElement('table'), h = t.insertRow();
+          ['Player', 'Country', 'Doing'].forEach(function (x) { var th = document.createElement('th'); th.textContent = x; h.appendChild(th); });
+          d.rows.forEach(function (r) { var tr = t.insertRow(); r.forEach(function (x) { tr.insertCell().textContent = x; }); });
+          box.appendChild(t);
+        }
+        if (!timer) timer = setInterval(ask, 5000);
+      });
+    }).catch(function () {});
+  }
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); pw = $('pw').value; $('pw').value = ''; $('msg').textContent = ''; if (pw) ask(); });
+  if (pw) ask();
+})();
+</script></html>`);
+});
+
+app.get('/using/view', (req, res) => {
+  const given = Buffer.from(String(req.query.key || ''));
+  const want = Buffer.from(feedbackKey);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(404).end();
+  const rows = whoRows();
   const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   res.setHeader('cache-control', 'no-store');
   res.setHeader('referrer-policy', 'no-referrer');
   res.setHeader('x-robots-tag', 'noindex');
-  res.type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30"><title>Icey Client: on right now</title>' +
+  res.type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>Icey Client: on right now</title>' +
     '<style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:720px;margin:32px auto;padding:0 16px}h1{font-size:20px}' +
     'table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid #263041}th{color:#8b98a9;font-weight:500}small{color:#8b98a9}a{color:#8b98a9}</style>' +
     `<h1>On right now: ${rows.length}</h1>` +
     (rows.length ? '<table><tr><th>Player</th><th>Country</th><th>Doing</th></tr>' + rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('') + '</table>' : '<p>Nobody.</p>') +
-    '<p><small>Refreshes every 30 seconds. Country from the address, so a VPN shows the VPN\'s country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>');
+    '<p><small>Refreshes every 10 seconds. Country from the address, so a VPN shows the VPN\'s country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>');
 });
 
 app.get('/using', (_req, res) => {
@@ -682,6 +760,99 @@ app.post('/feedback', express.json({ limit: '8kb' }), (req, res) => {
     fs.renameSync(FEEDBACK_FILE + '.tmp', FEEDBACK_FILE);
   } catch (e) { console.error('feedback.json not saved: ' + e.message); return res.status(500).json({ error: 'not saved' }); }
   res.json({ ok: true });
+});
+
+// iceymc.com/feedback: everything people sent, behind the owner's
+// password, with search and filters done in the browser.
+app.post('/feedback/list', express.json({ limit: '1kb' }), (req, res) => {
+  if (ownerOk(req, res)) res.json({ items: feedback, at: Date.now() });
+});
+app.get('/feedback', (_req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('x-robots-tag', 'noindex');
+  res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Icey Client: feedback</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:760px;margin:32px auto;padding:0 16px}h1{font-size:20px}
+article{border-top:1px solid #263041;padding:12px 0}article p{margin:0 0 4px;overflow-wrap:anywhere;white-space:pre-wrap}small,a{color:#8b98a9}
+input,button,select{font:inherit;padding:8px 10px;border-radius:6px;border:1px solid #263041;background:#161b22;color:#e6edf3}button{cursor:pointer}
+#msg{color:#f0a0a0;min-height:22px}#bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}#q{flex:1 1 220px;min-width:0}mark{background:#5bc8f5;color:#04070f;border-radius:2px}</style>
+<p><small><a href="/who">Who is on</a></small></p>
+<h1 id="head">Feedback</h1>
+<form id="form"><input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Password" autofocus> <button>Show</button><p id="msg"></p></form>
+<div id="main" hidden>
+  <div id="bar">
+    <input id="q" type="search" placeholder="Search text or player">
+    <select id="f-system"><option value="">All systems</option><option value="win32">Windows</option><option value="darwin">Mac</option><option value="linux">Linux</option></select>
+    <select id="f-version"><option value="">All versions</option></select>
+    <select id="f-when"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+    <select id="f-who"><option value="">Everyone</option><option value="named">With a player name</option><option value="anon">Without a name</option></select>
+    <select id="f-sort"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+  </div>
+  <div id="list"></div>
+</div>
+<script>
+(function () {
+  var pw = '', items = [];
+  try { pw = sessionStorage.getItem('icey-who') || ''; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  function stop(text) { pw = ''; try { sessionStorage.removeItem('icey-who'); } catch (e) {} $('form').hidden = false; $('main').hidden = true; $('head').textContent = 'Feedback'; $('msg').textContent = text; }
+  function marked(parent, text, q) {
+    var low = text.toLowerCase(), at = 0, i;
+    while (q && (i = low.indexOf(q, at)) >= 0) {
+      parent.appendChild(document.createTextNode(text.slice(at, i)));
+      var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length); parent.appendChild(m);
+      at = i + q.length;
+    }
+    parent.appendChild(document.createTextNode(text.slice(at)));
+  }
+  function draw() {
+    var q = $('q').value.trim().toLowerCase(), sys = $('f-system').value, ver = $('f-version').value, days = Number($('f-when').value), who = $('f-who').value;
+    var now = Date.now();
+    var shown = items.filter(function (f) {
+      if (q && (f.text + ' ' + (f.name || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (sys && String(f.system || '').indexOf(sys) !== 0) return false;
+      if (ver && f.version !== ver) return false;
+      if (days && now - f.at > days * 86400000) return false;
+      if (who === 'named' && !f.name) return false;
+      if (who === 'anon' && f.name) return false;
+      return true;
+    });
+    shown.sort(function (a, b) { return $('f-sort').value === 'old' ? a.at - b.at : b.at - a.at; });
+    $('head').textContent = 'Feedback: ' + (shown.length === items.length ? items.length : shown.length + ' of ' + items.length);
+    var box = $('list'); box.textContent = '';
+    if (!shown.length) { box.textContent = items.length ? 'Nothing matches.' : 'Nothing yet.'; return; }
+    shown.forEach(function (f) {
+      var a = document.createElement('article'), p = document.createElement('p'), s = document.createElement('small');
+      marked(p, f.text, q);
+      var sysName = /^win/.test(f.system || '') ? 'Windows' : /^darwin/.test(f.system || '') ? 'Mac' : /^linux/.test(f.system || '') ? 'Linux' : (f.system || '');
+      var when = new Date(f.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      marked(s, [when, f.name, f.version ? 'v' + f.version : '', sysName].filter(Boolean).join(' · '), q);
+      a.appendChild(p); a.appendChild(s); box.appendChild(a);
+    });
+  }
+  function ask() {
+    fetch('/net/feedback/list', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) return stop('Wrong password.');
+      if (r.status === 429) return stop('Too many wrong tries. Locked for a while.');
+      if (!r.ok) return stop('Not available right now.');
+      return r.json().then(function (d) {
+        try { sessionStorage.setItem('icey-who', pw); } catch (e) {}
+        items = d.items || [];
+        var keep = $('f-version').value, sel = $('f-version'), seen = {};
+        while (sel.options.length > 1) sel.remove(1);
+        items.map(function (f) { return f.version; }).filter(function (v) { return v && !seen[v] && (seen[v] = 1); })
+          .sort(function (a, b) { return b.localeCompare(a, 'en', { numeric: true }); })
+          .forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = 'v' + v; sel.appendChild(o); });
+        sel.value = keep; if (sel.value !== keep) sel.value = '';
+        $('form').hidden = true; $('main').hidden = false;
+        draw();
+      });
+    }).catch(function () {});
+  }
+  ['q', 'f-system', 'f-version', 'f-when', 'f-who', 'f-sort'].forEach(function (id) { $(id).addEventListener('input', draw); });
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); pw = $('pw').value; $('pw').value = ''; $('msg').textContent = ''; if (pw) ask(); });
+  if (pw) ask();
+})();
+</script></html>`);
 });
 
 app.get('/feedback/view', (req, res) => {

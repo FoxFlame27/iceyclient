@@ -474,7 +474,7 @@
 
   <script src="icey-client/pano.js?v=1"></script>
   <script>
-    // How many launchers are open right now; asked again every 30 seconds.
+    // How many launchers are open right now; asked again every 5 seconds.
     (function () {
       var el = document.getElementById('now');
       function ask() {
@@ -488,7 +488,8 @@
         }).catch(function () { el.hidden = true; });
       }
       ask();
-      setInterval(function () { if (!document.hidden) ask(); }, 30000);
+      setInterval(function () { if (!document.hidden) ask(); }, 5000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) ask(); });
     })();
   </script>
   <script>
