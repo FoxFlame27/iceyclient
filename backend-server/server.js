@@ -136,7 +136,8 @@ setInterval(() => {
   }
   for (const uuid of seenFrom.keys()) {
     const inGame = presence.has(uuid) && (now - presence.get(uuid)) <= PRESENCE_TTL_MS;
-    if (!inGame && !isOnline(uuid)) seenFrom.delete(uuid);
+    const open = socialOnline.has(uuid) && (now - socialOnline.get(uuid).at) < 150_000;
+    if (!inGame && !open) seenFrom.delete(uuid);
   }
 }, 60_000).unref();
 
@@ -268,7 +269,9 @@ function usingNow() {
   }
   const older = new Set();
   for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
-  if (typeof socialOnline !== 'undefined') for (const uuid of socialOnline.keys()) if (isOnline(uuid) && !covered.has(uuid)) older.add(uuid);
+  // A launcher in the background syncs about once a minute, sometimes a
+  // few seconds late: allow the same margin as for the hello above.
+  for (const [uuid, o] of socialOnline) if (now - o.at < USING_TTL_MS && !covered.has(uuid)) older.add(uuid);
   return n + older.size;
 }
 app.post('/using', express.json({ limit: '1kb' }), (req, res) => {
@@ -354,7 +357,7 @@ app.get('/using/view', (req, res) => {
   }
   const older = new Set();
   for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
-  for (const uuid of socialOnline.keys()) if (isOnline(uuid) && !covered.has(uuid)) older.add(uuid);
+  for (const [uuid, o] of socialOnline) if (now - o.at < USING_TTL_MS && !covered.has(uuid)) older.add(uuid);
   for (const uuid of older) rows.push([who(uuid), seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', doing(uuid) + ' (older version)']);
   const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   res.setHeader('cache-control', 'no-store');
