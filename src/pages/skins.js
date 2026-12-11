@@ -81,6 +81,7 @@ async function SkinsPageInit() {
               <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Download 64×64
             </button>
+            <button class="info-dl-btn info-wardrobe-btn" onclick="_wardrobeOpen()">Change my skin</button>
           </div>
 
           <!-- Cape upload — small drop zone, Icey logo as the visual
@@ -402,4 +403,120 @@ async function _infoRemoveFeatured(addr) {
   await _infoSetFeatured(featured);
   Toast.info('Removed');
   _infoRenderServers(document.getElementById('info-server-search')?.value || '');
+}
+
+
+// ── Skin wardrobe ────────────────────────────────────────────
+// Saved skins; "Wear" puts one on the Minecraft account itself, so every
+// player sees it. The logic is in main.js (makeWardrobe).
+let _wardrobe = null;
+let _wardrobeBusy = false;
+
+async function _wardrobeOpen() {
+  showModal(`
+    <div class="modal-header">
+      <h2 class="modal-title">My skins</h2>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+    <div class="modal-body wardrobe">
+      <div class="wardrobe-add">
+        <button class="modal-btn modal-btn-outline" onclick="_wardrobeAddFile()">Add from file</button>
+        <input class="wardrobe-player" id="wardrobe-player" type="text" maxlength="16" spellcheck="false" placeholder="Player name" onkeydown="if(event.key==='Enter') _wardrobeAddPlayer()">
+        <button class="modal-btn modal-btn-outline" onclick="_wardrobeAddPlayer()">Add from player</button>
+      </div>
+      <div class="wardrobe-note" id="wardrobe-note"></div>
+      <div class="wardrobe-grid" id="wardrobe-grid"><div class="wardrobe-empty">Loading…</div></div>
+      <div class="wardrobe-foot">Everyone sees the skin you wear. On a server, rejoin once after changing it.</div>
+    </div>
+  `);
+  _wardrobe = await window.icey.wardrobeList();
+  _wardrobeDraw();
+}
+
+function _wardrobeSay(text) { const n = document.getElementById('wardrobe-note'); if (n) n.textContent = text || ''; }
+
+const _wardrobeErrors = {
+  NOT_SIGNED_IN: 'Sign in with Microsoft to change your skin.',
+  TOO_FAST: 'Minecraft says: too many skin changes. Wait a minute and try again.',
+  NETWORK: 'Could not reach Minecraft. Check your internet and try again.',
+  REFUSED: 'Minecraft refused this skin.',
+  NOT_A_SKIN: 'That file is not a Minecraft skin (a 64×64 PNG).',
+  NO_PLAYER: 'No player with that name.',
+  NO_SKIN: 'That player has no skin of their own.',
+  WEARING: 'You are wearing this one. Wear another skin first.',
+  GONE: 'That skin is gone.',
+};
+
+// The front of the character, drawn from the skin picture.
+function _wardrobeFigure(canvas, dataUrl) {
+  const img = new Image();
+  img.onload = () => {
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, 16, 32);
+    const tall = img.height >= 64;
+    const part = (sx, sy, w, h, dx, dy, flip) => {
+      if (!flip) return g.drawImage(img, sx, sy, w, h, dx, dy, w, h);
+      g.save(); g.translate(dx + w, dy); g.scale(-1, 1); g.drawImage(img, sx, sy, w, h, 0, 0, w, h); g.restore();
+    };
+    part(8, 8, 8, 8, 4, 0);            // head
+    part(20, 20, 8, 12, 4, 8);         // body
+    part(44, 20, 4, 12, 0, 8);         // right arm
+    part(4, 20, 4, 12, 4, 20);         // right leg
+    if (tall) { part(36, 52, 4, 12, 12, 8); part(20, 52, 4, 12, 8, 20); }
+    else { part(44, 20, 4, 12, 12, 8, true); part(4, 20, 4, 12, 8, 20, true); }
+    part(40, 8, 8, 8, 4, 0);           // hat layer
+    if (tall) { part(20, 36, 8, 12, 4, 8); part(44, 36, 4, 12, 0, 8); part(52, 52, 4, 12, 12, 8); part(4, 36, 4, 12, 4, 20); part(4, 52, 4, 12, 8, 20); }
+  };
+  img.src = dataUrl;
+}
+
+function _wardrobeDraw() {
+  const grid = document.getElementById('wardrobe-grid');
+  if (!grid || !_wardrobe) return;
+  const w = _wardrobe;
+  if (!w.signedIn) _wardrobeSay(_wardrobeErrors.NOT_SIGNED_IN);
+  else if (w.note === 'OFFLINE') _wardrobeSay(_wardrobeErrors.NETWORK);
+  if (!w.items.length) { grid.innerHTML = '<div class="wardrobe-empty">No skins yet. Add one above.</div>'; return; }
+  grid.innerHTML = w.items.map(i => `
+    <div class="wardrobe-card ${i.id === w.wearing ? 'wearing' : ''}">
+      <canvas class="wardrobe-figure" width="16" height="32" data-skin="${i.id}"></canvas>
+      <input class="wardrobe-name" data-no-i18n type="text" maxlength="32" spellcheck="false" value="${_escAttr(i.name)}" onchange="_wardrobeEdit('${i.id}', { name: this.value })">
+      <label class="wardrobe-slim"><input type="checkbox" ${i.variant === 'slim' ? 'checked' : ''} onchange="_wardrobeEdit('${i.id}', { variant: this.checked ? 'slim' : 'classic' })"><span>Slim arms</span></label>
+      <div class="wardrobe-actions">
+        ${i.id === w.wearing
+          ? '<span class="wardrobe-on">Wearing</span>'
+          : `<button class="modal-btn modal-btn-primary" onclick="_wardrobeWear('${i.id}')" ${w.signedIn ? '' : 'disabled'}>Wear</button>
+             <button class="wardrobe-x" title="Remove" onclick="_wardrobeRemove('${i.id}')">✕</button>`}
+      </div>
+    </div>`).join('');
+  grid.querySelectorAll('canvas[data-skin]').forEach(c => {
+    const item = w.items.find(i => i.id === c.dataset.skin);
+    if (item) _wardrobeFigure(c, item.dataUrl);
+  });
+}
+
+async function _wardrobeDo(call, okText) {
+  if (_wardrobeBusy) return;
+  _wardrobeBusy = true;
+  _wardrobeSay('');
+  let r = null;
+  try { r = await call(); } catch (_) { r = { error: 'NETWORK' }; }
+  _wardrobeBusy = false;
+  if (!r || r.canceled) return;
+  if (r.error) { _wardrobeSay(_wardrobeErrors[r.error] || _wardrobeErrors.NETWORK); return; }
+  if (r.items) { _wardrobe = r; _wardrobeDraw(); }
+  if (okText) Toast.success(okText);
+}
+function _wardrobeWear(id) { return _wardrobeDo(() => window.icey.wardrobeWear(id), 'Skin changed. Rejoin the server so others see it.'); }
+function _wardrobeRemove(id) { return _wardrobeDo(() => window.icey.wardrobeRemove(id)); }
+function _wardrobeEdit(id, change) { return _wardrobeDo(() => window.icey.wardrobeEdit(id, change)); }
+function _wardrobeAddFile() { return _wardrobeDo(() => window.icey.wardrobeAddFile()); }
+function _wardrobeAddPlayer() {
+  const box = document.getElementById('wardrobe-player');
+  const name = box ? box.value.trim() : '';
+  if (!name) { if (box) box.focus(); return; }
+  return _wardrobeDo(async () => { const r = await window.icey.wardrobeAddPlayer(name); if (r && r.ok && box) box.value = ''; return r; });
 }

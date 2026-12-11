@@ -5518,6 +5518,160 @@ async function httpGet(url, headers = {}) {
   });
 }
 
+// ── Skin wardrobe ───────────────────────────────────────────────
+// Saved skins live in <data>/wardrobe as PNG files plus wardrobe.json.
+// "Wear" sets the skin on the Minecraft account itself (Mojang's skin
+// service, the same thing minecraft.net does), so every player sees it.
+// Before any change the skin the account has at that moment is saved
+// too: going back is always one click. Nothing here runs by itself; the
+// account's skin only changes when the player presses Wear.
+function makeWardrobe({ dir, installationsDir, getAuth, fetchImpl }) {
+  const stateFile = path.join(dir, 'wardrobe.json');
+  const read = () => {
+    let st = null;
+    try { st = JSON.parse(fs.readFileSync(stateFile, 'utf-8')); } catch (_) {}
+    if (!st || !Array.isArray(st.items)) st = { items: [], wearing: {}, importedShuffle: false };
+    if (!st.wearing) st.wearing = {};
+    return st;
+  };
+  const write = (st) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(stateFile + '.tmp', JSON.stringify(st, null, 2)); fs.renameSync(stateFile + '.tmp', stateFile); };
+  const fileOf = (id) => path.join(dir, id + '.png');
+  // A skin is a PNG of 64x64 (or the old 64x32).
+  const isSkin = (buf) => Buffer.isBuffer(buf) && buf.length > 33 && buf.length < 200000 &&
+    buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) &&
+    buf.readUInt32BE(16) === 64 && (buf.readUInt32BE(20) === 64 || buf.readUInt32BE(20) === 32);
+  const cleanName = (n) => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 32) || 'Skin';
+  const add = (st, buf, name, variant) => {
+    if (!isSkin(buf)) return null;
+    const id = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20);
+    const have = st.items.find(i => i.id === id);
+    if (have) return have;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(fileOf(id), buf);
+    const item = { id, name: cleanName(name), variant: variant === 'slim' ? 'slim' : 'classic', added: Date.now() };
+    st.items.push(item);
+    return item;
+  };
+  const getBuf = async (url) => {
+    const res = await fetchImpl(String(url).replace(/^http:/, 'https:'), { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return Buffer.from(await res.arrayBuffer());
+  };
+  // The skin the account has right now goes into the wardrobe, if it is
+  // not there yet, and is marked as the one being worn.
+  const saveCurrent = async (st, auth) => {
+    const res = await fetchImpl('https://api.minecraftservices.com/minecraft/profile', { headers: { Authorization: 'Bearer ' + auth.accessToken }, signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const profile = await res.json();
+    const active = (profile.skins || []).find(x => x.state === 'ACTIVE');
+    if (!active || !active.url) { delete st.wearing[auth.uuid]; return; }     // the default Steve/Alex: nothing to save
+    const item = add(st, await getBuf(active.url), 'My skin', String(active.variant).toLowerCase() === 'slim' ? 'slim' : 'classic');
+    if (item) st.wearing[auth.uuid] = item.id;
+  };
+  // Once: take over the skins saved in the Skin Changer mod.
+  const importShuffle = (st) => {
+    st.importedShuffle = true;
+    let names = [];
+    try { names = fs.readdirSync(installationsDir); } catch (_) {}
+    for (const n of names) {
+      const base = path.join(installationsDir, n, 'game', 'config', 'skinshuffle');
+      let presets = null;
+      try { presets = JSON.parse(fs.readFileSync(path.join(base, 'presets.json'), 'utf-8')); } catch (_) { continue; }
+      for (const p of (presets.loadedPresets || [])) {
+        const file = p && p.skin && /^[\w-]{1,40}$/.test(String(p.skin.skin_name || '')) ? path.join(base, 'skins', p.skin.skin_name + '.png') : null;
+        if (!file) continue;
+        try { add(st, fs.readFileSync(file), p.name, /slim/i.test(String(p.skin.model)) ? 'slim' : 'classic'); } catch (_) {}
+      }
+    }
+  };
+  const view = (st, auth, note) => ({
+    signedIn: !!(auth && auth.type !== 'offline' && auth.accessToken),
+    wearing: (auth && st.wearing[auth.uuid]) || null,
+    note: note || '',
+    items: st.items.filter(i => fs.existsSync(fileOf(i.id))).map(i => ({ id: i.id, name: i.name, variant: i.variant, dataUrl: 'data:image/png;base64,' + fs.readFileSync(fileOf(i.id)).toString('base64') })),
+  });
+  const online = async () => { const a = await getAuth(); return a && a.type !== 'offline' && a.accessToken ? a : null; };
+
+  return {
+    async list() {
+      const st = read();
+      const auth = await online();
+      if (!st.importedShuffle) importShuffle(st);
+      let note = '';
+      if (auth) { try { await saveCurrent(st, auth); } catch (_) { note = 'OFFLINE'; } }
+      write(st);
+      return view(st, auth, note);
+    },
+    async wear(id) {
+      const st = read();
+      const item = st.items.find(i => i.id === id);
+      if (!item || !fs.existsSync(fileOf(id))) return { error: 'GONE' };
+      const auth = await online();
+      if (!auth) return { error: 'NOT_SIGNED_IN' };
+      try { await saveCurrent(st, auth); write(st); } catch (_) { return { error: 'NETWORK' }; }
+      const form = new FormData();
+      form.append('variant', item.variant === 'slim' ? 'slim' : 'classic');
+      form.append('file', new Blob([fs.readFileSync(fileOf(id))], { type: 'image/png' }), 'skin.png');
+      let res;
+      try { res = await fetchImpl('https://api.minecraftservices.com/minecraft/profile/skins', { method: 'POST', headers: { Authorization: 'Bearer ' + auth.accessToken }, body: form, signal: AbortSignal.timeout(20000) }); }
+      catch (_) { return { error: 'NETWORK' }; }
+      if (res.status === 429) return { error: 'TOO_FAST' };
+      if (res.status === 401 || res.status === 403) return { error: 'NOT_SIGNED_IN' };
+      if (!res.ok) return { error: 'REFUSED', status: res.status };
+      st.wearing[auth.uuid] = id;
+      write(st);
+      return { ok: true, ...view(st, auth) };
+    },
+    async remove(id) {
+      const st = read();
+      const auth = await online();
+      if (auth && st.wearing[auth.uuid] === id) return { error: 'WEARING' };
+      st.items = st.items.filter(i => i.id !== id);
+      for (const k of Object.keys(st.wearing)) if (st.wearing[k] === id) delete st.wearing[k];
+      try { if (/^[a-f0-9]{20}$/.test(String(id))) fs.unlinkSync(fileOf(id)); } catch (_) {}
+      write(st);
+      return { ok: true, ...view(st, auth) };
+    },
+    async edit(id, change) {
+      const st = read();
+      const item = st.items.find(i => i.id === id);
+      if (!item) return { error: 'GONE' };
+      if (change && typeof change.name === 'string') item.name = cleanName(change.name);
+      if (change && (change.variant === 'slim' || change.variant === 'classic')) item.variant = change.variant;
+      write(st);
+      return { ok: true, ...view(st, await online()) };
+    },
+    async addFile(filePath) {
+      const st = read();
+      let buf = null;
+      try { if (fs.statSync(filePath).size < 200000) buf = fs.readFileSync(filePath); } catch (_) {}
+      const item = add(st, buf, path.basename(String(filePath)).replace(/\.png$/i, ''), 'classic');
+      if (!item) return { error: 'NOT_A_SKIN' };
+      write(st);
+      return { ok: true, added: item.id, ...view(st, await online()) };
+    },
+    async addPlayer(name) {
+      const player = String(name || '').trim();
+      if (!/^\w{2,16}$/.test(player)) return { error: 'NO_PLAYER' };
+      const st = read();
+      try {
+        const r1 = await fetchImpl('https://api.mojang.com/users/profiles/minecraft/' + player, { signal: AbortSignal.timeout(10000) });
+        if (!r1.ok) return { error: 'NO_PLAYER' };
+        const who = await r1.json();
+        const r2 = await fetchImpl('https://sessionserver.mojang.com/session/minecraft/profile/' + who.id, { signal: AbortSignal.timeout(10000) });
+        if (!r2.ok) return { error: 'NETWORK' };
+        const prop = ((await r2.json()).properties || []).find(x => x.name === 'textures');
+        const skin = prop && JSON.parse(Buffer.from(prop.value, 'base64').toString('utf8')).textures.SKIN;
+        if (!skin || !skin.url) return { error: 'NO_SKIN' };
+        const item = add(st, await getBuf(skin.url), who.name || player, skin.metadata && skin.metadata.model === 'slim' ? 'slim' : 'classic');
+        if (!item) return { error: 'NO_SKIN' };
+        write(st);
+        return { ok: true, added: item.id, ...view(st, await online()) };
+      } catch (_) { return { error: 'NETWORK' }; }
+    },
+  };
+}
+
 async function microsoftLogin() {
   return new Promise((resolve, reject) => {
     const authUrl = `https://login.live.com/oauth20_authorize.srf?client_id=${MS_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(MS_REDIRECT)}&scope=XboxLive.signin%20XboxLive.offline_access&prompt=select_account`;
@@ -7201,6 +7355,28 @@ app.whenReady().then(() => {
     writeAuthStore(store);
     return { success: true, activeUuid: store.activeUuid };
   });
+
+  // Skin wardrobe (Info page, "Change my skin").
+  {
+    const wardrobe = makeWardrobe({
+      dir: path.join(DATA_DIR, 'wardrobe'),
+      installationsDir: INSTALLATIONS_DIR,
+      getAuth: async () => { try { return await ensureFreshAuth(readAuth()); } catch (_) { return null; } },
+      fetchImpl: (url, opts) => fetch(url, opts),
+    });
+    ipcMain.handle('wardrobe-list', () => wardrobe.list());
+    ipcMain.handle('wardrobe-wear', (_, id) => wardrobe.wear(id));
+    ipcMain.handle('wardrobe-remove', (_, id) => wardrobe.remove(id));
+    ipcMain.handle('wardrobe-edit', (_, id, change) => wardrobe.edit(id, change));
+    ipcMain.handle('wardrobe-add-player', (_, name) => wardrobe.addPlayer(name));
+    ipcMain.handle('wardrobe-add-file', async () => {
+      const sel = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || mainWindow, {
+        properties: ['openFile'], filters: [{ name: 'Skin PNG', extensions: ['png'] }],
+      });
+      if (sel.canceled || !sel.filePaths.length) return { canceled: true };
+      return wardrobe.addFile(sel.filePaths[0]);
+    });
+  }
 
   ipcMain.handle('upload-skin', async (_, skinPath, variant) => {
     const auth = readAuth();

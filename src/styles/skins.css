@@ -574,3 +574,25 @@
     max-height: 50vh;
   }
 }
+
+/* ── Skin wardrobe ("Change my skin") ── */
+.info-wardrobe-btn { margin-top: 6px; }
+.wardrobe { width: auto; overflow-x: hidden; }
+.wardrobe-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wardrobe-player { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+.wardrobe-note { min-height: 18px; margin: 8px 0 4px; font-size: 12px; color: var(--text-secondary); }
+.wardrobe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; max-height: 50vh; overflow-y: auto; padding: 2px; }
+.wardrobe-empty { grid-column: 1 / -1; padding: 24px 0; text-align: center; color: var(--text-secondary); font-size: 13px; }
+.wardrobe-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; background: rgba(255,255,255,0.03); }
+.wardrobe-card.wearing { border-color: var(--accent); }
+.wardrobe-figure { width: 64px; height: 128px; image-rendering: pixelated; }
+.wardrobe-name { width: 100%; text-align: center; font-size: 12px; padding: 4px 6px; background: transparent; border-color: transparent; }
+.wardrobe-name:hover, .wardrobe-name:focus { border-color: rgba(255,255,255,0.18); }
+.wardrobe-slim { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); cursor: pointer; }
+.wardrobe-slim input { width: auto; margin: 0; }
+.wardrobe-actions { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.wardrobe-actions .modal-btn { padding: 6px 16px; }
+.wardrobe-on { font-size: 12px; font-weight: 700; color: var(--accent); }
+.wardrobe-x { background: none; border: 0; color: var(--text-muted); cursor: pointer; font-size: 12px; padding: 6px; }
+.wardrobe-x:hover { color: var(--red); }
+.wardrobe-foot { margin-top: 10px; font-size: 12px; color: var(--text-secondary); }

@@ -127,6 +127,12 @@ contextBridge.exposeInMainWorld('icey', {
 
   // Info page — skin download + cape upload
   downloadSkinPng: (username) => ipcRenderer.invoke('download-skin-png', username),
+  wardrobeList: () => ipcRenderer.invoke('wardrobe-list'),
+  wardrobeWear: (id) => ipcRenderer.invoke('wardrobe-wear', id),
+  wardrobeRemove: (id) => ipcRenderer.invoke('wardrobe-remove', id),
+  wardrobeEdit: (id, change) => ipcRenderer.invoke('wardrobe-edit', id, change),
+  wardrobeAddFile: () => ipcRenderer.invoke('wardrobe-add-file'),
+  wardrobeAddPlayer: (name) => ipcRenderer.invoke('wardrobe-add-player', name),
   installCustomCape: (bytes, originalName) => ipcRenderer.invoke('install-custom-cape', bytes, originalName),
   openCapeFolder: () => ipcRenderer.invoke('open-cape-folder'),
   queryServerStatus: (address) => ipcRenderer.invoke('query-server-status', address),
