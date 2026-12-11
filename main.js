@@ -6581,6 +6581,28 @@ app.whenReady().then(() => {
   ipcMain.handle('get-install-stamp', () => { _updateAdoptSetup(); return _installStamp(); });
 
   // App version
+  // "Using Icey Client right now" on iceymc.com: a hello once a minute
+  // while the launcher is open, under a random id made up for this run.
+  // The account's uuid goes along only so that the service does not count
+  // this launcher twice (it already sees that uuid through friends).
+  {
+    const usingId = crypto.randomBytes(16).toString('hex');
+    const usingHello = (route) => {
+      try { if (readSettings().iceyNetworkPresence === false) return; } catch (_) {}
+      let uuid = '';
+      try { const a = readAuth(); if (a && a.type !== 'offline' && a.uuid) uuid = String(a.uuid); } catch (_) {}
+      fetch(SOCIAL_BASE + route, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: usingId, uuid }),
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => {});
+    };
+    usingHello('/using');
+    setInterval(() => usingHello('/using'), 60_000).unref();
+    app.on('before-quit', () => usingHello('/using/leave'));
+  }
+
   // Feedback form in Settings: one short text to the Icey service.
   ipcMain.handle('send-feedback', async (_, text) => {
     const body = String(text || '').trim().slice(0, 1500);

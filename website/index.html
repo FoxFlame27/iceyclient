@@ -192,6 +192,14 @@
     .extra a:hover { color: var(--ice); }
     .extra span { margin: 0 10px; opacity: 0.5; }
 
+    .now {
+      margin-top: 18px;
+      font-size: 14px;
+      color: var(--text);
+      text-shadow: 0 1px 0 rgba(4,7,15,0.8);
+    }
+    .now b { color: #fff; font-weight: 700; }
+
     .more {
       display: inline-block;
       margin-top: 30px;
@@ -388,6 +396,7 @@
     <p class="extra">
       <a href="/dl/mac-intel">Intel Mac build</a><span>/</span><a href="https://github.com/FoxFlame27/iceyclient/releases" target="_blank" rel="noopener">Older versions</a>
     </p>
+    <p class="now" id="now" hidden></p>
     <a class="more" href="#tour">See what's inside<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 5v13"/><path d="M6 13l6 6 6-6"/></svg></a>
   </main>
 
@@ -464,6 +473,24 @@
   </div>
 
   <script src="icey-client/pano.js?v=1"></script>
+  <script>
+    // How many launchers are open right now; asked again every 30 seconds.
+    (function () {
+      var el = document.getElementById('now');
+      function ask() {
+        fetch('/net/using', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+          var n = Number(d.now) || 0;
+          el.textContent = '';
+          var b = document.createElement('b'); b.textContent = n.toLocaleString('en');
+          el.appendChild(b);
+          el.appendChild(document.createTextNode(n === 1 ? ' person is using Icey Client right now' : ' people are using Icey Client right now'));
+          el.hidden = false;
+        }).catch(function () { el.hidden = true; });
+      }
+      ask();
+      setInterval(function () { if (!document.hidden) ask(); }, 30000);
+    })();
+  </script>
   <script>
     // A link like iceymc.com/?from=tiktok: pass the source on with the
     // download, so /stats can show where people came from.

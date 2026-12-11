@@ -220,16 +220,65 @@ app.get('/dl/:system', (req, res) => {
 
 // Numbers only: how many different devices, in total and per system.
 app.get('/dl-stats', (_req, res) => {
-  const out = { since: dl.since, devices: 0, downloads: 0, systems: { 'win': 0, 'mac-arm': 0, 'mac-intel': 0, 'linux': 0 }, sources: {} };
+  const out = { since: dl.since, devices: 0, systems: { 'win': 0, 'mac-arm': 0, 'mac-intel': 0, 'linux': 0 }, sources: {} };
   for (const d of Object.values(dl.devices)) {
     out.devices += 1;
-    out.downloads += d.n;
-    for (const s of d.systems) if (s in out.systems) out.systems[s] += 1;
+    // One device, one system: the first one it downloaded. (A device that
+    // fetched two builds used to sit in both rows, so the rows added up to
+    // more than the total.)
+    const first = d.systems.find(x => x in out.systems);
+    if (first) out.systems[first] += 1;
     const src = d.from || 'direct';
     out.sources[src] = (out.sources[src] || 0) + 1;
   }
   res.setHeader('cache-control', 'no-store');
   res.json(out);
+});
+
+// ── Using Icey Client right now ───────────────────────────────────
+// Every open launcher says hello once a minute with a random id made up
+// for that one run (nothing is kept between runs or written to disk).
+// Launchers from before this existed are seen through the two older
+// signals instead: the in-game heartbeat and the friends sync. A launcher
+// that sends its account's uuid along is not counted a second time there.
+const USING_TTL_MS = 150_000;
+const USING_PER_ADDRESS = 4;
+const using = new Map(); // id -> { at, uuid, ip }
+function usingNow() {
+  const now = Date.now();
+  const covered = new Set();
+  let n = 0;
+  for (const [id, u] of using) {
+    if (now - u.at > USING_TTL_MS) { using.delete(id); continue; }
+    n += 1;
+    if (u.uuid) covered.add(u.uuid);
+  }
+  const older = new Set();
+  for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
+  if (typeof socialOnline !== 'undefined') for (const uuid of socialOnline.keys()) if (isOnline(uuid) && !covered.has(uuid)) older.add(uuid);
+  return n + older.size;
+}
+app.post('/using', express.json({ limit: '1kb' }), (req, res) => {
+  const id = String((req.body && req.body.id) || '');
+  if (!/^[a-f0-9]{32}$/.test(id)) return res.status(400).json({ error: 'bad id' });
+  const peer = String(req.socket.remoteAddress || '');
+  const ip = /^(::ffff:)?127\.|^::1$/.test(peer) ? String(req.headers['x-real-ip'] || peer) : peer;
+  const now = Date.now();
+  if (!using.has(id)) {
+    let same = 0;
+    for (const u of using.values()) if (u.ip === ip && now - u.at <= USING_TTL_MS) same += 1;
+    if (same >= USING_PER_ADDRESS) return res.status(429).json({ error: 'too many' });
+  }
+  using.set(id, { at: now, uuid: normalizeUuid((req.body && req.body.uuid) || ''), ip });
+  res.json({ ok: true });
+});
+app.post('/using/leave', express.json({ limit: '1kb' }), (req, res) => {
+  using.delete(String((req.body && req.body.id) || ''));
+  res.json({ ok: true });
+});
+app.get('/using', (_req, res) => {
+  res.setHeader('cache-control', 'no-store');
+  res.json({ now: usingNow() });
 });
 
 // ── Friends and messages ──────────────────────────────────────────

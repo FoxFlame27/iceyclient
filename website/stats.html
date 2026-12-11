@@ -230,27 +230,6 @@
       </section>
 
       <p class="note" id="people-note"></p>
-
-      <h2 class="sub">Every download ever</h2>
-
-      <section class="versions total-all">
-        <div class="all-number" id="total">0</div>
-        <div class="all-label" id="total-label"></div>
-      </section>
-
-      <section class="systems">
-        <div class="slab"><div class="slab-number" id="n-win">0</div><div class="slab-label">Windows</div></div>
-        <div class="slab"><div class="slab-number" id="n-mac-arm">0</div><div class="slab-label">Mac, Apple chip</div></div>
-        <div class="slab"><div class="slab-number" id="n-mac-intel">0</div><div class="slab-label">Mac, Intel</div></div>
-        <div class="slab"><div class="slab-number" id="n-linux">0</div><div class="slab-label">Linux</div></div>
-      </section>
-
-      <section class="versions">
-        <h2>Latest versions</h2>
-        <div id="rows"></div>
-      </section>
-
-      <p class="note">This second count comes from GitHub, where the files are hosted, and goes back to the first version. It counts every download: someone who downloads three versions is in it three times.</p>
     </div>
 
     <a class="back" href="/">
@@ -265,78 +244,7 @@
 
   <script src="/icey-client/pano.js?v=1"></script>
   <script>
-    // The counts come straight from GitHub's public list of releases; every
-    // file there carries its own download count. Only the installers are
-    // added up (the mod files next to them are fetched by the launcher).
     (function () {
-      var API = 'https://api.github.com/repos/FoxFlame27/iceyclient/releases?per_page=100&page=';
-      var KEY = 'icey-stats-v1';
-
-      function system(name) {
-        if (!/^Icey\.Client/.test(name)) return null;
-        if (/\.exe$/i.test(name)) return 'win';
-        if (/\.dmg$/i.test(name) || /-arm64\.zip$/i.test(name)) return /arm64/i.test(name) ? 'macArm' : 'macIntel';
-        if (/\.(rpm|deb|AppImage)$/i.test(name)) return 'linux';
-        return null;
-      }
-
-      function tally(releases) {
-        var out = { total: 0, win: 0, macArm: 0, macIntel: 0, linux: 0, versions: [], count: releases.length };
-        releases.forEach(function (r) {
-          var n = 0;
-          (r.assets || []).forEach(function (a) {
-            var s = system(a.name);
-            if (!s) return;
-            out[s] += a.download_count;
-            n += a.download_count;
-          });
-          out.total += n;
-          out.versions.push({ tag: r.tag_name, n: n });
-        });
-        out.versions = out.versions.slice(0, 10);       // GitHub lists the newest first
-        return out;
-      }
-
-      function show(s) {
-        var fmt = function (n) { return n.toLocaleString('en'); };
-        document.getElementById('total').textContent = fmt(s.total);
-        document.getElementById('total-label').textContent = 'downloads across ' + fmt(s.count) + ' versions';
-        document.getElementById('n-win').textContent = fmt(s.win);
-        document.getElementById('n-mac-arm').textContent = fmt(s.macArm);
-        document.getElementById('n-mac-intel').textContent = fmt(s.macIntel);
-        document.getElementById('n-linux').textContent = fmt(s.linux);
-        var top = Math.max.apply(null, s.versions.map(function (v) { return v.n; }).concat([1]));
-        var rows = document.getElementById('rows');
-        rows.textContent = '';
-        s.versions.forEach(function (v) {
-          var row = document.createElement('div'); row.className = 'row';
-          var name = document.createElement('span'); name.className = 'row-name'; name.textContent = v.tag;
-          var bar = document.createElement('span'); bar.className = 'row-bar';
-          var fill = document.createElement('i'); fill.style.width = (v.n / top * 100).toFixed(1) + '%'; bar.appendChild(fill);
-          var count = document.createElement('span'); count.className = 'row-count'; count.textContent = fmt(v.n);
-          row.appendChild(name); row.appendChild(bar); row.appendChild(count);
-          rows.appendChild(row);
-        });
-        document.getElementById('state').hidden = true;
-        document.getElementById('stats').hidden = false;
-      }
-
-      // The same numbers for ten minutes: GitHub only answers so many
-      // questions an hour from one address.
-      try {
-        var saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
-        if (saved && Date.now() - saved.at < 10 * 60 * 1000) { show(saved.stats); var haveSaved = true; }
-      } catch (e) {}
-
-      var all = [];
-      function page(n) {
-        return fetch(API + n, { headers: { Accept: 'application/vnd.github+json' } })
-          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-          .then(function (list) {
-            all = all.concat(list);
-            if (list.length === 100 && n < 10) return page(n + 1);
-          });
-      }
       // Different devices: counted on this site, each one once, from the
       // day the download buttons started going through it.
       fetch('/dl-stats').then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (d) {
@@ -364,22 +272,11 @@
           });
           document.getElementById('sources').hidden = false;
         }
-        document.getElementById('people-note').textContent = 'Counted on this site since ' + since + '. Each device is counted once, however often it downloads.';
+        document.getElementById('people-note').textContent = 'Counted on this site since ' + since + '. Each device is counted once, under the first build it downloaded.';
       }).catch(function () {
         document.getElementById('people').textContent = '?';
         document.getElementById('people-label').textContent = 'The device count could not be loaded right now.';
-      });
-
-      if (haveSaved) return;
-      page(1).then(function () {
-        var stats = tally(all);
-        try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), stats: stats })); } catch (e) {}
-        show(stats);
-      }).catch(function () {
-        // GitHub did not answer (it limits how often one address may ask):
-        // the device count above does not depend on it and still shows.
-        document.getElementById('total').textContent = '?';
-        document.getElementById('total-label').textContent = 'GitHub\'s count could not be loaded right now. Try again in a few minutes.';
+      }).then(function () {
         document.getElementById('state').hidden = true;
         document.getElementById('stats').hidden = false;
       });
