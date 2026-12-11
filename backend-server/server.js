@@ -43,6 +43,14 @@ function normalizeUuid(s) {
 }
 
 const presence = new Map(); // uuid -> lastPing ms
+// The visitor's address. nginx hands it over in X-Real-IP, which is only
+// believed when the request really comes from nginx on this machine.
+function addressOf(req) {
+  const peer = String(req.socket.remoteAddress || '');
+  const ip = /^(::ffff:)?127\.|^::1$/.test(peer) ? String(req.headers['x-real-ip'] || peer) : peer;
+  return ip.replace(/^::ffff:/, '');
+}
+const seenFrom = new Map(); // uuid -> last address (memory only, for the owner's "who is on" page)
 
 const app = express();
 
@@ -103,6 +111,7 @@ app.post('/presence/:uuid', (req, res) => {
   const uuid = normalizeUuid(req.params.uuid);
   if (!uuid) return res.status(400).json({ error: 'bad uuid' });
   presence.set(uuid, Date.now());
+  seenFrom.set(uuid, addressOf(req));
   res.json({ ok: true, uuid, ttl: PRESENCE_TTL_MS / 1000 });
 });
 
@@ -124,6 +133,10 @@ setInterval(() => {
   const now = Date.now();
   for (const [uuid, ts] of presence) {
     if ((now - ts) > PRESENCE_TTL_MS) presence.delete(uuid);
+  }
+  for (const uuid of seenFrom.keys()) {
+    const inGame = presence.has(uuid) && (now - presence.get(uuid)) <= PRESENCE_TTL_MS;
+    if (!inGame && !isOnline(uuid)) seenFrom.delete(uuid);
   }
 }, 60_000).unref();
 
@@ -261,8 +274,7 @@ function usingNow() {
 app.post('/using', express.json({ limit: '1kb' }), (req, res) => {
   const id = String((req.body && req.body.id) || '');
   if (!/^[a-f0-9]{32}$/.test(id)) return res.status(400).json({ error: 'bad id' });
-  const peer = String(req.socket.remoteAddress || '');
-  const ip = /^(::ffff:)?127\.|^::1$/.test(peer) ? String(req.headers['x-real-ip'] || peer) : peer;
+  const ip = addressOf(req);
   const now = Date.now();
   if (!using.has(id)) {
     let same = 0;
@@ -276,6 +288,86 @@ app.post('/using/leave', express.json({ limit: '1kb' }), (req, res) => {
   using.delete(String((req.body && req.body.id) || ''));
   res.json({ ok: true });
 });
+// Which country an address is in, from a table kept on this machine
+// (data/dbip-country-lite.csv.gz, DB-IP's free country list): no address
+// is sent anywhere. Read on the first question, then kept.
+let countryTable = null;
+// The first 64 bits of an IPv6 address as a number (enough for a country).
+function v6key(ip) {
+  const [head, tail] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail !== undefined ? (tail ? tail.split(':') : []) : null;
+  const parts = t === null ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill('0'), t);
+  if (parts.length !== 8 || parts.some(x => !/^[0-9a-f]{1,4}$/i.test(x))) return null;
+  return BigInt('0x' + parts.slice(0, 4).map(x => x.padStart(4, '0')).join(''));
+}
+const v4num = (ip) => { const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip); return m ? ((+m[1] * 256 + +m[2]) * 256 + +m[3]) * 256 + +m[4] : null; };
+function countryOf(ip) {
+  if (!countryTable) {
+    countryTable = { v4: new Uint32Array(0), c4: new Uint16Array(0), v6: new BigUint64Array(0), c6: new Uint16Array(0), codes: [] };
+    try {
+      const text = require('zlib').gunzipSync(fs.readFileSync(path.join(DATA_DIR, 'dbip-country-lite.csv.gz'))).toString('latin1');
+      const codes = [], codeAt = new Map(), v4 = [], c4 = [], v6 = [], c6 = [];
+      const idx = (code) => { if (!codeAt.has(code)) { codeAt.set(code, codes.length); codes.push(code); } return codeAt.get(code); };
+      let from = 0;
+      while (from < text.length) {
+        let to = text.indexOf('\n', from); if (to < 0) to = text.length;
+        const a = text.indexOf(',', from), b = text.indexOf(',', a + 1);
+        if (a > from && b > a && b < to) {
+          const start = text.slice(from, a), code = text.slice(b + 1, to).trim();
+          if (start.includes(':')) { const k = v6key(start); if (k !== null) { v6.push(k); c6.push(idx(code)); } }
+          else { const n = v4num(start); if (n !== null) { v4.push(n); c4.push(idx(code)); } }
+        }
+        from = to + 1;
+      }
+      countryTable = { v4: Uint32Array.from(v4), c4: Uint16Array.from(c4), v6: BigUint64Array.from(v6), c6: Uint16Array.from(c6), codes };
+    } catch (e) { console.error('country table not read: ' + e.message); }
+  }
+  const find = (keys, at4, k) => {
+    if (k === null || !keys.length) return '';
+    let lo = 0, hi = keys.length - 1, at = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (keys[mid] <= k) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+    return at < 0 ? '' : countryTable.codes[at4[at]];
+  };
+  const code = String(ip).includes(':') ? find(countryTable.v6, countryTable.c6, v6key(String(ip))) : find(countryTable.v4, countryTable.c4, v4num(String(ip)));
+  if (!code || code === 'ZZ') return 'unknown';
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (_) { return code; }
+}
+
+// For the owner only (same key as the feedback page): who is on right now.
+app.get('/using/view', (req, res) => {
+  const given = Buffer.from(String(req.query.key || ''));
+  const want = Buffer.from(feedbackKey);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(404).end();
+  const now = Date.now();
+  const rows = [];
+  const covered = new Set();
+  const who = (uuid) => uuid ? ((social.users[uuid] && social.users[uuid].name) || uuid) : 'not signed in with Microsoft';
+  const doing = (uuid) => {
+    const inGame = (uuid && presence.has(uuid) && now - presence.get(uuid) < PRESENCE_TTL_MS) || (uuid && isOnline(uuid) && socialOnline.get(uuid).inGame);
+    return inGame ? 'in game' : 'launcher open';
+  };
+  for (const u of using.values()) {
+    if (now - u.at > USING_TTL_MS) continue;
+    if (u.uuid) covered.add(u.uuid);
+    rows.push([who(u.uuid), countryOf(u.ip), doing(u.uuid)]);
+  }
+  const older = new Set();
+  for (const [uuid, ts] of presence) if (now - ts < PRESENCE_TTL_MS && !covered.has(uuid)) older.add(uuid);
+  for (const uuid of socialOnline.keys()) if (isOnline(uuid) && !covered.has(uuid)) older.add(uuid);
+  for (const uuid of older) rows.push([who(uuid), seenFrom.has(uuid) ? countryOf(seenFrom.get(uuid)) : 'unknown', doing(uuid) + ' (older version)']);
+  const esc = (v) => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-robots-tag', 'noindex');
+  res.type('html').send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="30"><title>Icey Client: on right now</title>' +
+    '<style>body{font:15px/1.5 system-ui,sans-serif;background:#0d1117;color:#e6edf3;max-width:720px;margin:32px auto;padding:0 16px}h1{font-size:20px}' +
+    'table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px 8px 0;border-top:1px solid #263041}th{color:#8b98a9;font-weight:500}small{color:#8b98a9}a{color:#8b98a9}</style>' +
+    `<h1>On right now: ${rows.length}</h1>` +
+    (rows.length ? '<table><tr><th>Player</th><th>Country</th><th>Doing</th></tr>' + rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('') + '</table>' : '<p>Nobody.</p>') +
+    '<p><small>Refreshes every 30 seconds. Country from the address, so a VPN shows the VPN\'s country. <a href="https://db-ip.com">IP Geolocation by DB-IP</a></small></p>');
+});
+
 app.get('/using', (_req, res) => {
   res.setHeader('cache-control', 'no-store');
   res.json({ now: usingNow() });
@@ -442,6 +534,7 @@ function socialState(me, since) {
 app.post('/social/sync', socialJson, socialAuth, (req, res) => {
   const me = req.me;
   socialOnline.set(me, { at: Date.now(), inGame: !!(req.body && req.body.inGame) });
+  seenFrom.set(me, addressOf(req));
   if (social.users[me]) social.users[me].lastSeen = Date.now();
   const since = Number.isFinite(Number(req.body && req.body.since)) ? Number(req.body.since) : -1;
   res.json(socialState(me, since));
