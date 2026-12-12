@@ -3,6 +3,7 @@
   "productName": "Icey Client",
   "version": "1.87.67",
   "description": "A premium Minecraft launcher with an icy theme",
+  "license": "MIT",
   "author": {
     "name": "Icey Client",
     "email": "iceyclient@users.noreply.github.com"
