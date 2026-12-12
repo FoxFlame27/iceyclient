@@ -104,6 +104,19 @@ const MinecraftLauncher = {
             <button class="modal-btn modal-btn-primary" onclick="closeModal(); (typeof _navLogin === 'function' ? _navLogin() : window.icey.msLogin().then(() => loadNavProfile()));">Sign in with Microsoft</button>
           </div>
         `);
+      } else if (result.error === 'NEEDS_ROSETTA') {
+        showModal(`
+          <div class="modal-header">
+            <h2 class="modal-title">Rosetta needed</h2>
+            <button class="modal-close" onclick="closeModal()">
+              <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
+            </button>
+          </div>
+          <div class="modal-body">Minecraft 1.12.2 and older only run through Rosetta on a Mac with an Apple chip. Open Terminal, run "softwareupdate --install-rosetta", then press Play again.</div>
+          <div class="modal-footer">
+            <button class="modal-btn modal-btn-primary" onclick="closeModal()">Close</button>
+          </div>
+        `);
       } else if (String(result.error).startsWith('JAVA_TOO_OLD')) {
         const parts = String(result.error).split(':');
         const need = parts[1] || '?', have = parts[2] && parts[2] !== '0' ? parts[2] : 'none';

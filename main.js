@@ -557,7 +557,7 @@ async function downloadAndExtractNatives(lib, libDir, nativesDir) {
   // Try natives map (older format): e.g. lib.natives = { linux: "natives-linux" }
   if (lib.natives) {
     const osKey = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux';
-    const nativeClassifier = lib.natives[osKey];
+    const nativeClassifier = lib.natives[osKey] && lib.natives[osKey].replace('${arch}', process.arch === 'ia32' ? '32' : '64');
     if (nativeClassifier && classifiers?.[nativeClassifier]) {
       const native = classifiers[nativeClassifier];
       if (native?.url && native?.path) {
@@ -864,9 +864,14 @@ function launchMinecraft(installationId, opts = {}) {
 
     // Java major required by this MC version (21 for 1.21.x, 25 for 26.x).
     // Swap in / download a suitable runtime when the detected one is too old.
+    // Minecraft up to 1.12.2 draws through LWJGL 2. That library needs
+    // exactly Java 8, has no Apple-chip build (so the Intel Java runs it
+    // through Rosetta), and must not get -XstartOnFirstThread.
+    const legacyLwjgl = _usesLwjgl2(versionJson);
     try {
       const requiredJava = versionJson.javaVersion?.majorVersion || 0;
-      javaPath = await ensureJavaForVersion(javaPath, requiredJava);
+      if (legacyLwjgl) javaPath = await _ensureLegacyJava();
+      else javaPath = await ensureJavaForVersion(javaPath, requiredJava);
       log('info', '[LAUNCH] Java after version gate: ' + javaPath);
     } catch (e) {
       log('error', '[LAUNCH] ' + e.message);
@@ -1559,7 +1564,10 @@ function launchMinecraft(installationId, opts = {}) {
 
     const args = [];
     // JVM args
-    if (process.platform === 'darwin') args.push('-XstartOnFirstThread');
+    if (process.platform === 'darwin' && !legacyLwjgl) args.push('-XstartOnFirstThread');
+    // Java 8 stops at a flag it does not know (one from the player's own
+    // extra arguments, written for a newer Java); this makes it carry on.
+    if (legacyLwjgl) args.push('-XX:+IgnoreUnrecognizedVMOptions');
     // Xms kept small (512M) so a second MC instance doesn't commit the full
     // Xmx upfront — with AlwaysPreTouch removed, memory is allocated lazily
     // as MC needs it. This is what prevents two instances from freezing the
@@ -1634,6 +1642,18 @@ function launchMinecraft(installationId, opts = {}) {
       }
     }
     args.push('-Djava.library.path=' + nativesDir);
+    // Mojang's log settings for this version. For 1.7 to 1.18 this file is
+    // also the fix for the Log4Shell hole (a chat line that makes the game
+    // fetch and run code), so an old version is never started without it.
+    try {
+      const lf = versionJson.logging && versionJson.logging.client;
+      if (lf && lf.file && lf.file.url && lf.argument) {
+        const logCfg = path.join(assetsDir, 'log_configs', lf.file.id || 'client.xml');
+        if (!fs.existsSync(logCfg)) await downloadFile(lf.file.url, logCfg);
+        if (fs.existsSync(logCfg)) args.push(lf.argument.replace('${path}', logCfg));
+      }
+    } catch (e) { log('warn', '[LAUNCH] log settings not fetched: ' + e.message); }
+    if (legacyLwjgl) args.push('-Dlog4j2.formatMsgNoLookups=true');
     if (extraJvmArgs.length > 0) args.push(...extraJvmArgs);
     if (settings.jvmArgs) args.push(...settings.jvmArgs.split(/\s+/).filter(Boolean));
     args.push('-cp', classpath);
@@ -1706,6 +1726,8 @@ function launchMinecraft(installationId, opts = {}) {
     args.push('--uuid', launchUuid);
     args.push('--accessToken', launchToken);
     args.push('--userType', launchUserType);
+    // 1.8.9 and its neighbours refuse to start without this one.
+    if (/\$\{user_properties\}/.test(versionJson.minecraftArguments || '')) args.push('--userProperties', '{}');
 
     // Home page server cards: start the game straight into that server.
     const joinTarget = _parseServerAddress(opts && opts.server);
@@ -1773,7 +1795,10 @@ function launchMinecraft(installationId, opts = {}) {
       }
 
       proc.stdout.on('data', (data) => {
-        const text = data.toString().trim();
+        // Old versions (1.8.9) print the sign-in token at start. It must
+        // not reach the launcher's log or console, which players paste to
+        // others when they ask for help.
+        const text = data.toString().trim().replace(/\(Session ID is token:[^)\s]*\)?/g, '(Session ID hidden)');
         if (text) {
           pushTail(text);
           log('info', `[MC #${launchId} ${launchUsername}] ` + text);
@@ -1793,7 +1818,7 @@ function launchMinecraft(installationId, opts = {}) {
       });
 
       proc.stderr.on('data', (data) => {
-        const text = data.toString().trim();
+        const text = data.toString().trim().replace(/\(Session ID is token:[^)\s]*\)?/g, '(Session ID hidden)');
         if (text) {
           pushTail('[err] ' + text);
           log('error', `[MC #${launchId} ${launchUsername}-ERR] ` + text);
@@ -2671,6 +2696,43 @@ async function _downloadJavaRuntime(required) {
   const bin = _findJavaBinUnder(destDir, 3);
   if (!bin) throw new Error('Downloaded runtime has no java binary');
   if (process.platform !== 'win32') { try { fs.chmodSync(bin, 0o755); } catch (_) {} }
+  return bin;
+}
+
+function _usesLwjgl2(versionJson) {
+  return ((versionJson && versionJson.libraries) || []).some(l => /^org\.lwjgl\.lwjgl:lwjgl:2\./.test((l && l.name) || ''));
+}
+
+// Java 8 for Minecraft 1.12.2 and older, kept in its own folder so that
+// the search for "Java N or newer" never has to tell the two apart by
+// name. On an Apple-chip Mac it is the Intel build: LWJGL 2 only ships
+// Intel libraries, and a Java process cannot load those natively.
+async function _ensureLegacyJava() {
+  const mac = process.platform === 'darwin';
+  const arch = (mac || process.arch !== 'arm64') ? 'x64' : 'aarch64';
+  if (mac && process.arch === 'arm64' && !fs.existsSync('/Library/Apple/usr/libexec/oah/libRosettaRuntime')) {
+    throw new Error('NEEDS_ROSETTA');
+  }
+  const javaRoot = path.join(DATA_DIR, 'java');
+  const destDir = path.join(javaRoot, 'jre-8-' + arch);
+  const have = _findJavaBinUnder(destDir, 3);
+  if (have && _javaMajorOf(have) === 8) return have;
+  const osName = mac ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
+  const url = `https://api.adoptium.net/v3/binary/latest/8/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
+  const archive = path.join(javaRoot, 'jre-8-' + arch + '.' + (osName === 'windows' ? 'zip' : 'tar.gz'));
+  _mcToast('Downloading Java 8 for this old Minecraft version (one-time, ~45 MB)…', 'info');
+  _mcConsole('Downloading Java 8 from Adoptium…', 'info');
+  fs.mkdirSync(javaRoot, { recursive: true });
+  await downloadFile(url, archive);
+  try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (_) {}
+  fs.mkdirSync(destDir, { recursive: true });
+  _extractArchive(archive, destDir);
+  try { fs.unlinkSync(archive); } catch (_) {}
+  const bin = _findJavaBinUnder(destDir, 3);
+  if (!bin) throw new Error('Downloaded Java 8 has no java binary');
+  if (process.platform !== 'win32') { try { fs.chmodSync(bin, 0o755); } catch (_) {} }
+  _javaInfoCache.delete(bin);
+  _mcConsole('Java 8 installed at ' + bin, 'info');
   return bin;
 }
 
