@@ -370,6 +370,13 @@ function writeInstallations(data) {
 }
 
 // ── Settings ───────────────────────────────────────────
+const FIRST_RUN_LOOK = {
+  layoutTheme: 'liquid',                              // launcher layout
+  launcherBackground: 'panorama',                     // panoramas behind the launcher
+  selectedPanorama: 'Amplified Terrain Panorama.zip', // title screen panorama in game
+  titleMenu: 'icey',                                  // Icey main menu in game
+  hudMenuStyle: 'cards', hudMenuGridDefault: true     // Y menu as cards
+};
 function getDefaultSettings() {
   return {
     theme: 'dark',
@@ -407,7 +414,11 @@ function readSettings() {
       broadcast('mc-event', { type: 'toast', level: 'error', message: 'settings.json was corrupt and has been reset.' });
     }
   }
-  const defaults = getDefaultSettings();
+  // A fresh install starts with the look below. It is written only when
+  // there is no settings file yet, so nobody who already uses the launcher
+  // has their look changed by an update. All of it can be changed in the
+  // setup or in Settings.
+  const defaults = { ...getDefaultSettings(), ...FIRST_RUN_LOOK };
   writeJsonAtomic(SETTINGS_FILE, defaults);
   return defaults;
 }
