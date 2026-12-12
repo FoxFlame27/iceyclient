@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "iceymod",
+  "version": "${version}",
+  "name": "Icey Client",
+  "description": "Icey Client's HUD for Minecraft 1.8.9.",
+  "authors": ["Icey Client"],
+  "contact": { "homepage": "https://iceymc.com/" },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.iceymod.legacy.IceyLegacy"] },
+  "mixins": ["iceymod.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "1.8.9" }
+}

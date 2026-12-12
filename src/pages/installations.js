@@ -771,7 +771,8 @@ async function _submitCreateInstallation() {
         await window.icey.saveInstallation(installation);
 
         // Install Iris if checkbox was ticked
-        const installShaders = document.getElementById('create-install-shaders')?.checked;
+        // Iris starts at 1.16; a 1.8.9 (Legacy Fabric) installation has none.
+        const installShaders = document.getElementById('create-install-shaders')?.checked && !/^1\.(\d|1[0-5])(\.|$)/.test(version);
         if (installShaders) {
           progressText.textContent = 'Installing Iris Shaders...';
           progressBar.style.width = '85%';

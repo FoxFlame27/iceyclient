@@ -717,6 +717,10 @@ async function _loadFabricProfile(mcDir, version, libDir) {
               if (fabricJson.libraries) {
                 const defaultLibDir = path.join(mcDir, 'libraries');
                 for (const lib of fabricJson.libraries) {
+                  // Legacy Fabric lists its own LWJGL 2.9.4. The game keeps
+                  // Mojang's (jar and native files from the same build);
+                  // mixing the two crashes at the first native call.
+                  if (lib.name && /^org\.lwjgl\.lwjgl:/.test(lib.name)) continue;
                   if (lib.name) {
                     const parts = lib.name.split(':');
                     if (parts.length >= 3) {
@@ -1160,7 +1164,7 @@ function launchMinecraft(installationId, opts = {}) {
     const vanillaMenus = titleMenu === 'vanilla';
 
     // Packs of the player's that the game dropped after a failed load come back first.
-    try { _rescueResourcePacks(installGameDir); }
+    try { if (!legacyLwjgl) _rescueResourcePacks(installGameDir); }
     catch (e) { log('warn', 'Resource pack rescue: ' + e.message); }
 
     // Panorama pack installs on ANY installation (vanilla or Fabric) because
@@ -1178,7 +1182,7 @@ function launchMinecraft(installationId, opts = {}) {
         }
       } catch (_) {}
 
-      if (iceyModsEnabled && !vanillaMenus) {
+      if (iceyModsEnabled && !vanillaMenus && !legacyLwjgl) {
         try {
           let selectedPanorama = settings.selectedPanorama || 'Nether Panorama.zip';
           if (selectedPanorama === 'shuffle') {
@@ -1234,7 +1238,27 @@ function launchMinecraft(installationId, opts = {}) {
     }
 
     // Auto-install Icey mod + Fabric API + skin-changer for Fabric installations
-    if (installation.platform === 'fabric') {
+    if (installation.platform === 'fabric' && legacyLwjgl) {
+      // Legacy Fabric (1.8.9): Icey's own small mod for that version goes
+      // in, the player's mods are left alone. Everything below this branch
+      // (Fabric API, Sodium, Iris, packs, key binds) is for the modern game
+      // and would break an old one.
+      const modsDir = path.join(installGameDir, 'mods');
+      fs.mkdirSync(modsDir, { recursive: true });
+      const iceyJar = _pickIceyJar('client', installation.version);
+      try {
+        for (const f of fs.readdirSync(modsDir)) {
+          if (/^iceymod-.*\.jar$/i.test(f) && !(iceyModsEnabled && iceyJar && f === iceyJar.name)) fs.unlinkSync(path.join(modsDir, f));
+        }
+        if (iceyModsEnabled && iceyJar) {
+          const dest = path.join(modsDir, iceyJar.name);
+          const a = fs.statSync(iceyJar.path), b = fs.existsSync(dest) ? fs.statSync(dest) : null;
+          if (!b || a.size !== b.size || a.mtimeMs > b.mtimeMs) { fs.copyFileSync(iceyJar.path, dest); _mcConsole('Icey mod updated', 'info'); }
+        } else if (iceyModsEnabled) {
+          _mcConsole(`No Icey mod build for Minecraft ${installation.version} — the game starts without Icey's HUD`, 'warn');
+        }
+      } catch (e) { log('warn', 'Icey mod (legacy) not installed: ' + e.message); }
+    } else if (installation.platform === 'fabric') {
       const modsDir = path.join(installGameDir, 'mods');
       fs.mkdirSync(modsDir, { recursive: true });
 
@@ -1713,7 +1737,7 @@ function launchMinecraft(installationId, opts = {}) {
     if (installation.platform === 'fabric' || installation.fabricActive) {
       try { await _fitModsToGameVersion(installGameDir, installation.version); }
       catch (e) { log('warn', '[MODS] version fit: ' + e.message); }
-      try { await _repairLaunchConflicts(path.join(installGameDir, 'mods'), installation.version); }
+      try { if (!legacyLwjgl) await _repairLaunchConflicts(path.join(installGameDir, 'mods'), installation.version); }
       catch (e) { log('warn', '[MODS] conflict repair: ' + e.message); }
     }
 
@@ -2699,6 +2723,10 @@ async function _downloadJavaRuntime(required) {
   return bin;
 }
 
+function _isLegacyFabricVersion(mcVersion) {
+  try { return /^1\.\d/.test(String(mcVersion)) && _compareVersions(_parseVersion(mcVersion), _parseVersion('1.13.2')) <= 0; } catch (_) { return false; }
+}
+
 function _usesLwjgl2(versionJson) {
   return ((versionJson && versionJson.libraries) || []).some(l => /^org\.lwjgl\.lwjgl:lwjgl:2\./.test((l && l.name) || ''));
 }
@@ -3205,7 +3233,7 @@ async function _ensureBundledMods(installGameDir, mcVersion, enabledKeys) {
 function _pickIceyJar(kind, mcVersion) {
   const prefix = kind === 'scroll' ? 'iceyscroll' : 'iceymod';
   const pattern = new RegExp('^' + prefix + '-mc(.+)-1\\.0\\.0\\.jar$', 'i');
-  const dirs = [path.join(__dirname, 'mod', 'build', 'libs'), path.join(__dirname, 'mod-scroll', 'build', 'libs'), DATA_DIR, path.join(__dirname, 'resources')];
+  const dirs = [path.join(__dirname, 'mod', 'build', 'libs'), path.join(__dirname, 'mod-legacy', 'build', 'libs'), path.join(__dirname, 'mod-scroll', 'build', 'libs'), DATA_DIR, path.join(__dirname, 'resources')];
   const found = [];
   for (const dir of dirs) {
     try {
@@ -7164,8 +7192,11 @@ app.whenReady().then(() => {
       // Step 1: Get latest stable Fabric loader version
       if (mainWindow) broadcast('mc-event', { type: 'fabric-progress', message: 'Fetching Fabric loader versions...' });
 
+      // Fabric itself starts at 1.14. Older versions (1.8.9 above all) are
+      // served by Legacy Fabric, whose service answers in the same form.
+      const metaBase = _isLegacyFabricVersion(mcVersion) ? 'https://meta.legacyfabric.net' : 'https://meta.fabricmc.net';
       const loaderVersions = await new Promise((resolve, reject) => {
-        https.get(`https://meta.fabricmc.net/v2/versions/loader/${mcVersion}`, { headers: { 'User-Agent': 'IceyClient/1.0.0' } }, (res) => {
+        https.get(`${metaBase}/v2/versions/loader/${mcVersion}`, { headers: { 'User-Agent': 'IceyClient/1.0.0' } }, (res) => {
           let data = '';
           res.on('data', (chunk) => data += chunk);
           res.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { reject(e); } });
@@ -7185,7 +7216,7 @@ app.whenReady().then(() => {
       if (mainWindow) broadcast('mc-event', { type: 'fabric-progress', message: 'Downloading Fabric profile...' });
 
       const profileJson = await new Promise((resolve, reject) => {
-        https.get(`https://meta.fabricmc.net/v2/versions/loader/${mcVersion}/${loaderVersion}/profile/json`, { headers: { 'User-Agent': 'IceyClient/1.0.0' } }, (res) => {
+        https.get(`${metaBase}/v2/versions/loader/${mcVersion}/${loaderVersion}/profile/json`, { headers: { 'User-Agent': 'IceyClient/1.0.0' } }, (res) => {
           let data = '';
           res.on('data', (chunk) => data += chunk);
           res.on('end', () => { try { resolve(JSON.parse(data)); } catch (e) { reject(e); } });
