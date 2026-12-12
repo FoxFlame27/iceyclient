@@ -8396,6 +8396,9 @@ app.on('window-all-closed', () => {
 });
 
 app.on('activate', () => {
+  // macOS can send this while the app is still starting (a click on the Dock
+  // icon); the window is made by the start-up code then, not here.
+  if (!app.isReady()) return;
   if (mainWindow) {
     mainWindow.show();
   } else if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed())) {
