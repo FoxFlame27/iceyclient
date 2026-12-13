@@ -8200,6 +8200,9 @@ function _updateDownload(url, dest, size, onPercent) {
 let _updateBusy = false;
 async function _updateRun() {
   if (_updateBusy || _update.installing || _update.state === 'ready') return;
+  // The Microsoft Store version is updated by the Store: its folder is read-only
+  // and running our own installer would put a second copy next to it.
+  if (process.windowsStore) return;
   _updateBusy = true;
   try {
     _updateAdoptSetup();          // before the folder with the note and the installer is cleared below
