@@ -19,6 +19,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * for a step down, or when there is nothing to land on, and when a full
  * jump would fly past a small block it jumps without the sprint boost
  * and eases off (or pulls back) in the air so you come down on it.
+ * When no straight jump works it tries jumps that bend in the air: around
+ * a wall in the way (a neo), or onto a ladder or vine.
  */
 public class ParkourModule extends HudModule {
     public final BoolSetting sprintOnly = addSetting(new BoolSetting("sprintOnly", "Only While Sprinting", false));
@@ -29,6 +31,11 @@ public class ParkourModule extends HudModule {
     private static volatile int airMode = FULL;
     private static volatile float pullX, pullZ;
     private static boolean jumping;
+    /** A jump with turns in it (around a wall, onto a ladder), or null for a straight one. */
+    private static Route route;
+    private static int routeTick;
+    /** Where the route's jump began and which way the player looked: a landing must be on from there. */
+    private static double fromX, fromZ, fromLookX, fromLookZ;
 
     private static final double STEP = 0.1, REACH = 6.0;
     private static final int SAMPLES = (int) (REACH / STEP) + 1;
@@ -46,7 +53,7 @@ public class ParkourModule extends HudModule {
 
     @Override
     public void setEnabled(boolean enabled) {
-        if (!enabled) { airMode = FULL; jumping = false; }
+        if (!enabled) { airMode = FULL; jumping = false; route = null; }
         super.setEnabled(enabled);
     }
 
@@ -64,8 +71,12 @@ public class ParkourModule extends HudModule {
         if (p.onGround() || p.isInWater() || p.onClimbable() || p.getAbilities().flying || p.isPassenger()) {
             airMode = FULL;
             jumping = false;
+            route = null;
         }
-        if (jumping) { steer(client, p); return; }
+        if (jumping) {
+            if (route != null) follow(client, p); else steer(client, p);
+            return;
+        }
 
         if (!p.onGround() || client.options.keyJump.isDown()) return;
         if (p.isShiftKeyDown() || client.options.keyShift.isDown()) return;
@@ -86,7 +97,7 @@ public class ParkourModule extends HudModule {
 
         Course c = new Course(client.level, p, dx, dz);
         double first = c.firstLanding();
-        if (Double.isNaN(first)) return;                       // nothing to land on: do not jump into nothing
+        if (Double.isNaN(first)) { tryRoute(client, p); return; }  // nothing straight ahead: around a wall, onto a ladder?
         double drop = c.top(first) - p.getY();
         if (first <= 0.8 && drop < -0.01 && drop >= -1.01) return; // a step down right ahead: just walk
 
@@ -109,6 +120,7 @@ public class ParkourModule extends HudModule {
         if (boost < 0) {
             // No plan comes down on a block. Jump anyway when the block is
             // only just out of reach (the numbers above are a little careful).
+            if (tryRoute(client, p)) return;
             if (!c.nearlyLands(speed + ground + (sprint ? 0.2 : 0), sprint)) return;
             boost = sprint ? 1 : 0; mode = FULL;
         }
@@ -134,6 +146,142 @@ public class ParkourModule extends HudModule {
         // Nothing comes down well. Too far (past the block, or onto its far
         // edge): pull back. Too short: keep going.
         setMode(p, c.tooFar(speed, v.y, sprint) ? REVERSE : FULL, dx, dz);
+    }
+
+    // ---- Jumps with turns in them: neo jumps around a wall, ladder and vine catches ----
+
+    /** Looks for a jump that bends in the air and still comes down well; starts it when there is one. */
+    private boolean tryRoute(Minecraft client, LocalPlayer p) {
+        if (!smartLanding.get()) return false;
+        double yaw0 = Math.toRadians(p.getYRot());
+        fromX = p.getX(); fromZ = p.getZ(); fromLookX = -Math.sin(yaw0); fromLookZ = Math.cos(yaw0);
+        Route r = Route.find(client.level, p, true);
+        if (r == null) return false;
+        if (!r.boost && p.isSprinting()) p.setSprinting(false);
+        route = r;
+        routeTick = 0;
+        jumping = true;
+        aim(p, r.dirX(0), r.dirZ(0));
+        p.jumpFromGround();
+        return true;
+    }
+
+    /** In the air on a route: push the way the route says, and plan again when the flight drifts off it. */
+    private void follow(Minecraft client, LocalPlayer p) {
+        Route r = route;
+        int k = routeTick++;
+        if (k < r.n) {
+            double ex = p.getX() - r.px[k], ey = p.getY() - r.py[k], ez = p.getZ() - r.pz[k];
+            if (ex * ex + ey * ey + ez * ez > 0.2 * 0.2) {
+                Route again = Route.find(client.level, p, false);
+                if (again != null) { route = r = again; routeTick = 0; k = -1; }
+            }
+        }
+        aim(p, r.dirX(k + 1), r.dirZ(k + 1));
+    }
+
+    /** Sets the movement input to a direction in the world (0,0 = none). */
+    private static void aim(LocalPlayer p, double wx, double wz) {
+        if (wx == 0 && wz == 0) { airMode = COAST; return; }
+        double yaw = Math.toRadians(p.getYRot());
+        double sin = Math.sin(yaw), cos = Math.cos(yaw);
+        pullX = (float) (wx * cos + wz * sin);
+        pullZ = (float) (-wx * sin + wz * cos);
+        airMode = REVERSE;
+    }
+
+    /**
+     * One jump played through with the game's real collisions: push one
+     * way for the first ticks, then another way, and see where it ends.
+     */
+    private static final class Route {
+        // Angles are measured from where the player looks. NaN = no push.
+        private static final double[] FIRST = {0, 45, -45, 90, -90};
+        private static final double[] SECOND = {0, 45, -45, 90, -90, 135, -135, 180, Double.NaN};
+        private static final int[] SWITCH = {3, 6};
+        private static final int MAX = 30;
+
+        boolean boost;
+        double room;
+        int n, turn;
+        double ax, az, bx, bz;            // push direction before and after the turn
+        final double[] px = new double[MAX], py = new double[MAX], pz = new double[MAX];
+
+        double dirX(int tick) { return tick < turn ? ax : bx; }
+        double dirZ(int tick) { return tick < turn ? az : bz; }
+
+        static Route find(ClientLevel level, LocalPlayer p, boolean takeoff) {
+            double yaw = Math.toRadians(p.getYRot());
+            boolean sprint = p.isSprinting();
+            boolean[] boosts = takeoff && sprint ? new boolean[] {true, false} : new boolean[] {false};
+            // Most room to slide after landing first; a small block may only allow less.
+            for (double room : new double[] {0.8, 0.5, 0.3})
+            for (boolean boost : boosts) {
+                for (double a1 : takeoff ? FIRST : new double[] {Double.NaN}) {
+                    for (int sw : takeoff ? SWITCH : new int[] {0}) {
+                        for (double a2 : SECOND) {
+                            if (takeoff && a2 == a1 && sw != SWITCH[0]) continue;   // one steady push: try it once
+                            Route r = new Route();
+                            r.boost = boost; r.turn = sw; r.room = room;
+                            if (!Double.isNaN(a1)) { double t = yaw + Math.toRadians(a1); r.ax = -Math.sin(t); r.az = Math.cos(t); }
+                            if (!Double.isNaN(a2)) { double t = yaw + Math.toRadians(a2); r.bx = -Math.sin(t); r.bz = Math.cos(t); }
+                            if (r.run(level, p, takeoff, sprint, yaw)) return r;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        private boolean run(ClientLevel level, LocalPlayer p, boolean takeoff, boolean sprint, double yaw) {
+            Vec3 v0 = p.getDeltaMovement();
+            double vx = v0.x, vy = takeoff ? 0.42 : v0.y, vz = v0.z;
+            AABB box = p.getBoundingBox();
+            double sx = p.getX(), sy = p.getY(), sz = p.getZ();
+            double x = sx, y = sy, z = sz;
+            double lookX = -Math.sin(yaw), lookZ = Math.cos(yaw);
+            for (int tick = 0; tick < MAX; tick++) {
+                double dx = dirX(tick), dz = dirZ(tick);
+                // Sprinting only holds while you push roughly forward.
+                boolean run = sprint && boost && dx * lookX + dz * lookZ > 0.6;
+                double push = takeoff && tick == 0 ? (run ? 0.1274 : 0.098) : (run ? 0.026 : 0.02) * 0.98;
+                vx += dx * push; vz += dz * push;
+                if (takeoff && tick == 0 && boost) { vx += lookX * 0.2; vz += lookZ * 0.2; }
+
+                boolean landed = false;
+                AABB moved = box.move(0, vy, 0);
+                if (level.noCollision(p, moved)) { box = moved; y += vy; }
+                else if (vy < 0) {
+                    // Come down as far as there is room.
+                    double lo = 0, hi = -vy;
+                    for (int i = 0; i < 6; i++) { double mid = (lo + hi) / 2; if (level.noCollision(p, box.move(0, -mid, 0))) lo = mid; else hi = mid; }
+                    box = box.move(0, -lo, 0); y -= lo; landed = true;
+                } else vy = 0;
+                moved = box.move(vx, 0, 0);
+                if (level.noCollision(p, moved)) { box = moved; x += vx; } else vx = 0;
+                moved = box.move(0, 0, vz);
+                if (level.noCollision(p, moved)) { box = moved; z += vz; } else vz = 0;
+                px[tick] = x; py[tick] = y; pz[tick] = z; n = tick + 1;
+
+                // How far on from the take-off, the way the player was looking.
+                double far = (x - fromX) * fromLookX + (z - fromZ) * fromLookZ;
+                BlockPos feet = BlockPos.containing(x, y + 0.1, z);
+                if (level.getBlockState(feet).is(net.minecraft.tags.BlockTags.CLIMBABLE) && far > 0.9) return true;
+                if (landed) {
+                    if (far < 1.0) return false;                      // back where it started, or sideways only
+                    // Room to slide: ground also some way on in the direction of flight.
+                    double h = Math.sqrt(vx * vx + vz * vz);
+                    if (h < 0.03) return true;
+                    double ox = vx / h * room, oz = vz / h * room;
+                    return !level.noCollision(p, new AABB(x + ox - 0.05, y - 0.2, z + oz - 0.05, x + ox + 0.05, y - 0.01, z + oz + 0.05));
+                }
+                vy = (vy - 0.08) * 0.98;
+                double drag = takeoff && tick == 0 ? 0.546 : 0.91;
+                vx *= drag; vz *= drag;
+                if (y < sy - 5.5) return false;
+            }
+            return false;
+        }
     }
 
     private static void setMode(LocalPlayer p, int mode, double dx, double dz) {
