@@ -78,6 +78,7 @@ public class HudManager {
         modules.add(new LastDamageModule());
         modules.add(new NearestPlayerModule());
         modules.add(new ItemCooldownModule());
+        modules.add(new ShieldModule());
         modules.add(new FallDistanceModule());
         // New useful replacements
         modules.add(new OffhandItemModule());
@@ -108,6 +109,7 @@ public class HudManager {
         modules.add(new AntiAFKModule());
         modules.add(new AutoTotemModule());
         modules.add(new SafeWalkModule());
+        modules.add(new ParkourModule());
         modules.add(new AutoDropModule());
         modules.add(new AutoBreakModule());
         modules.add(new ItemPhysicsModule());

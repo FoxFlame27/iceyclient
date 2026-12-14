@@ -168,6 +168,8 @@ final class Icons {
         MODULE.put("pitchyaw", '\ue2ea');
         MODULE.put("potions", '\ue0d5');
         MODULE.put("safewalk", '\ue3b9');
+        MODULE.put("parkour", '\ue3b9');
+        MODULE.put("shield", '\ue158');
         MODULE.put("autodrop", TRASH);
         MODULE.put("autobreak", '\ue5c6');
         MODULE.put("itemphysics", '\ue1f3');

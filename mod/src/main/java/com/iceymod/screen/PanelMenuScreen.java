@@ -54,7 +54,7 @@ public class PanelMenuScreen extends IceyScreen {
             "blockunder", "itemphysics");
     private static final Set<String> PLAYER_IDS = Set.of(
             "zoom", "perspective", "freelook", "freecam", "fullbright", "autosprint", "autorespawn",
-            "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "automaceswap", "autototem", "autodrop", "autobreak");
+            "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "parkour", "automaceswap", "autototem", "autodrop", "autobreak");
 
     private static final int GROUPS = Group.values().length;
     private static final int MIN_CANVAS_W = 640;
