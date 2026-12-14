@@ -27,15 +27,6 @@ public abstract class KeyboardInputMixin extends ClientInput {
                 this.keyPresses = Input.EMPTY;
                 this.moveVector = Vec2.ZERO;
             }
-            // Parkour: during a jump it started, it may let go of the
-            // movement keys or pull back so the landing is on the block.
-            int mode = com.iceymod.hud.modules.ParkourModule.airMode();
-            if (mode == com.iceymod.hud.modules.ParkourModule.COAST) {
-                this.moveVector = Vec2.ZERO;
-            } else if (mode == com.iceymod.hud.modules.ParkourModule.REVERSE) {
-                float[] pull = com.iceymod.hud.modules.ParkourModule.pull();
-                this.moveVector = new Vec2(pull[0], pull[1]);
-            }
         } catch (Throwable ignored) {}
     }
 }

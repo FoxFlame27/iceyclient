@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.DyeColor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -19,7 +19,8 @@ import net.minecraft.world.item.Items;
  * red while it is disabled (the five seconds after an axe hit).
  *
  * Nothing is sent to the server and no item changes: the renderer is
- * handed a coloured copy of the shield (see LivingEntityShieldMixin).
+ * handed a copy of the shield that uses the mod's own one-colour shield
+ * model (see LivingEntityShieldMixin).
  * A disabled shield is noticed by the shield-break sound the server
  * sends (see ShieldBreakSoundMixin), since the game does not tell the
  * client about other players' cooldowns.
@@ -27,6 +28,8 @@ import net.minecraft.world.item.Items;
 public class ShieldModule extends HudModule {
     private static final long DISABLED_MS = 5000;
     private static ShieldModule instance;
+    private static final Identifier MODEL_READY = Identifier.fromNamespaceAndPath("iceymod", "shield_ready");
+    private static final Identifier MODEL_DISABLED = Identifier.fromNamespaceAndPath("iceymod", "shield_disabled");
 
     /** Entity id of a player to the time their shield works again. */
     private static final Map<Integer, Long> disabledUntil = new ConcurrentHashMap<>();
@@ -93,8 +96,9 @@ public class ShieldModule extends HudModule {
         int i = disabled ? 1 : 0;
         if (pair[i] == null) {
             ItemStack c = stack.copy();
-            c.remove(DataComponents.BANNER_PATTERNS);
-            c.set(DataComponents.BASE_COLOR, disabled ? DyeColor.RED : DyeColor.LIME);
+            // The mod's own shield model, one flat colour on every side
+            // (assets/iceymod/items/shield_ready.json and shield_disabled.json).
+            c.set(DataComponents.ITEM_MODEL, disabled ? MODEL_DISABLED : MODEL_READY);
             pair[i] = c;
         }
         return pair[i];
