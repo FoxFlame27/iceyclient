@@ -6,7 +6,8 @@
     "ItemEntityRendererMixin",
     "LivingEntityShieldMixin",
     "ShieldBreakSoundMixin",
-    "TabNameBadgeMixin"
+    "TabNameBadgeMixin",
+    "MinecraftAutoBreakMixin"
   ],
   "injectors": {
     "defaultRequire": 0

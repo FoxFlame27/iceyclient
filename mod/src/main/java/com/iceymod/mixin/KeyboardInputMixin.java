@@ -26,6 +26,11 @@ public abstract class KeyboardInputMixin extends ClientInput {
             if (FreecamModule.isActive()) {
                 this.keyPresses = Input.EMPTY;
                 this.moveVector = Vec2.ZERO;
+            } else if (com.iceymod.hud.modules.AutoBreakModule.steering()) {
+                // Auto Break walks to the next block: the direction comes from its route.
+                float[] m = com.iceymod.hud.modules.AutoBreakModule.move();
+                this.moveVector = new Vec2(m[0], m[1]);
+                this.keyPresses = new Input(true, false, false, false, com.iceymod.hud.modules.AutoBreakModule.jumping(), false, false);
             }
         } catch (Throwable ignored) {}
     }
