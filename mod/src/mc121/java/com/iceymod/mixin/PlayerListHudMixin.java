@@ -113,7 +113,7 @@ public abstract class PlayerListHudMixin {
             // releases. Use reflection to find a compatible overload +
             // a sensible default pipeline constant, all at runtime —
             // safer than pinning compile-time imports.
-            iceymod$drawTextureReflective(ctx, ICEY_BADGE, x - 10, y, 8, 8);
+            // The logo is part of the name now (TabBadge); nothing to draw here.
         } catch (Throwable ignored) {}
     }
 

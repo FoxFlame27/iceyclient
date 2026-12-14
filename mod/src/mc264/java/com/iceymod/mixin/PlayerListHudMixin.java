@@ -50,7 +50,7 @@ public abstract class PlayerListHudMixin {
             if (entry == null || entry.getProfile() == null) return;
             UUID uuid = iceymod$profileUuid(entry.getProfile());
             if (uuid == null || !IceyNetwork.isOnline(uuid)) return;
-            ctx.blit(GuiPipeline.TEXTURED, ICEY_BADGE, x - 10, y, 0f, 0f, 8, 8, 8, 8);
+            // The logo is part of the name now (TabBadge); nothing to draw here.
         } catch (Throwable ignored) {}
     }
 

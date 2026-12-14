@@ -5,7 +5,8 @@
   "client": [
     "ItemEntityRendererMixin",
     "LivingEntityShieldMixin",
-    "ShieldBreakSoundMixin"
+    "ShieldBreakSoundMixin",
+    "TabNameBadgeMixin"
   ],
   "injectors": {
     "defaultRequire": 0
