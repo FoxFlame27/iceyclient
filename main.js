@@ -3940,6 +3940,13 @@ function _rescueFromModCrash(installGameDir, tailLines) {
   for (const re of [/due to errors, provided by '([a-z0-9_\-]{1,64})'/g, /Mixin apply for mod ([a-z0-9_\-]{1,64}) failed/g]) {
     let m; while ((m = re.exec(text))) if (!ids.includes(m[1])) ids.push(m[1]);
   }
+  // A mixin that could not be applied names the mod it belongs to ("… from mod
+  // krypton failed injection check"). That mod is the culprit, not the one
+  // whose start happened to load the class first (e4mc + Krypton: the crash
+  // said "provided by 'vexbot'").
+  const mixinIds = [];
+  { const re = /from mod ([a-z0-9_\-]{1,64}) failed injection check/g; let m; while ((m = re.exec(text))) if (!mixinIds.includes(m[1])) mixinIds.push(m[1]); }
+  if (mixinIds.length) { ids.length = 0; ids.push(...mixinIds); }
   if (!ids.length) return null;
   const modsDir = path.join(installGameDir, 'mods');
   const managed = new Set();
@@ -3953,6 +3960,18 @@ function _rescueFromModCrash(installGameDir, tailLines) {
     const rec = mods.get(id);
     if (!rec || !rec.file || rec.id !== id) continue;
     const f = rec.file;
+    // One of the performance mods this launcher copies in at every start:
+    // set aside through the "keep off" list, or the next start brings it back.
+    if (mixinIds.includes(id) && /^IceyPerf-[a-z0-9\-]+\.jar$/i.test(f)) {
+      const offFile = path.join(installGameDir, 'config', 'iceymod-mods-off.json');
+      const wish = _readJsonSafe(offFile) || {};
+      const off = Array.isArray(wish.off) ? wish.off.filter(n => typeof n === 'string') : [];
+      if (!off.includes(f)) off.push(f);
+      fs.mkdirSync(path.dirname(offFile), { recursive: true });
+      fs.writeFileSync(offFile, JSON.stringify({ off, on: (Array.isArray(wish.on) ? wish.on : []).filter(n => n !== f) }));
+      fs.renameSync(path.join(modsDir, f), path.join(modsDir, f + '.disabled'));
+      return f;
+    }
     if (managed.has(f) || /^Icey/.test(f) || /^iceymod-mc/i.test(f) || /^iceyscroll-mc/i.test(f) || /^fabric-api/i.test(f)) continue;
     fs.renameSync(path.join(modsDir, f), path.join(modsDir, f + '.disabled'));
     // On the waiting list: a later start brings it back if a build for this game version appears.
