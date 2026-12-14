@@ -45,7 +45,7 @@ public final class ModuleInfo {
         INFO.put("pearls", "Counts the ender pearls you carry");
         INFO.put("safewalk", "Stops you from walking off edges");
         INFO.put("parkour", "Jumps for you at the edge of a block");
-        INFO.put("shield", "Shows your shield green when ready, red on cooldown");
+        INFO.put("shield", "Colours an enemy's shield green when it can block, red when disabled");
         INFO.put("mobkills", "Counts the mobs you killed this session");
         INFO.put("gapples", "Counts the golden apples you carry");
         INFO.put("zoom", "Zooms in while you hold a key");

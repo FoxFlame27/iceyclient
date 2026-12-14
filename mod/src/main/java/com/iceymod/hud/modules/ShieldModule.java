@@ -1,83 +1,102 @@
 package com.iceymod.hud.modules;
 
-import com.iceymod.compat.Gfx;
 import com.iceymod.hud.HudModule;
 import com.iceymod.hud.settings.BoolSetting;
-import com.iceymod.hud.settings.ColorSetting;
-import com.iceymod.hud.settings.IntSetting;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Shield status for shield PvP: the shield you hold, tinted green while
- * it can block and red while it is on cooldown (after an axe hit), with
- * a bar that fills back up as the cooldown runs out.
+ * Shield status for shield PvP, drawn on the shield itself: the shield
+ * another player holds is shown solid green while it can block and solid
+ * red while it is disabled (the five seconds after an axe hit).
+ *
+ * Nothing is sent to the server and no item changes: the renderer is
+ * handed a coloured copy of the shield (see LivingEntityShieldMixin).
+ * A disabled shield is noticed by the shield-break sound the server
+ * sends (see ShieldBreakSoundMixin), since the game does not tell the
+ * client about other players' cooldowns.
  */
 public class ShieldModule extends HudModule {
-    private static final int ICON = 16;
-    private static final int PAD = 2;
+    private static final long DISABLED_MS = 5000;
+    private static ShieldModule instance;
 
-    public final ColorSetting readyColor = addSetting(new ColorSetting("readyColor", "Ready Color", 0xFF4ADE80));
-    public final ColorSetting cooldownColor = addSetting(new ColorSetting("cooldownColor", "Cooldown Color", 0xFFF87171));
-    public final IntSetting tint = addSetting(new IntSetting("tint", "Tint Strength", 35, 10, 80, 5));
-    public final BoolSetting showBar = addSetting(new BoolSetting("showBar", "Cooldown Bar", true));
-    public final BoolSetting showText = addSetting(new BoolSetting("showText", "Text", true));
+    /** Entity id of a player to the time their shield works again. */
+    private static final Map<Integer, Long> disabledUntil = new ConcurrentHashMap<>();
+    /** Coloured copies, per real shield stack: [0] ready, [1] disabled. */
+    private static final Map<ItemStack, ItemStack[]> copies = new WeakHashMap<>();
+
+    public final BoolSetting ownShield = addSetting(new BoolSetting("ownShield", "Own Shield Too (3rd person)", false));
+    public final BoolSetting onlyBlocking = addSetting(new BoolSetting("onlyBlocking", "Green Only While Blocking", false));
 
     public ShieldModule() {
-        super("shield", "Shield", 5, 120);
+        super("shield", "Shield Status", 0, 0);
         setEnabled(false);
-        this.width = ICON + PAD * 2;
-        this.height = ICON + PAD * 2;
+        instance = this;
     }
 
     @Override
     public Category getCategory() { return Category.COMBAT; }
 
     @Override
-    public String getText(Minecraft client) { return null; }
-
-    private static ItemStack findShield(Minecraft client) {
-        ItemStack off = client.player.getOffhandItem();
-        if (off.is(Items.SHIELD)) return off;
-        ItemStack main = client.player.getMainHandItem();
-        if (main.is(Items.SHIELD)) return main;
-        return ItemStack.EMPTY;
-    }
+    protected boolean shouldShowStyleSettings() { return false; }
 
     @Override
-    public void render(Gfx context, Minecraft client) {
-        if (!isEnabled() || client.player == null) return;
-        ItemStack shield = findShield(client);
-        if (shield.isEmpty()) return;
+    public String getText(Minecraft client) { return null; }
 
-        float cd = client.player.getCooldowns().getCooldownPercent(shield, 0f);
-        boolean ready = cd <= 0f;
-        int rgb = (ready ? readyColor.get() : cooldownColor.get()) & 0xFFFFFF;
-        int alpha = Math.round(tint.get() * 2.55f);
+    @Override
+    public void render(com.iceymod.compat.Gfx context, Minecraft client) {}
 
-        int x = getX(), y = getY();
-        int box = ICON + PAD * 2;
-        String label = showText.get() ? (ready ? "Ready" : Math.round(cd * 100f) + "%") : null;
-        int labelW = label == null ? 0 : client.font.width(label) + 4;
-        this.width = box + labelW;
-        this.height = box;
+    /** A shield-break sound was heard at this spot: the nearest shield holder is disabled. */
+    public static void onShieldBreakSound(double x, double y, double z) {
+        ShieldModule m = instance;
+        if (m == null || !m.isEnabled()) return;
+        Minecraft client = Minecraft.getInstance();
+        client.execute(() -> {
+            if (client.level == null) return;
+            Player best = null;
+            double bestD = 3.0 * 3.0;
+            for (Player p : client.level.players()) {
+                if (p == client.player) continue;
+                if (!p.getMainHandItem().is(Items.SHIELD) && !p.getOffhandItem().is(Items.SHIELD)) continue;
+                double d = p.distanceToSqr(x, y, z);
+                if (d < bestD) { bestD = d; best = p; }
+            }
+            if (best != null) disabledUntil.put(best.getId(), System.currentTimeMillis() + DISABLED_MS);
+        });
+    }
 
-        // Coloured plate behind the shield, the shield, then the same colour
-        // laid over it so the shield itself reads green or red.
-        context.fill(x, y, x + box, y + box, (Math.min(255, alpha + 60) << 24) | rgb);
-        context.renderItem(shield, x + PAD, y + PAD);
-        context.nextStratum();
-        context.fill(x + PAD, y + PAD, x + PAD + ICON, y + PAD + ICON, (alpha << 24) | rgb);
-
-        if (showBar.get() && !ready) {
-            // Fills up as the shield comes back.
-            int w = Math.round(box * (1f - cd));
-            context.fill(x, y + box - 2, x + box, y + box, 0xAA000000);
-            context.fill(x, y + box - 2, x + w, y + box, 0xFF000000 | rgb);
+    /** The stack to draw in place of {@code stack}, or null to leave it alone. */
+    public static ItemStack tinted(LivingEntity entity, ItemStack stack) {
+        ShieldModule m = instance;
+        if (m == null || !m.isEnabled() || stack == null || !stack.is(Items.SHIELD)) return null;
+        if (!(entity instanceof Player p)) return null;
+        Minecraft client = Minecraft.getInstance();
+        boolean disabled;
+        if (p == client.player) {
+            if (!m.ownShield.get()) return null;
+            disabled = client.player.getCooldowns().isOnCooldown(stack);
+        } else {
+            Long until = disabledUntil.get(p.getId());
+            disabled = until != null && until > System.currentTimeMillis();
+            if (until != null && !disabled) disabledUntil.remove(p.getId());
         }
-        if (label != null) {
-            context.drawString(client.font, label, x + box + 3, y + (box - 8) / 2, 0xFF000000 | rgb, true);
+        if (!disabled && m.onlyBlocking.get() && !p.isBlocking()) return null;
+        ItemStack[] pair = copies.computeIfAbsent(stack, s -> new ItemStack[2]);
+        int i = disabled ? 1 : 0;
+        if (pair[i] == null) {
+            ItemStack c = stack.copy();
+            c.remove(DataComponents.BANNER_PATTERNS);
+            c.set(DataComponents.BASE_COLOR, disabled ? DyeColor.RED : DyeColor.LIME);
+            pair[i] = c;
         }
+        return pair[i];
     }
 }

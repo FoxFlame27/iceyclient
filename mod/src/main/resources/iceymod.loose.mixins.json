@@ -3,7 +3,9 @@
   "package": "com.iceymod.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ItemEntityRendererMixin"
+    "ItemEntityRendererMixin",
+    "LivingEntityShieldMixin",
+    "ShieldBreakSoundMixin"
   ],
   "injectors": {
     "defaultRequire": 0
