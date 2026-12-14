@@ -3,12 +3,36 @@
   "type": "minecraft:condition",
   "property": "minecraft:using_item",
   "on_false": {
-   "type": "minecraft:model",
-   "model": "iceymod:item/shield_disabled"
+   "type": "minecraft:composite",
+   "models": [
+    {
+     "type": "minecraft:special",
+     "base": "minecraft:item/shield",
+     "model": {
+      "type": "minecraft:shield"
+     }
+    },
+    {
+     "type": "minecraft:model",
+     "model": "iceymod:item/shield_disabled"
+    }
+   ]
   },
   "on_true": {
-   "type": "minecraft:model",
-   "model": "iceymod:item/shield_disabled_blocking"
+   "type": "minecraft:composite",
+   "models": [
+    {
+     "type": "minecraft:special",
+     "base": "minecraft:item/shield_blocking",
+     "model": {
+      "type": "minecraft:shield"
+     }
+    },
+    {
+     "type": "minecraft:model",
+     "model": "iceymod:item/shield_disabled_blocking"
+    }
+   ]
   }
  }
 }

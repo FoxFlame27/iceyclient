@@ -15,8 +15,8 @@ import net.minecraft.world.item.Items;
 
 /**
  * Shield status for shield PvP, drawn on the shield itself: the shield
- * another player holds is shown solid green while it can block and solid
- * red while it is disabled (the five seconds after an axe hit).
+ * another player holds gets a see-through green tint while it can block and a
+ * red one while it is disabled (the five seconds after an axe hit).
  *
  * Nothing is sent to the server and no item changes: the renderer is
  * handed a copy of the shield that uses the mod's own one-colour shield
@@ -96,7 +96,7 @@ public class ShieldModule extends HudModule {
         int i = disabled ? 1 : 0;
         if (pair[i] == null) {
             ItemStack c = stack.copy();
-            // The mod's own shield model, one flat colour on every side
+            // The real shield with a see-through colour laid over every side
             // (assets/iceymod/items/shield_ready.json and shield_disabled.json).
             c.set(DataComponents.ITEM_MODEL, disabled ? MODEL_DISABLED : MODEL_READY);
             pair[i] = c;
