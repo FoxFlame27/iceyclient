@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Icey Client — Privacy Policy</title>
+  <meta name="description" content="What Icey Client and iceymc.com store about you, and what they do not.">
+  <meta name="theme-color" content="#080c18">
+  <link rel="canonical" href="https://iceymc.com/privacy">
+  <link rel="icon" type="image/png" href="/icey-client/favicon.png?v=2">
+  <link rel="apple-touch-icon" href="/icey-client/apple-touch-icon.png?v=2">
+  <style>
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/icey-client/fonts/inter-400.woff2') format('woff2'); }
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/icey-client/fonts/inter-500.woff2') format('woff2'); }
+    @font-face { font-family: 'Outfit'; font-style: normal; font-weight: 700; font-display: swap; src: url('/icey-client/fonts/outfit-700.woff2') format('woff2'); }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --ink: #080c18; --slab: #0e1424; --slab-edge: #04070f; --line: #27324a; --ice: #5bc8f5; --text: #e8eef6; --dim: #9aa8bd; }
+    body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--ink); color: var(--text); -webkit-font-smoothing: antialiased; line-height: 1.6; font-size: 16px; }
+    main { max-width: 720px; margin: 0 auto; padding: 40px 20px 72px; }
+    .back { display: inline-block; color: var(--ice); text-decoration: none; font-weight: 500; margin-bottom: 28px; }
+    .back:hover { text-decoration: underline; }
+    h1 { font-family: 'Outfit', sans-serif; font-size: 34px; line-height: 1.2; }
+    .date { color: var(--dim); margin: 6px 0 26px; font-size: 14px; }
+    h2 { font-family: 'Outfit', sans-serif; font-size: 20px; margin: 34px 0 10px; padding-top: 22px; border-top: 2px solid var(--line); }
+    h3 { font-size: 16px; font-weight: 500; margin: 18px 0 4px; }
+    p, ul { margin: 0 0 12px; color: #d3dbe8; }
+    ul { padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--ice); }
+    .short { background: var(--slab); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--slab-edge); padding: 16px 18px; margin-bottom: 8px; }
+    .short p:last-child, .short ul:last-child { margin-bottom: 0; }
+    footer { color: var(--dim); font-size: 13px; margin-top: 40px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">&larr; Icey Client</a>
+  <h1>Privacy Policy</h1>
+  <p class="date">Last changed on 15 December 2026</p>
+
+  <div class="short">
+    <p><strong>In short.</strong> Icey Client is a free hobby project. It has no ads, no trackers and no analytics, and nothing is sold or given to advertisers. Your Microsoft password and sign-in tokens stay on your computer. The server keeps only what the features below need.</p>
+  </div>
+
+  <h2>Who runs this</h2>
+  <p>Icey Client and iceymc.com are run by FoxFlame27, the project's developer. The code is public at <a href="https://github.com/FoxFlame27/iceyclient">github.com/FoxFlame27/iceyclient</a>, so everything on this page can be checked there. The server is in Germany.</p>
+
+  <h2>What stays on your computer</h2>
+  <ul>
+    <li>Your Microsoft and Minecraft sign-in. You sign in on Microsoft's own page; the launcher never sees your password. The tokens it gets back are stored on your computer and are sent only to Microsoft and Mojang.</li>
+    <li>Your installations, worlds, mods, resource packs, settings and game logs.</li>
+  </ul>
+
+  <h2>What the Icey Client server gets</h2>
+
+  <h3>The launcher is open</h3>
+  <p>While the launcher is open it tells the server so about every 20 seconds, with a random number made up for that one run and, if you are signed in, your Minecraft account id (UUID). This is used for the "playing now" count on the home page. It is held in memory only and is gone about a minute after you close the launcher.</p>
+
+  <h3>You are in a game</h3>
+  <p>While a game is running, your Minecraft account id is sent so that other Icey Client players can see the Icey logo next to your name. Held in memory only, for about a minute after the last signal.</p>
+
+  <h3>Friends and messages</h3>
+  <p>If you use the Friends tab, the server stores your Minecraft account id and player name, when you were last online, your friends and friend requests, and the messages you exchange (up to 300 per pair of friends). To prove the account is yours the launcher uses Mojang's own check, the same one a game server uses; your token is not sent to the Icey Client server. Only your friends see that you are online. Messages are stored as plain text on the server and are not end-to-end encrypted, so do not send anything secret.</p>
+
+  <h3>Feedback</h3>
+  <p>When you send feedback from the launcher, the server stores your text, the time, your launcher version, your operating system and your player name if you are signed in. Only the developer can read it.</p>
+
+  <h3>Capes</h3>
+  <p>If you set an Icey Client cape, the image is stored under your Minecraft account id so other Icey Client players can see it.</p>
+
+  <h3>Downloads from iceymc.com</h3>
+  <p>To count each computer once, a download button sets one cookie (<code>icey_dl</code>) and the server stores a scrambled fingerprint (a salted hash) of your address and browser, together with which system you downloaded for, when, and which link brought you to the site. The address itself is not stored. This is the only cookie on the site.</p>
+
+  <h3>Server logs</h3>
+  <p>Like any web server, this one writes a log of requests: address, time, the page or path asked for, and the browser or program name. Because some paths contain a Minecraft account id, that id can appear in the log. Logs are kept for about 14 days and are used only to fix problems and stop abuse.</p>
+
+  <h2>What is not collected</h2>
+  <ul>
+    <li>No location or country lookup, and no history of when you played.</li>
+    <li>No email address, real name or payment details. Icey Client is free and has no accounts of its own.</li>
+    <li>Nothing about your files, your worlds, the servers you join or what you type in game chat.</li>
+  </ul>
+
+  <h2>Other services the launcher talks to</h2>
+  <p>To do its job the launcher contacts these services directly from your computer. Each of them sees your address and has its own privacy policy.</p>
+  <ul>
+    <li><strong>Microsoft, Xbox and Mojang</strong>: signing in, your profile, skins, and downloading the game.</li>
+    <li><strong>Modrinth</strong>: searching for and downloading mods, resource packs and shaders.</li>
+    <li><strong>GitHub</strong>: launcher updates and the installer downloads.</li>
+    <li><strong>Fabric, Legacy Fabric, Maven Central and Adoptium</strong>: the mod loader, libraries and Java.</li>
+    <li><strong>mcsrvstat.us</strong>: whether a server in your list is online (it receives that server's address).</li>
+    <li><strong>nmsr.nickac.dev</strong>: pictures of player skins (it receives the player's name or account id).</li>
+  </ul>
+  <p>Mods you add yourself may contact their own services. That is up to each mod.</p>
+
+  <h2>How long things are kept</h2>
+  <ul>
+    <li>"Launcher is open" and "in a game" signals: about a minute, in memory only.</li>
+    <li>Friends, messages and capes: until you remove them or ask for them to be deleted.</li>
+    <li>Feedback: the newest 3000 entries.</li>
+    <li>Download fingerprints: for as long as the download count is shown.</li>
+    <li>Server logs: about 14 days.</li>
+  </ul>
+
+  <h2>Seeing or deleting your data</h2>
+  <p>You can ask what is stored for your Minecraft account, or have it deleted, through the feedback button in the launcher, or an issue at <a href="https://github.com/FoxFlame27/iceyclient/issues">github.com/FoxFlame27/iceyclient</a>. Removing a friend in the launcher removes the friendship at once. If you live in the EU or the UK you also have the rights the GDPR gives you, including access, correction, deletion and complaining to your data protection authority.</p>
+
+  <h2>Children</h2>
+  <p>Icey Client is a tool for Minecraft and needs a Minecraft account, so Microsoft's age rules for that account apply. If you are a parent and want your child's data removed, write through the contact above.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, the new text is put on this page with a new date. Because the project is open source, the history of this page is public too.</p>
+
+  <footer>
+    <a href="/terms">Terms of Service</a> &middot; <a href="/privacy">Privacy Policy</a><br>
+    Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+  </footer>
+</main>
+</body>
+</html>
