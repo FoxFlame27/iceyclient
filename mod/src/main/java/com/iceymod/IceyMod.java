@@ -133,8 +133,10 @@ public class IceyMod implements ClientModInitializer {
             } catch (Throwable ignored) {}
             while (wasPressed(menuKey)) {
                 if (com.iceymod.compat.MC.screen(client) == null) {
+                    // The first time: a notice that some modules are not allowed on some servers.
+                    com.iceymod.compat.IceyScreen menu = com.iceymod.screen.CardMenuScreen.current();
                     com.iceymod.compat.MC.setScreen(client,
-                            com.iceymod.screen.CardMenuScreen.current());
+                            com.iceymod.screen.ServerRulesScreen.seen() ? menu : new com.iceymod.screen.ServerRulesScreen(menu));
                 }
             }
             while (wasPressed(perspectiveKey)) {
