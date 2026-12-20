@@ -54,6 +54,16 @@
       "icon": "build/icon.ico",
       "artifactName": "Icey Client Setup.${ext}"
     },
+    "appx": {
+      "identityName": "IceyClient.IceyClient",
+      "publisher": "CN=B913B30C-B483-4413-AB5B-BF0F92537469",
+      "publisherDisplayName": "Icey Client",
+      "applicationId": "IceyClient",
+      "displayName": "Icey Client",
+      "backgroundColor": "#0b1220",
+      "languages": ["en-US"],
+      "artifactName": "Icey Client Store.${ext}"
+    },
     "nsis": {
       "installerIcon": "build/installerIcon.ico",
       "uninstallerIcon": "build/uninstallerIcon.ico",

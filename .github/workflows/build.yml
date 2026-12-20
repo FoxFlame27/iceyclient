@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+      # store-N: builds the Microsoft Store package (.appx) and puts it in a
+      # pre-release of that name. No normal release is made for these tags.
+      - 'store-*'
   workflow_dispatch:
 
 jobs:
@@ -230,6 +233,33 @@ jobs:
         with:
           name: windows-build
           path: dist/*.exe
+      - name: Build Microsoft Store package
+        # Unsigned on purpose: the Store signs the package itself. The
+        # identity in package.json (build.appx) is the one Partner Center
+        # assigned to the reserved product "Icey Client".
+        if: startsWith(github.ref, 'refs/tags/store-')
+        shell: pwsh
+        run: |
+          for ($i = 1; $i -le 3; $i++) {
+            npx electron-builder --win appx --publish never
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 15
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist -Filter *.appx | ForEach-Object { Write-Host $_.Name $_.Length }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish Store package as a pre-release
+        if: startsWith(github.ref, 'refs/tags/store-')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Microsoft Store package ($TAG)" --prerelease --latest=false \
+              --notes "Package for upload to Microsoft Partner Center. It is not signed and cannot be installed directly; use the normal release to install Icey Client."
+          gh release upload "$TAG" dist/*.appx -R "$GITHUB_REPOSITORY" --clobber
 
   build-mac:
     needs: [build-mod, build-legacy, build-scroll, build-smp]
@@ -509,7 +539,7 @@ jobs:
   release:
     needs: [build-windows, build-mac, build-linux-arm64, build-smp, build-datapack]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     steps:
