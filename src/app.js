@@ -85,6 +85,43 @@ async function _loadOwnFaces() {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 
+// ── Player pictures always show the skin the player wears now ──
+// The picture service keeps a picture asked for by name for a long time, so
+// a player who changed skin kept showing the old one. Each such picture is
+// re-asked by the skin's own id, looked up fresh from Mojang (the main
+// process remembers it for ten minutes).
+const _skinIdAsked = {};
+function _freshSkinPictures(root) {
+  if (!window.icey || typeof window.icey.getSkinId !== 'function') return;
+  (root || document).querySelectorAll('img[src*="nmsr.nickac.dev/"]').forEach((img) => {
+    const src = img.getAttribute('src') || '';
+    const m = /^(https:\/\/nmsr\.nickac\.dev\/[a-z]+\/)([^?/]+)(.*)$/.exec(src);
+    if (!m) return;
+    const name = decodeURIComponent(m[2]);
+    if (!/^\w{2,16}$/.test(name) || /^MHF_/i.test(name)) return;
+    const key = name.toLowerCase();
+    if (!_skinIdAsked[key]) {
+      _skinIdAsked[key] = window.icey.getSkinId(name).catch(() => null);
+      setTimeout(() => { delete _skinIdAsked[key]; }, 10 * 60 * 1000);
+    }
+    _skinIdAsked[key].then((id) => {
+      if (id && img.getAttribute('src') === src) img.src = m[1] + id + m[3];
+    });
+  });
+}
+// After a skin change in the wardrobe: forget what was looked up.
+function _forgetSkinIds() { Object.keys(_skinIdAsked).forEach((k) => delete _skinIdAsked[k]); }
+(function _watchSkinPictures() {
+  let pending = false;
+  const run = () => { pending = false; _freshSkinPictures(); };
+  const start = () => {
+    new MutationObserver(() => { if (!pending) { pending = true; setTimeout(run, 80); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    run();
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
 async function loadNavProfile() {
   _loadOwnFaces();
   _socialAccountChanged();

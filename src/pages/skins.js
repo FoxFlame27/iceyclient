@@ -510,7 +510,7 @@ async function _wardrobeDo(call, okText) {
   if (r.items) { _wardrobe = r; _wardrobeDraw(); }
   if (okText) Toast.success(okText);
 }
-function _wardrobeWear(id) { return _wardrobeDo(() => window.icey.wardrobeWear(id), 'Skin changed. Rejoin the server so others see it.'); }
+function _wardrobeWear(id) { return _wardrobeDo(async () => { const r = await window.icey.wardrobeWear(id); if (typeof _forgetSkinIds === 'function') _forgetSkinIds(); return r; }, 'Skin changed. Rejoin the server so others see it.'); }
 function _wardrobeRemove(id) { return _wardrobeDo(() => window.icey.wardrobeRemove(id)); }
 function _wardrobeEdit(id, change) { return _wardrobeDo(() => window.icey.wardrobeEdit(id, change)); }
 function _wardrobeAddFile() { return _wardrobeDo(() => window.icey.wardrobeAddFile()); }

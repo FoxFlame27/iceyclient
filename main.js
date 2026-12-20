@@ -2429,7 +2429,10 @@ async function _fetchSkinTexture(username) {
   const res = await fetch(skinUrl || STEVE_TEXTURE);
   if (!res.ok) throw new Error('skin download failed: ' + res.status);
   const bytes = Buffer.from(await res.arrayBuffer());
-  const value = { dataUrl: 'data:image/png;base64,' + bytes.toString('base64'), slim, isDefault: !skinUrl };
+  // `id` is the skin's own id at Mojang: it changes whenever the player
+  // changes skin, so pictures asked for by id are never an old copy.
+  const id = skinUrl ? (/\/texture\/([0-9a-f]{20,64})$/i.exec(skinUrl) || [])[1] || null : null;
+  const value = { dataUrl: 'data:image/png;base64,' + bytes.toString('base64'), slim, isDefault: !skinUrl, id };
   _skinTextureCache.set(key, { at: Date.now(), value });
   return value;
 }
@@ -6288,6 +6291,9 @@ app.whenReady().then(() => {
   ipcMain.handle('get-skin-texture', async (_, username) => {
     try { return await _fetchSkinTexture(username); } catch (e) { return { error: e.message }; }
   });
+  ipcMain.handle('get-skin-id', async (_, username) => {
+    try { return (await _fetchSkinTexture(username)).id || null; } catch (_) { return null; }
+  });
 
   ipcMain.handle('launch-mc', async (_, installationId, opts) => {
     try {
@@ -7726,7 +7732,11 @@ app.whenReady().then(() => {
       fetchImpl: (url, opts) => fetch(url, opts),
     });
     ipcMain.handle('wardrobe-list', () => wardrobe.list());
-    ipcMain.handle('wardrobe-wear', (_, id) => wardrobe.wear(id));
+    ipcMain.handle('wardrobe-wear', async (_, id) => {
+      const r = await wardrobe.wear(id);
+      _skinTextureCache.clear(); // the worn skin just changed: look it up fresh
+      return r;
+    });
     ipcMain.handle('wardrobe-remove', (_, id) => wardrobe.remove(id));
     ipcMain.handle('wardrobe-edit', (_, id, change) => wardrobe.edit(id, change));
     ipcMain.handle('wardrobe-add-player', (_, name) => wardrobe.addPlayer(name));

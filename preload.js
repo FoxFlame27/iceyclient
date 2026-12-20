@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('icey', {
   getGameSound: (name) => ipcRenderer.invoke('get-game-sound', name),
   pingServer: (address) => ipcRenderer.invoke('ping-server', address),
   getSkinTexture: (username) => ipcRenderer.invoke('get-skin-texture', username),
+  getSkinId: (username) => ipcRenderer.invoke('get-skin-id', username),
   stopMinecraft: (launchId) => ipcRenderer.send('stop-mc', launchId),
   getRunningMc: () => ipcRenderer.invoke('get-running-mc'),
   onMcEvent: (callback) => {
