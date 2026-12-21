@@ -1,6 +1,6 @@
-// The launcher's background as a turning panorama (Settings → Appearance →
-// Background, or the Theme step of Setup). The other choice, and the
-// default, is the snow picture, which this file leaves alone.
+// The launcher's background: a turning panorama, always. (There used to
+// be a choice between this and the snow picture; the snow picture now
+// only shows when no panorama can be read or drawn on this computer.)
 //
 // The panoramas are the ones the title screen in game is given: the pack
 // picked in Settings, or all of Icey's packs when that is on shuffle
@@ -43,7 +43,7 @@ const PanoBg = (() => {
 
   function wanted() {
     const s = (typeof SettingsManager !== 'undefined' && SettingsManager.getAll()) || {};
-    return s.launcherBackground === 'panorama' && !s.skiflameMode;
+    return !s.skiflameMode;
   }
 
   // ── The element ──
@@ -346,7 +346,7 @@ const PanoBg = (() => {
 (function _panoBgStart() {
   if (typeof SettingsManager === 'undefined') return;
   SettingsManager.onChange((key) => {
-    if (key === 'launcherBackground' || key === 'layoutTheme' || key === 'skiflameMode') PanoBg.apply();
+    if (key === 'layoutTheme' || key === 'skiflameMode') PanoBg.apply();
     else if (key === 'selectedPanorama') PanoBg.reload();
   });
   const wait = () => { if (SettingsManager._settings) PanoBg.apply(); else setTimeout(wait, 40); };
