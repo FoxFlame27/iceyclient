@@ -3,6 +3,7 @@
   "package": "com.iceyscroll.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "GameModeInvoker",
     "KeyBindsScreenAccessor",
     "KeyBindsScreenMixin",
     "KeyMappingAccessor",

@@ -9,4 +9,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface KeyMappingAccessor {
     @Accessor("key")
     InputConstants.Key iceyscroll$key();
+
+    @Accessor("clickCount")
+    int iceyscroll$clicks();
+
+    @Accessor("clickCount")
+    void iceyscroll$setClicks(int clicks);
 }

@@ -17,6 +17,10 @@ def javaRelease = legacy ? 21 : 25
 def mcMinor = legacy ? null : mcVer.tokenize('.')
 def mcRange = legacy ? '>=1.21.8 <=1.21.11' : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
 
+// The drop action moved from the player to the game mode in 26.3.
+def dropOld = legacy || (mcMinor[0] == '26' && (mcMinor[1] as int) <= 2)
+sourceSets.main.java.srcDir(dropOld ? 'src/dropold/java' : 'src/dropnew/java')
+
 base {
     archivesName = project.archives_base_name + '-mc' + mcVer
 }

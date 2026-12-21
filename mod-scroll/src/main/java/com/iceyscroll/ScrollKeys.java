@@ -1,5 +1,6 @@
 package com.iceyscroll;
 
+import com.iceyscroll.mixin.GameModeInvoker;
 import com.iceyscroll.mixin.KeyBindsScreenAccessor;
 import com.iceyscroll.mixin.KeyMappingAccessor;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -25,10 +26,16 @@ public final class ScrollKeys {
 
     /** How many ticks a notch counts as the key being held down. */
     private static final int HOLD_TICKS = 2;
+    /** Most presses one wheel movement can be (a fast spin reports several notches at once). */
+    private static final int MAX_PRESSES = 8;
+    /** Small steps closer together than this are one swipe. */
+    private static final long SWIPE_GAP_NANOS = 30_000_000L;
 
     private static WeakReference<KeyBindsScreen> bindScreen = new WeakReference<>(null);
     // Trackpads scroll in small fractions; a press happens per whole notch.
     private static double carry;
+    private static InputConstants.Key lastKey;
+    private static long lastPress;
     private static InputConstants.Key held;
     private static int heldFor;
 
@@ -61,19 +68,77 @@ public final class ScrollKeys {
         }
 
         if (mc.player == null || !isBound(mc, key)) return false;
-        if (Math.signum(carry) != Math.signum(amount)) carry = 0;
-        carry += amount;
-        int presses = Math.min(4, (int) Math.abs(carry));
-        if (presses > 0) {
-            carry -= Math.signum(carry) * (int) Math.abs(carry);
+
+        // Every movement of the wheel is a press. A mouse wheel on some
+        // systems reports a slow notch as a fraction (0.1 on a Mac), and
+        // waiting for those to add up to 1 made the key feel late. Only a
+        // quick run of small steps in one direction (a trackpad swipe) is
+        // still added up, so a swipe isn't dozens of presses.
+        long now = System.nanoTime();
+        double size = Math.abs(amount);
+        boolean sameWay = key == lastKey;
+        int presses;
+        if (size >= 1) {
+            presses = Math.min(MAX_PRESSES, (int) Math.round(size));
+            carry = 0;
+        } else if (!sameWay || now - lastPress > SWIPE_GAP_NANOS) {
+            presses = 1;
+            carry = 0;
+        } else {
+            carry += size;
+            presses = (int) carry;
+            carry -= presses;
+        }
+        lastKey = key;
+        if (presses == 0) return true;
+        lastPress = now;
+
+        boolean viaTick = false;
+        for (int i = 0; i < presses; i++) viaTick |= press(mc, key, i == 0);
+        if (viaTick) {
             // Let go of the other direction first, so the two never overlap.
             if (held != null && held != key) KeyMapping.set(held, false);
-            for (int i = 0; i < presses; i++) KeyMapping.click(key);
             KeyMapping.set(key, true);
             held = key;
             heldFor = 0;
         }
         return true;
+    }
+
+    /**
+     * One press of a scroll key. Dropping and hotbar slots are done right
+     * here, in the order the wheel moved, instead of on the game's next
+     * tick: up to 50 ms sooner, and "drop, then slot 1" can no longer run
+     * the other way round when both land in one tick. Every other action
+     * is left to the game as a normal key press. Returns true if any was.
+     */
+    private static boolean press(Minecraft mc, InputConstants.Key key, boolean first) {
+        boolean viaTick = false;
+        boolean direct = mc.gameMode != null && !mc.player.isSpectator()
+                && !mc.options.keySaveHotbarActivator.isDown() && !mc.options.keyLoadHotbarActivator.isDown();
+        for (KeyMapping mapping : mc.options.keyMappings) {
+            KeyMappingAccessor access = (KeyMappingAccessor) mapping;
+            if (!key.equals(access.iceyscroll$key())) continue;
+            int slot = direct ? hotbarSlot(mc, mapping) : -1;
+            if (direct && mapping == mc.options.keyDrop) {
+                Drop.one(mc);
+            } else if (slot >= 0) {
+                if (first) {
+                    mc.player.getInventory().setSelectedSlot(slot);
+                    ((GameModeInvoker) mc.gameMode).iceyscroll$sendSelectedSlot();
+                }
+            } else {
+                access.iceyscroll$setClicks(access.iceyscroll$clicks() + 1);
+                viaTick = true;
+            }
+        }
+        return viaTick;
+    }
+
+    private static int hotbarSlot(Minecraft mc, KeyMapping mapping) {
+        KeyMapping[] slots = mc.options.keyHotbarSlots;
+        for (int i = 0; i < slots.length; i++) if (slots[i] == mapping) return i;
+        return -1;
     }
 
     public static void tick() {
