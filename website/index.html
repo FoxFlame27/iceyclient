@@ -333,6 +333,37 @@
       text-decoration: none;
       transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
     }
+    .pick { position: relative; }
+    .pick summary { list-style: none; cursor: pointer; user-select: none; }
+    .pick summary::-webkit-details-marker { display: none; }
+    .pick[open] summary { border-color: var(--ice); }
+    .pick-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 12px);
+      width: 250px;
+      max-width: calc(100vw - 36px);
+      padding: 14px;
+      border-radius: 5px;
+      border: 2px solid var(--line);
+      background: var(--slab);
+      box-shadow: 0 4px 0 var(--slab-edge);
+      display: grid;
+      gap: 6px;
+    }
+    .pick-menu b { font-size: 14px; font-weight: 600; color: var(--text); }
+    .pick-menu span { font-size: 12.5px; line-height: 1.45; color: var(--dim); margin-bottom: 4px; }
+    .pick-menu a {
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 2px solid var(--line);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .pick-menu a:hover { border-color: var(--ice); }
+
     .visit:hover { border-color: var(--ice); transform: translateY(-1px); box-shadow: 0 5px 0 var(--slab-edge); }
     .visit:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--slab-edge); }
 
@@ -471,7 +502,18 @@
   </footer>
 
   <div class="corner">
-    <a class="visit" href="#scroll">Scroll Keybinds mod</a>
+    <details class="pick" id="scroll-pick">
+      <summary class="visit">Scroll Keybinds mod</summary>
+      <div class="pick-menu">
+        <b>Scroll Keybinds</b>
+        <span>Scroll Up and Scroll Down as keys you can bind. Works in any Fabric setup. Pick your game version, then put the file in your mods folder.</span>
+        <a href="https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.4-1.0.0.jar">Minecraft 26.4</a>
+        <a href="https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.3-1.0.0.jar">Minecraft 26.3</a>
+        <a href="https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.2-1.0.0.jar">Minecraft 26.2</a>
+        <a href="https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21.11-1.0.0.jar">Minecraft 1.21.11</a>
+        <a href="https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21.8-1.0.0.jar">Minecraft 1.21.8</a>
+      </div>
+    </details>
     <a class="visit" href="/studio">Visit IceyMC</a>
   </div>
 
@@ -503,6 +545,13 @@
       if (!m) return;
       var links = document.querySelectorAll('a[href^="/dl/"]');
       for (var i = 0; i < links.length; i++) links[i].href += '?from=' + m[1].toLowerCase();
+    })();
+
+    // The Scroll Keybinds menu closes on a click outside it or on Escape.
+    (function () {
+      var pick = document.getElementById('scroll-pick');
+      document.addEventListener('click', function (e) { if (pick.open && !pick.contains(e.target)) pick.open = false; });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pick.open = false; });
     })();
 
     // Colour the button of the visitor's own operating system.
