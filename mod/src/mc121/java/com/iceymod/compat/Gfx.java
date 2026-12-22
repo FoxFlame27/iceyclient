@@ -28,6 +28,10 @@ public final class Gfx {
     public void blit(Identifier tex, int x, int y, float u, float v, int w, int h, int texW, int texH, int argb) {
         g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, texW, texH, argb);
     }
+    /** The same with the picture's left and right swapped (the back of a flat sheet; the game leaves out faces that are turned round). */
+    public void blitMirrored(Identifier tex, int x, int y, float u, float v, int w, int h, int texW, int texH, int argb) {
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, u + w, v, w, h, -w, h, texW, texH, argb);
+    }
     /** Draws a vanilla widget (a text field) through whatever transform is on the pose stack. */
     public void drawWidget(net.minecraft.client.gui.components.Renderable w, int mouseX, int mouseY, float delta) { w.render(g, mouseX, mouseY, delta); }
     /** What is drawn from here on lies above everything drawn so far. */

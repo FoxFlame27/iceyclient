@@ -1,0 +1,100 @@
+/* Cosmetics page: tall cards on the left, your skin wearing the pick on the right. */
+#page-cosmetics { overflow: hidden; }
+.cos { display: flex; flex-direction: column; gap: 18px; height: 100%; min-height: 0; color: #fff; padding: 0 8px 8px 0; box-sizing: border-box; }
+:root[data-layout="frost"] .cos { padding: 0; }
+:root[data-layout="liquid"] .cos { padding: 26px 32px 12px; }
+.cos-head { display: flex; align-items: center; gap: 24px; flex-shrink: 0; padding-right: 260px; }
+.cos-title {
+  margin: 0;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: clamp(24px, 2.2vw, 40px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+.cos-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(8,14,28,0.72); }
+.cos-tab { height: 34px; padding: 0 16px; border-radius: 9px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.7); transition: background 0.14s ease, color 0.14s ease; }
+.cos-tab:hover { color: #fff; }
+.cos-tab.on { background: var(--accent); color: #06121f; }
+
+.cos-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 42%); gap: 20px; flex: 1; min-height: 0; }
+
+.cos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(118px, 7.6vw, 190px), 1fr));
+  grid-auto-rows: min-content;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 3px 8px 14px 3px;
+}
+.cos-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.72;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #18233a;
+  color: #fff;
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+  transition: background 0.14s ease, outline-color 0.14s ease;
+}
+.cos-card[hidden] { display: none; }
+.cos-card:hover { background: #22304d; }
+.cos-card.selected { background: #22304d; outline-color: var(--accent); }
+/* Placed by hand, not by flex: a button lays its children out differently
+   in the launcher's own Chromium than in a newer browser. */
+.cos-card-art { position: absolute; left: 6%; right: 6%; top: 8%; bottom: 60px; display: block; transition: transform 0.18s ease; }
+.cos-card:hover .cos-card-art { transform: translateY(-5px); }
+.cos-card-art canvas, .cos-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cos-card[data-slot="cape"] .cos-card-art { left: 16%; right: 16%; }
+.cos-card[data-slot="cape"] .cos-card-art canvas, .cos-card-own .cos-card-art img { image-rendering: pixelated; }
+.cos-card-name {
+  position: absolute; left: 8px; right: 8px; bottom: 0; height: 58px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: clamp(15px, 0.78vw, 19px);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.cos-card.equipped .cos-card-name { color: var(--accent); }
+.cos-card-on { display: none; position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 8px; color: #06121f; background: var(--accent); }
+.cos-card-on svg { position: absolute; left: 5px; top: 5px; }
+.cos-card.equipped .cos-card-on { display: block; }
+.cos-card-own .cos-card-art svg { position: absolute; left: 50%; top: 50%; margin: -22px 0 0 -22px; color: rgba(255,255,255,0.8); }
+
+.cos-side { display: flex; flex-direction: column; min-height: 0; border-radius: 16px; overflow: hidden; background: rgba(8,14,28,0.66); }
+.cos-stage { position: relative; flex: 1; min-height: 160px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.cos-stage.dragging { cursor: grabbing; }
+.cos-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; outline: none; }
+.cos-canvas.shown { opacity: 1; }
+.cos-panel { flex-shrink: 0; background: rgba(6,10,18,0.62); }
+.cos-pick { display: flex; align-items: center; gap: 18px; padding: 16px 18px; }
+.cos-info { flex: 1; min-width: 0; min-height: 48px; }
+.cos-info-name { font-family: 'Outfit', 'Inter', system-ui, sans-serif; font-size: clamp(20px, 1.5vw, 28px); font-weight: 800; line-height: 1.15; }
+.cos-info-desc { margin-top: 3px; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,0.72); }
+.cos-equip { flex-shrink: 0; min-width: 132px; height: 48px; padding: 0 22px; border-radius: 10px; font-size: 16px; font-weight: 800; color: #06121f; background: var(--accent); transition: filter 0.14s ease; }
+.cos-equip:hover:not(:disabled) { filter: brightness(1.1); }
+.cos-equip:disabled { opacity: 0.35; cursor: default; }
+.cos-equip.off { background: rgba(255,255,255,0.16); color: #fff; }
+
+/* What is worn: one strip, a quarter per kind. */
+.cos-wearing { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid rgba(255,255,255,0.1); }
+.cos-worn { position: relative; min-width: 0; }
+.cos-worn + .cos-worn { border-left: 1px solid rgba(255,255,255,0.1); }
+.cos-worn-main { display: flex; align-items: center; gap: 10px; width: 100%; height: 64px; padding: 0 12px; color: #fff; text-align: left; transition: background 0.12s ease; }
+.cos-worn-main:hover { background: rgba(255,255,255,0.07); }
+.cos-worn canvas { flex-shrink: 0; width: 44px; height: 44px; }
+.cos-worn.empty canvas { display: none; }
+.cos-worn-text { display: flex; flex-direction: column; min-width: 0; }
+.cos-worn-kind { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.6); }
+.cos-worn-name { font-size: 13px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cos-worn.empty .cos-worn-name { color: rgba(255,255,255,0.4); font-weight: 600; }
+.cos-worn-off { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #fff; background: rgba(6,10,18,0.8); opacity: 0; transition: opacity 0.12s ease; }
+.cos-worn:not(.empty):hover .cos-worn-off, .cos-worn-off:focus-visible { opacity: 1; }
+.cos-worn.empty .cos-worn-off { display: none; }
+@media (max-width: 1300px) { .cos-worn canvas { width: 32px; height: 32px; } .cos-worn-main { padding: 0 8px; gap: 7px; } }

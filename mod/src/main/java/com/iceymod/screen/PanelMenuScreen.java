@@ -537,7 +537,7 @@ public class PanelMenuScreen extends IceyScreen {
     // ── Footer ───────────────────────────────────────────────────────────
 
     private void drawFooter(Gfx g, int accent) {
-        String[] labels = { "Edit HUD Layout", "Card Menu", "Classic Menu", "Done" };
+        String[] labels = { "Edit HUD Layout", "Cosmetics", "Card Menu", "Classic Menu", "Done" };
         int[] widths = new int[labels.length];
         int gap = 8, totalW = 0;
         for (int i = 0; i < labels.length; i++) {
@@ -574,9 +574,12 @@ public class PanelMenuScreen extends IceyScreen {
                     MC.setScreen(minecraft, new HudEditScreen(this));
                 } else if (i == 1) {
                     HudManager.save();
+                    MC.setScreen(minecraft, new CosmeticsScreen(this));
+                } else if (i == 2) {
+                    HudManager.save();
                     MenuPrefs.setStyle(MenuPrefs.STYLE_CARDS);
                     MC.setScreen(minecraft, new CardMenuScreen());
-                } else if (i == 2) {
+                } else if (i == 3) {
                     HudManager.save();
                     MenuPrefs.setStyle(MenuPrefs.STYLE_GRID);
                     MC.setScreen(minecraft, new IceyModScreen());

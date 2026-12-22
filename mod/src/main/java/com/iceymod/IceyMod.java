@@ -39,7 +39,7 @@ public class IceyMod implements ClientModInitializer {
     public static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath(MOD_ID, "textures/gui/logo.png");
     public static final String KEY_CATEGORY = "key.categories.iceymod";
     /** Bumped with every release; shown in the log at start and at the bottom of the scene menu. */
-    public static final String BUILD = "v1.87.80";
+    public static final String BUILD = "v1.87.81";
 
     private static KeyMapping menuKey;
     private static KeyMapping replyKey;
@@ -108,6 +108,7 @@ public class IceyMod implements ClientModInitializer {
         replyKey = registerKey("key.iceymod.reply", InputConstants.KEY_O);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            try { com.iceymod.cosmetics.CosmeticRenderer.tick(client); } catch (Throwable ignored) {}
             // Quick reply to the friend who wrote last (see SocialNoticeHud).
             try {
                 if (replyKey != null && com.iceymod.hud.SocialNoticeHud.replyKeyName.isEmpty()) {

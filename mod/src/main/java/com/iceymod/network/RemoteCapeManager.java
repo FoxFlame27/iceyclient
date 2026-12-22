@@ -28,6 +28,9 @@ public final class RemoteCapeManager {
 
     private RemoteCapeManager() {}
 
+    /** The player changed capes: look again. */
+    public static void forget(UUID uuid) { capes.remove(uuid); failed.remove(uuid); }
+
     public static Identifier getCapeIdentifier(UUID uuid) {
         if (uuid == null) return null;
         Identifier cached = capes.get(uuid);

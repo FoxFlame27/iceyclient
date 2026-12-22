@@ -457,6 +457,39 @@ function socialAuth(req, res, next) {
   next();
 }
 
+// ── Cosmetics ── what each player wears: { hat, wings, pet, cape }, ids of the
+// launcher's own list or null. Set with the friends sign-in, so nobody can
+// dress someone else; readable by every Icey Client, which draws them.
+const COSMETICS_FILE = path.join(DATA_DIR, 'cosmetics.json');
+let cosmetics = {};
+try { cosmetics = JSON.parse(fs.readFileSync(COSMETICS_FILE, 'utf8')) || {}; } catch (_) {}
+let cosmeticsTimer = null;
+function saveCosmetics() {
+  if (cosmeticsTimer) return;
+  cosmeticsTimer = setTimeout(() => {
+    cosmeticsTimer = null;
+    try { fs.writeFileSync(COSMETICS_FILE + '.tmp', JSON.stringify(cosmetics)); fs.renameSync(COSMETICS_FILE + '.tmp', COSMETICS_FILE); }
+    catch (e) { console.error('cosmetics not saved:', e.message); }
+  }, 2000);
+}
+app.post('/social/cosmetics', socialJson, socialAuth, (req, res) => {
+  const b = req.body || {}, one = (v) => (typeof v === 'string' && /^[a-z0-9_]{1,40}$/.test(v) ? v : null);
+  const wear = { hat: one(b.hat), wings: one(b.wings), pet: one(b.pet), cape: one(b.cape), capeAt: Date.now() };
+  if (wear.cape) wear.wings = null;        // both sit on the back
+  const before = cosmetics[req.me];
+  if (before && before.cape === wear.cape && !b.capeChanged) wear.capeAt = before.capeAt;
+  if (wear.hat || wear.wings || wear.pet || wear.cape) cosmetics[req.me] = wear; else delete cosmetics[req.me];
+  if (!wear.cape && b.capeChanged) { try { fs.unlinkSync(path.join(CAPES_DIR, `${req.me}.png`)); } catch (_) {} }
+  saveCosmetics();
+  res.json({ ok: true });
+});
+app.get('/cosmetics', (req, res) => {
+  const out = {};
+  for (const r of String(req.query.uuids || '').split(',').slice(0, 120)) { const u = normalizeUuid(r); if (u && cosmetics[u]) out[u] = cosmetics[u]; }
+  res.setHeader('cache-control', 'no-store');
+  res.json({ cosmetics: out });
+});
+
 function socialState(me, since) {
   const person = (u) => ({ uuid: u, name: nameOf(u) });
   const mineUnread = social.unread[me] || {};

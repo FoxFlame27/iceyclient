@@ -271,82 +271,6 @@
   cursor: not-allowed;
 }
 
-/* ── Cape block ── */
-.info-cape-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.info-cape-drop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: rgba(0,0,0,0.45);
-  border: 1.5px dashed rgba(91,200,245,0.35);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-  backdrop-filter: blur(8px);
-}
-.info-cape-drop:hover {
-  background: rgba(91,200,245,0.08);
-  border-color: rgba(91,200,245,0.55);
-}
-.info-cape-drop.drag {
-  background: rgba(91,200,245,0.16);
-  border-color: var(--accent);
-  transform: scale(1.02);
-}
-.info-cape-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  flex-shrink: 0;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(91,200,245,0.35));
-}
-.info-cape-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.info-cape-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: 0.02em;
-}
-.info-cape-sub {
-  font-size: 10px;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-}
-
-.info-cape-status {
-  font-size: 10px;
-  min-height: 14px;
-  padding: 0 2px;
-}
-.info-cape-ok { color: var(--green); font-weight: 600; }
-.info-cape-err { color: var(--red); font-weight: 600; }
-
-.info-cape-note {
-  font-size: 10px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  padding: 0 2px;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.5);
-}
-.info-cape-note code {
-  background: rgba(91,200,245,0.14);
-  color: var(--accent);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-family: 'Inter', monospace;
-  font-size: 9px;
-}
 
 /* ── RIGHT column: server list. Slightly wider than original
    to fit the now-bigger server rows. ── */
@@ -476,31 +400,6 @@
   padding: 16px 6px;
 }
 
-/* Cape: row with the drop strip + open-folder button to its right. */
-.info-cape-row {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-.info-cape-row .info-cape-drop { flex: 1; min-width: 0; }
-.info-cape-folder-btn {
-  flex-shrink: 0;
-  width: 44px;
-  background: rgba(0,0,0,0.45);
-  border: 1.5px solid rgba(91,200,245,0.22);
-  color: var(--accent);
-  border-radius: 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-.info-cape-folder-btn:hover {
-  background: rgba(91,200,245,0.18);
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
 
 /* Server search result row — slightly bigger icon + live status */
 .info-server-row-result {

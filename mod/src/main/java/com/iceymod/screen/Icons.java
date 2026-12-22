@@ -55,6 +55,7 @@ final class Icons {
     static final char CONTROLS = '\ue0df';
     static final char LANGUAGE = '\ue0fe';
     static final char SKIN = '\ue1ca';
+    static final char COSMETICS = SKIN;
     static final char CHAT = '\ue117';
     static final char ACCESSIBILITY = '\ue297';
     static final char ONLINE = '\ue1ae';

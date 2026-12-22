@@ -22,6 +22,7 @@ function switchPage(pageName) {
   if (pageName === 'console' && typeof ConsolePageInit === 'function') ConsolePageInit();
   if (pageName === 'character' && typeof CharacterPageInit === 'function') CharacterPageInit();
   if (pageName === 'friends' && typeof FriendsPageInit === 'function') FriendsPageInit();
+  if (pageName === 'cosmetics' && typeof CosmeticsPageInit === 'function') CosmeticsPageInit();
   if (pageName === 'options' && typeof OptionsPageInit === 'function') OptionsPageInit();
   if (pageName === 'setup' && typeof SetupPageInit === 'function') SetupPageInit();
 }

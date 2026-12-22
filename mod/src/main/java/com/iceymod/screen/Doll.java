@@ -56,6 +56,7 @@ final class Doll {
         boolean mirror;             // old 64x32 skins: the left limbs are the right ones mirrored
         float depth;
         float[] m, o;
+        Identifier tex;             // null: the skin
     }
 
     private static Part part(float px, float py, float pz, float ox, float oy, float oz, int w, int h, int d, int u, int v, int ou, int ov, float inflate) {
@@ -72,6 +73,130 @@ final class Doll {
      * @param tint   ARGB the whole figure is multiplied by (alpha fades it)
      */
     static void draw(Gfx g, Identifier skin, int texH, boolean slim, float fx, float fy, float height, Pose p, int tint) {
+        draw(g, skin, texH, slim, fx, fy, height, p, tint, null, null);
+    }
+
+    /** One box on the way to the screen: its middle and its three half edges as the viewer sees them, and how to draw it. */
+    private static final class Solid {
+        final float[] c, ex, ey, ez;
+        final boolean worn;
+        final Runnable draw;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        int behind;
+        final java.util.List<Solid> front = new java.util.ArrayList<>();
+        boolean done;
+        Solid(float[] c, float[] ex, float[] ey, float[] ez, boolean worn, Runnable draw) {
+            this.c = c; this.ex = ex; this.ey = ey; this.ez = ez; this.worn = worn; this.draw = draw;
+            float rx = Math.abs(ex[0]) + Math.abs(ey[0]) + Math.abs(ez[0]), ry = Math.abs(ex[1]) + Math.abs(ey[1]) + Math.abs(ez[1]);
+            x0 = c[0] - rx; x1 = c[0] + rx; y0 = c[1] - ry; y1 = c[1] + ry;
+        }
+        float volume() { return len(ex) * len(ey) * len(ez); }
+        boolean holds(float[] p) {
+            for (float[] e : new float[][] { ex, ey, ez }) {
+                float l = len(e);
+                if (Math.abs((p[0] - c[0]) * e[0] + (p[1] - c[1]) * e[1] + (p[2] - c[2]) * e[2]) > l * l) return false;
+            }
+            return true;
+        }
+    }
+    private static float len(float[] v) { return (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+
+    /** 1 when b lies in front of a, -1 when behind, 0 when it does not matter: found from a side of either box with the other beyond it. */
+    private static int order(Solid a, Solid b) {
+        if (a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0) return 0;
+        float best = -0.4f; int res = 2;
+        for (int w = 0; w < 2; w++) {
+            Solid s = w == 0 ? a : b, o = w == 0 ? b : a;
+            for (int k = 0; k < 3; k++) {
+                float[] e = k == 0 ? s.ex : k == 1 ? s.ey : s.ez;
+                float l = len(e);
+                if (l < 1e-5f) continue;
+                float nx = e[0] / l, ny = e[1] / l, nz = e[2] / l;
+                float d = (o.c[0] - s.c[0]) * nx + (o.c[1] - s.c[1]) * ny + (o.c[2] - s.c[2]) * nz;
+                float r = Math.abs(o.ex[0] * nx + o.ex[1] * ny + o.ex[2] * nz) + Math.abs(o.ey[0] * nx + o.ey[1] * ny + o.ey[2] * nz) + Math.abs(o.ez[0] * nx + o.ez[1] * ny + o.ez[2] * nz);
+                float gap = Math.abs(d) - r - l;
+                if (gap <= best) continue;
+                best = gap;
+                float z = d > 0 ? nz : -nz;
+                res = Math.abs(z) < 0.004f ? 0 : (z > 0) == (w == 0) ? 1 : -1;
+            }
+        }
+        if (res != 2) return res;
+        // They cut into each other: what is worn lies over the body, a shell over what is inside it.
+        if (a.worn != b.worn) return b.worn ? 1 : -1;
+        boolean ab = a.holds(b.c), ba = b.holds(a.c);
+        if (ab || ba) return a.volume() > b.volume() ? -1 : 1;
+        return b.c[2] > a.c[2] ? 1 : -1;
+    }
+
+    private static void inOrder(java.util.List<Solid> all) {
+        for (int i = 0; i < all.size(); i++) for (int j = i + 1; j < all.size(); j++) {
+            Solid a = all.get(i), b = all.get(j);
+            int o = order(a, b);
+            if (o > 0) { a.front.add(b); b.behind++; } else if (o < 0) { b.front.add(a); a.behind++; }
+        }
+        for (int n = 0; n < all.size(); n++) {
+            Solid next = null;
+            for (Solid q : all) if (!q.done && (next == null || ((q.behind == 0) != (next.behind == 0) ? q.behind == 0 : q.c[2] < next.c[2]))) next = q;
+            next.done = true;
+            for (Solid f : next.front) f.behind--;
+            next.draw.run();
+        }
+    }
+
+    /** The boxes of a hat, wings or a pet, hung on the figure. */
+    private static void worn(Gfx g, java.util.List<Solid> out, com.iceymod.cosmetics.CosmeticModels.Model m, org.joml.Matrix4f base, float t, float fx, float fy, float unit, int tint) {
+        org.joml.Matrix4f[] pose = com.iceymod.cosmetics.CosmeticRenderer.pose(m, base, t, 0f);
+        for (int i = 0; i < pose.length; i++) {
+            if (pose[i] == null) continue;
+            org.joml.Matrix4f at = pose[i];
+            var part = m.parts[i];
+            int col = part.alpha < 0 ? tint : (Math.round((tint >>> 24) * part.alpha) << 24) | (tint & 0xFFFFFF);
+            for (var b : part.boxes) {
+                float[] q = b.p;
+                org.joml.Vector3f c = at.transformPosition(new org.joml.Vector3f(q[0] + q[3] / 2, q[1] + q[4] / 2, q[2] + q[5] / 2));
+                float[][] e = new float[3][];
+                for (int k = 0; k < 3; k++) {
+                    org.joml.Vector3f v = at.transformDirection(new org.joml.Vector3f(k == 0 ? q[3] / 2 : 0, k == 1 ? q[4] / 2 : 0, k == 2 ? q[5] / 2 : 0));
+                    e[k] = new float[] { v.x, v.y, v.z };
+                }
+                out.add(new Solid(new float[] { c.x, c.y, c.z }, e[0], e[1], e[2], true, () -> wornBox(g, m, b, at, fx, fy, unit, col)));
+            }
+        }
+    }
+
+    private static void wornBox(Gfx g, com.iceymod.cosmetics.CosmeticModels.Model m, com.iceymod.cosmetics.CosmeticModels.Box b, org.joml.Matrix4f at, float fx, float fy, float unit, int tint) {
+        for (int f = 0; f < 6; f++) {
+            int[] uv = b.uv[f];
+            if (uv == null) continue;
+            float[] nn = com.iceymod.cosmetics.CosmeticRenderer.NORMALS[f];
+            org.joml.Vector3f n = at.transformDirection(new org.joml.Vector3f(nn[0], nn[1], nn[2])).normalize();
+            boolean sheet = f == 4 && b.uv[5] == null;          // a flat sheet is seen from both sides
+            if (n.z <= 0.02f && !(sheet && n.z < -0.02f)) continue;
+            boolean back = n.z < 0;
+            int[][] k = com.iceymod.cosmetics.CosmeticRenderer.CORNERS[f];
+            org.joml.Vector3f[] p = new org.joml.Vector3f[3];
+            for (int i = 0; i < 3; i++) {
+                int[] c = k[i == 0 ? (back ? 2 : 3) : i == 1 ? (back ? 3 : 2) : back ? 1 : 0];          // top left, top right, bottom left as the viewer sees them
+                p[i] = at.transformPosition(new org.joml.Vector3f(b.p[0] + c[0] * b.p[3], b.p[1] + c[1] * b.p[4], b.p[2] + c[2] * b.p[5]));
+            }
+            float lit = b.glow ? 1f : Math.min(1f, 0.62f + 0.30f * Math.max(0f, n.x * -0.35f + n.y * 0.35f + Math.abs(n.z) * 0.87f) + 0.10f * Math.max(0f, n.y));
+            g.pose().pushMatrix();
+            try {
+                g.pose().mul(new Matrix3x2f((p[1].x - p[0].x) * unit / uv[2], -(p[1].y - p[0].y) * unit / uv[2], (p[2].x - p[0].x) * unit / uv[3], -(p[2].y - p[0].y) * unit / uv[3],
+                        fx + p[0].x * unit, fy - p[0].y * unit));
+                if (back) g.blitMirrored(m.texture, 0, 0, (float) uv[0], (float) uv[1], uv[2], uv[3], m.tw, m.th, shade(tint, lit));
+                else g.blit(m.texture, 0, 0, (float) uv[0], (float) uv[1], uv[2], uv[3], m.tw, m.th, shade(tint, lit));
+            } finally { g.pose().popMatrix(); }
+        }
+    }
+
+    /**
+     * The same with cosmetics on.
+     * @param wear what is worn, or null
+     * @param cape the picture of the worn cape, or null
+     */
+    static void draw(Gfx g, Identifier skin, int texH, boolean slim, float fx, float fy, float height, Pose p, int tint, com.iceymod.cosmetics.CosmeticState.Wear wear, Identifier cape) {
         if (skin == null || height < 4) return;
         boolean old = texH < 64;
         int tH = old ? 32 : 64;
@@ -97,11 +222,36 @@ final class Doll {
 
         float[] view = mul(rx(p.pitch), ry(p.yaw));
         Part[] parts = { head, body, rArm, lArm, rLeg, lLeg };
+        float t = (System.currentTimeMillis() % 3_600_000L) / 1000f;
+        if (cape != null) {
+            Part c = part(0, 24, -2.1f, 0, -8, 0.5f, 10, 16, 1, 0, 0, -1, 0, 0f);
+            c.rot = mul(rx(0.13f + 0.03f * (float) Math.sin(t * 1.3f)), ry((float) Math.PI));
+            c.tex = cape;
+            parts = java.util.Arrays.copyOf(parts, 7);
+            parts[6] = c;
+        }
         for (Part q : parts) {
             q.m = mul(view, q.rot);
             float[] c = ap(q.rot, q.ox, q.oy, q.oz);
             q.o = ap(view, q.px + c[0], q.py + c[1], q.pz + c[2]);
             q.depth = q.o[2];
+        }
+        if (wear != null || cape != null) {
+            java.util.List<Solid> all = new java.util.ArrayList<>();
+            for (Part q : parts) all.add(new Solid(q.o, ap(q.m, q.hx, 0, 0), ap(q.m, 0, q.hy, 0), ap(q.m, 0, 0, q.hz), false, () -> {
+                box(g, q.tex != null ? q.tex : skin, q.tex != null ? 32 : tH, q, 0f, q.u, q.v, fx, fy, unit, tint);
+                if (q.ou >= 0) box(g, skin, tH, q, q.inflate, q.ou, q.ov, fx, fy, unit, tint);
+            }));
+            org.joml.Matrix4f neck = new org.joml.Matrix4f().rotateX(p.pitch).rotateY(p.yaw).translate(0f, 24f, 0f);
+            if (wear != null) for (String slot : new String[] { "hat", "wings", "pet" }) {
+                var m = com.iceymod.cosmetics.CosmeticModels.get(wear.in(slot));
+                if (m == null || !m.slot.equals(slot)) continue;
+                org.joml.Matrix4f at = new org.joml.Matrix4f(neck);
+                if (slot.equals("hat")) at.rotateY(p.headYaw).rotateX(p.headPitch); else at.mul(com.iceymod.cosmetics.CosmeticRenderer.place(m, t));
+                worn(g, all, m, at, t, fx, fy, unit, tint);
+            }
+            inOrder(all);
+            return;
         }
         java.util.Arrays.sort(parts, (a, b) -> Float.compare(a.depth, b.depth));
         for (Part q : parts) {

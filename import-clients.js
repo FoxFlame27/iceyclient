@@ -12,11 +12,14 @@ const crypto = require('crypto');
 
 module.exports = function createClientImporter(deps) {
   const log = deps.log || (() => {});
-  const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch (_) { return null; } };
+  const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf-8').replace(/^\uFEFF/, '')); } catch (_) { return null; } };
   const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
   const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } };
   const listDir = (p) => { try { return fs.readdirSync(p); } catch (_) { return []; } };
   const idOf = (p) => crypto.createHash('sha1').update(path.resolve(p)).digest('hex').slice(0, 12);
+  // The folders that exist, each once: Windows and Mac disks do not tell
+  // "Instances" from "instances".
+  const realDirs = (list) => [...new Set(list.filter(isDir).map(p => { try { return fs.realpathSync.native(p); } catch (_) { return path.resolve(p); } }))];
   const isRelease = (v) => /^\d+\.\d+(\.\d+)?$/.test(String(v || ''));
 
   function countMods(gameDir) {
@@ -85,15 +88,21 @@ module.exports = function createClientImporter(deps) {
         lastUsed: (info && info.lastUsed) || 0,
       };
     }
-    let modsNote = null;
+    let modsNote = null, convert = false;
     if (mods) {
-      if (loader && loader !== 'fabric' && loader !== 'vanilla') modsNote = 'loader';
-      else if (loader !== 'fabric' || !isRelease(mcVersion)) modsNote = 'version';
+      if (loader && loader !== 'fabric' && loader !== 'vanilla') {
+        // Forge, NeoForge and Quilt mods: most have a Fabric build too, which
+        // the mod copy looks up by the file. Fabric itself starts at 1.14.
+        const [a, b] = String(mcVersion || '0').split('.').map(Number);
+        if (!isRelease(mcVersion)) modsNote = 'version';
+        else if (a === 1 && b < 14) modsNote = 'loader';
+        else convert = loader !== 'quilt';
+      } else if (loader !== 'fabric' || !isRelease(mcVersion)) modsNote = 'version';
     }
     return {
       id: idOf(gameDir), client, name: String(name || client), path: gameDir,
       loader: loader || null, mcVersion: mcVersion || null,
-      mods, servers, modsUsable: mods > 0 && !modsNote, modsNote,
+      mods, servers, modsUsable: mods > 0 && !modsNote, modsNote, convert,
       lastUsed: (info && info.lastUsed) || 0,
     };
   }
@@ -204,21 +213,43 @@ module.exports = function createClientImporter(deps) {
     }
   }
 
+  // Where the CurseForge app keeps Minecraft. The player can put it on any
+  // drive, so the app's own settings are asked first: storage.json holds
+  // them as text inside text, { "minecraft-settings": "{\"minecraftRoot\":…}" }.
+  function curseForgeRoots() {
+    const home = os.homedir();
+    const roots = [];
+    const bases = dataBases();
+    if (process.platform === 'linux') bases.push(process.env.XDG_CONFIG_HOME || path.join(home, '.config'));
+    for (const base of bases) {
+      const st = readJson(path.join(base, 'CurseForge', 'storage.json'));
+      let mc = st && st['minecraft-settings'];
+      if (typeof mc === 'string') { try { mc = JSON.parse(mc); } catch (_) { mc = null; } }
+      if (mc && typeof mc.minecraftRoot === 'string' && mc.minecraftRoot) roots.push(mc.minecraftRoot);
+    }
+    const parents = [home, path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), path.join(home, 'Games')];
+    if (process.platform === 'win32') {
+      if (process.env.OneDrive) parents.push(path.join(process.env.OneDrive, 'Documents'));
+      for (const d of 'CDEFGH') parents.push(d + ':\\', d + ':\\Games');
+    }
+    for (const p of parents) roots.push(path.join(p, 'curseforge', 'minecraft'));
+    return realDirs(roots);
+  }
+
   // CurseForge: Instances/<name>/ with minecraftinstance.json.
   function scanCurseForge(out) {
-    const home = os.homedir();
-    const dirs = [
-      path.join(home, 'curseforge', 'minecraft', 'Instances'),
-      path.join(home, 'Documents', 'curseforge', 'minecraft', 'Instances'),
-    ];
-    for (const instDir of dirs) {
+    for (const root of curseForgeRoots()) scanCurseForgeInstances(path.join(root, 'Instances'), out);
+  }
+  function scanCurseForgeInstances(instDir, out) {
+    {
       for (const entry of listDir(instDir)) {
         const dir = path.join(instDir, entry);
         if (/^\./.test(entry) || !isDir(dir)) continue;
         const info = {};
         const meta = readJson(path.join(dir, 'minecraftinstance.json'));
         if (meta) {
-          info.mcVersion = meta.gameVersion || null;
+          const bml = meta.baseModLoader || {};
+          info.mcVersion = meta.gameVersion || bml.minecraftVersion || ((/-(\d+\.\d+(?:\.\d+)?)$/.exec(String(bml.name || '')) || [])[1]) || null;
           const ml = String((meta.baseModLoader && meta.baseModLoader.name) || '').toLowerCase();
           info.loader = !ml ? 'vanilla' : ml.startsWith('fabric') ? 'fabric' : ml.startsWith('quilt') ? 'quilt'
             : ml.startsWith('neoforge') ? 'neoforge' : ml.startsWith('forge') ? 'forge' : null;
@@ -239,6 +270,20 @@ module.exports = function createClientImporter(deps) {
       if (sub) game = path.join(dir, sub);
     }
     return makeSource('Folder', path.basename(dir), game, {});
+  }
+
+  // Several game folders under the one the player pointed at: the CurseForge
+  // or Modrinth folder itself, or its list of instances.
+  function scanFolderAll(dir) {
+    const one = scanFolder(dir);
+    if (one) return [one];
+    const out = [];
+    for (const inst of realDirs([dir, ...['Instances', 'instances', 'profiles', path.join('minecraft', 'Instances')].map(n => path.join(dir, n))])) {
+      if (listDir(inst).some(n => isFile(path.join(inst, n, 'minecraftinstance.json')))) scanCurseForgeInstances(inst, out);
+      else for (const n of listDir(inst)) { if (/^[._]/.test(n)) continue; const s = scanFolder(path.join(inst, n)); if (s) out.push(s); }
+    }
+    const seen = new Set();
+    return out.filter(s => !seen.has(s.id) && seen.add(s.id));
   }
 
   function scan() {
@@ -287,7 +332,7 @@ module.exports = function createClientImporter(deps) {
           selected = true;
           res.installation = inst.name;
           target = deps.getInstallGameDir(inst.id);
-          const r = await deps.copyMods({ name: s.name }, inst, s.path, target,
+          const r = await deps.copyMods({ name: s.name, convert: s.convert }, inst, s.path, target,
             (p) => send({ index: i, total: wanted.length, name: s.name, step: 'mods', done: p.done, of: p.total, current: p.current }));
           res.mods = {
             copied: (r.copied || []).length, skipped: (r.skipped || []).length,
@@ -316,5 +361,5 @@ module.exports = function createClientImporter(deps) {
     return { results, accounts };
   }
 
-  return { scan, scanFolder, run, parseVersionId };
+  return { scan, scanFolder, scanFolderAll, run, parseVersionId };
 };

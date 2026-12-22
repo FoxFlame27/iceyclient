@@ -1,6 +1,6 @@
 // Info page (DOM id is still "skins" internally to avoid having to
 // rename every switchPage('skins') call site). Asymmetric layout:
-// skin viewer + cape upload float on the LEFT against the page
+// skin viewer floats on the LEFT against the page
 // background; a huge playtime counter sits in the MIDDLE; the server
 // list sits as a long vertical strip on the TOP-RIGHT. All box-less.
 let _skinsLookupName = '';
@@ -45,7 +45,7 @@ async function SkinsPageInit() {
 
       <div class="info-body">
         <!-- Middle column: huge live playtime counter. Sits in the
-             gap between the left (skin/cape) and right (servers)
+             gap between the left (skin) and right (servers)
              columns so it's the visual anchor of the page. -->
         <div class="info-middle-col">
           <div class="info-playtime-label">You have played for</div>
@@ -84,38 +84,6 @@ async function SkinsPageInit() {
             <button class="info-dl-btn info-wardrobe-btn" onclick="_wardrobeOpen()">Change my skin</button>
           </div>
 
-          <!-- Cape upload — small drop zone, Icey logo as the visual
-               anchor inside. Folder-open icon button to the right
-               lets the user inspect the actual PNG file on disk. -->
-          <div class="info-cape-block">
-            <div class="info-cape-row">
-              <div class="info-cape-drop" id="info-cape-drop"
-                   ondragover="event.preventDefault(); this.classList.add('drag')"
-                   ondragleave="this.classList.remove('drag')"
-                   ondrop="_infoCapeDrop(event)"
-                   onclick="document.getElementById('info-cape-file').click()">
-                <img class="info-cape-logo" src="assets/icon.png" alt="" onerror="this.style.display='none'">
-                <div class="info-cape-text">
-                  <div class="info-cape-title">Drop a 64×32 cape PNG</div>
-                  <div class="info-cape-sub">…or click to pick a file</div>
-                </div>
-                <input type="file" id="info-cape-file" accept="image/png" style="display:none" onchange="_infoCapeFile(event)">
-              </div>
-              <button class="info-cape-folder-btn" onclick="_infoOpenCapeFolder()" title="Open the cape folder">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
-                </svg>
-              </button>
-            </div>
-            <div class="info-cape-status" id="info-cape-status"></div>
-            <div class="info-cape-note">
-              Copies your PNG to every installation's
-              <code>game/config/iceyclient/cape.png</code>. iceymod
-              picks it up at launch and injects it as your local
-              cape — only you see it. Drop a new PNG anytime to
-              swap mid-session.
-            </div>
-          </div>
 
         </div>
 
@@ -224,48 +192,6 @@ async function _infoDownloadSkin() {
   if (res?.canceled) return;
   if (res?.error) { Toast.error('Download failed: ' + res.error); return; }
   Toast.success('Saved to ' + res.savedTo);
-}
-
-// ── Cape upload ────────────────────────────────────────────────
-function _infoCapeDrop(e) {
-  e.preventDefault();
-  const drop = document.getElementById('info-cape-drop');
-  if (drop) drop.classList.remove('drag');
-  const file = e.dataTransfer?.files?.[0];
-  if (file) _infoCapeInstall(file);
-}
-function _infoCapeFile(e) {
-  const file = e.target.files?.[0];
-  if (file) _infoCapeInstall(file);
-}
-async function _infoOpenCapeFolder() {
-  const res = await window.icey.openCapeFolder();
-  if (res?.error) { Toast.error(res.error); return; }
-  Toast.info('Opened ' + res.path);
-}
-
-async function _infoCapeInstall(file) {
-  if (!file) return;
-  if (!/\.png$/i.test(file.name)) { Toast.error('Cape must be a PNG'); return; }
-  const status = document.getElementById('info-cape-status');
-  if (status) status.textContent = 'Installing ' + file.name + '…';
-  try {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    const res = await window.icey.installCustomCape(Array.from(buf), file.name);
-    if (res?.error) {
-      if (status) status.innerHTML = '<span class="info-cape-err">Failed: ' + _escHtml(res.error) + '</span>';
-      Toast.error('Cape install failed: ' + res.error);
-    } else {
-      const count = res?.copies || 1;
-      const installs = res?.installCount || 0;
-      const summary = `Copied to ${installs} installation${installs === 1 ? '' : 's'} + global .minecraft`;
-      if (status) status.innerHTML = '<span class="info-cape-ok">' + _escHtml(summary) + '</span>';
-      Toast.success('Cape installed (' + count + ' cop' + (count === 1 ? 'y' : 'ies') + ')');
-    }
-  } catch (e) {
-    if (status) status.innerHTML = '<span class="info-cape-err">Failed: ' + _escHtml(e.message) + '</span>';
-    Toast.error('Cape install failed: ' + e.message);
-  }
 }
 
 // ── Server list ────────────────────────────────────────────────

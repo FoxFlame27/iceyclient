@@ -190,6 +190,21 @@ public final class MenuBridge {
     }
 
     private static long lastReq;
+    /** What the player wears was changed here: the launcher keeps it, hands it to the other installations and shares it. */
+    public static void wear(JsonObject wear) {
+        long id = Math.max(System.currentTimeMillis(), lastReq + 1);
+        lastReq = id;
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id);
+            o.addProperty("type", "cosmetics");
+            o.add("wear", wear);
+            write("iceymod-menu-req-" + id, o);
+        } catch (Throwable t) {
+            System.out.println("[IceyMod] cosmetics not passed on: " + t);
+        }
+    }
+
     /** Something for the launcher to do. Returns the request's number. */
     public static long request(String type, String key, String value) {
         long id = Math.max(System.currentTimeMillis(), lastReq + 1);

@@ -3518,7 +3518,63 @@ async function _menuSwitchAccount(configDir, req) {
   try { broadcast('account-refreshed', { uuid: fresh.uuid, switched: true }); broadcast('social-refresh'); } catch (_) {}
 }
 
+// ── Cosmetics ── What is worn goes to every installation (the mod reads
+// config/iceyclient there) and to the Icey network. Changed on the
+// Cosmetics page, or inside the game on the main menu.
+let _cosmeticsAt = 0;
+function _cleanWear(wear) {
+  const clean = {};
+  for (const k of ['cape', 'hat', 'wings', 'pet']) clean[k] = (wear && typeof wear[k] === 'string' && /^[a-z0-9_]{1,40}$/.test(wear[k])) ? wear[k] : null;
+  if (clean.cape) clean.wings = null;        // both sit on the back
+  return clean;
+}
+function _applyCosmetics(wear, capeBuf, capeChanged) {
+  const clean = _cleanWear(wear);
+  if (capeBuf && capeBuf.length > 512 * 1024) return { error: 'Cape picture too large' };
+  _cosmeticsAt = Date.now();
+  let count = 0;
+  for (const inst of readInstallations()) {
+    try {
+      const dir = path.join(INSTALLATIONS_DIR, inst.id, 'game', 'config', 'iceyclient');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'cosmetics.json'), JSON.stringify(clean));
+      if (capeChanged && capeBuf) {
+        fs.writeFileSync(path.join(dir, 'cape.png'), capeBuf);
+        // The player's own picture is kept, so it can be put on again inside the game.
+        if (clean.cape === 'custom') fs.writeFileSync(path.join(dir, 'cape-own.png'), capeBuf);
+      } else if (capeChanged) { try { fs.unlinkSync(path.join(dir, 'cape.png')); } catch (_) {} }
+      count += 1;
+    } catch (e) {
+      log('warn', 'cosmetics for installation ' + inst.id + ' failed: ' + e.message);
+    }
+  }
+  // To the Icey network, for everyone else (quietly: it also works without).
+  (async () => {
+    try {
+      const auth = readAuth();
+      if (readSettings().iceyNetworkCapeShare === false) return;
+      if (capeChanged && capeBuf && auth && auth.uuid) await uploadCapeToNetwork(auth.uuid, capeBuf);
+      const r = await _socialCall('POST', '/social/cosmetics', { ...clean, capeChanged });
+      if (!r.ok) log('info', 'cosmetics not shared: ' + (r.error || r.status));
+    } catch (_) {}
+  })();
+  return { success: true, installCount: count };
+}
+// Changed inside the game: keep it, so the Cosmetics page shows the same.
+function _cosmeticsFromGame(configDir, req) {
+  if (Number(req.id || 0) < _cosmeticsAt) return;            // changed here since
+  const clean = _cleanWear(req.wear);
+  const settings = readSettings(), before = settings.cosmetics || {};
+  let capeBuf = null;
+  if (clean.cape) { try { capeBuf = fs.readFileSync(path.join(configDir, 'iceyclient', 'cape.png')); } catch (_) {} }
+  const capeChanged = (before.cape || null) !== clean.cape;
+  const customCape = before.customCape || (clean.cape === 'custom' && capeBuf ? 'data:image/png;base64,' + capeBuf.toString('base64') : null);
+  writeSettings({ ...settings, cosmetics: { ...clean, customCape } });
+  _applyCosmetics(clean, capeBuf, capeChanged);
+}
+
 async function _menuRequest(configDir, req) {
+  if (req.type === 'cosmetics') return _cosmeticsFromGame(configDir, req);
   const type = String(req.type || '');
   if (type === 'switch') return _menuSwitchAccount(configDir, req);
   if (type === 'accept' || type === 'decline') {
@@ -3605,7 +3661,7 @@ async function _menuBridgeTick() {
         const full = path.join(dir, f);
         const req = _readJsonSafe(full);
         try { fs.unlinkSync(full); } catch (_) {}
-        if (!req || Date.now() - Number(req.id || 0) > 60000) continue;
+        if (!req || (req.type !== 'cosmetics' && Date.now() - Number(req.id || 0) > 60000)) continue;
         try { await _menuRequest(dir, req); } catch (e) { log('warn', 'menu request: ' + e.message); }
       }
       const beat = _readJsonSafe(path.join(dir, 'iceymod-menu-open.json'));
@@ -6727,6 +6783,8 @@ app.whenReady().then(() => {
           // cross from 1.x to 26.x either (the game's class names changed).
           const listed = onModrinth && Array.isArray(byHash[j.sha1].game_versions) ? byHash[j.sha1].game_versions : null;
           const era = (ver) => (parseInt(String(ver || ''), 10) >= 26 ? 'new' : 'old');
+          // A Forge jar never runs here, whatever version it is for.
+          if (src.convert && !j.meta) { failed.push({ name: j.name, reason: 'no Fabric version on Modrinth' }); done++; continue; }
           const fits = listed ? listed.includes(targetMc)
             : range ? _satisfiesVersionRange(targetMc, range)
             : !(src.version && era(src.version) !== era(targetMc));
@@ -7453,10 +7511,10 @@ app.whenReady().then(() => {
       title: 'Choose a Minecraft folder', properties: ['openDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return { canceled: true };
-    const s = _clientImporter.scanFolder(result.filePaths[0]);
-    if (!s) return { error: 'No mods or servers in that folder' };
-    _importPicked.set(s.id, s);
-    return { source: s };
+    const sources = _clientImporter.scanFolderAll(result.filePaths[0]);
+    if (!sources.length) return { error: 'No mods or servers in that folder' };
+    for (const s of sources) _importPicked.set(s.id, s);
+    return { sources };
   });
   ipcMain.handle('import-clients-run', async (_, ids, opts) => {
     if (_importRunning) return { error: 'An import is already running' };
@@ -7991,6 +8049,37 @@ app.whenReady().then(() => {
   // Info page — open the per-installation cape folder so the user
   // can see / rename their cape PNG. Prefers the active installation;
   // falls back to the first one.
+  // Cosmetics page: what the player wears ({ cape, hat, pet }, ids or
+  // null). Written to every installation as
+  //     <gameDir>/config/iceyclient/cosmetics.json
+  // where the mod reads it. capePng is the cape picture when the cape
+  // changed (bytes), null when it was taken off, undefined when it did
+  // not change; a cape goes to the same cape.png as before.
+  ipcMain.handle('set-cosmetics', async (_, wear, capePng) => {
+    try {
+      const capeBuf = Array.isArray(capePng) && capePng.length ? Buffer.from(capePng) : null;
+      return _applyCosmetics(wear, capeBuf, capePng !== undefined);
+    } catch (e) {
+      log('warn', 'set-cosmetics failed: ' + e.message);
+      return { error: e.message };
+    }
+  });
+
+  // What a friend wears: { hat, pet, cape, capeUrl } or null.
+  ipcMain.handle('get-cosmetics-of', async (_, uuid) => {
+    try {
+      if (!/^[0-9a-f-]{32,36}$/i.test(String(uuid))) return null;
+      const res = await fetch(`${ICEY_NETWORK_BASE_URL}/cosmetics?uuids=${uuid}`);
+      if (!res.ok) return null;
+      const w = Object.values((await res.json()).cosmetics || {})[0] || null;
+      if (w && w.cape === 'custom') {
+        const c = await fetch(`${ICEY_NETWORK_BASE_URL}/capes/${uuid}`);
+        if (c.ok) w.capeUrl = 'data:image/png;base64,' + Buffer.from(await c.arrayBuffer()).toString('base64');
+      }
+      return w;
+    } catch (_) { return null; }
+  });
+
   ipcMain.handle('open-cape-folder', () => {
     try {
       const installs = readInstallations();

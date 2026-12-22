@@ -13,7 +13,7 @@ function _frFace(name) { return 'https://nmsr.nickac.dev/face/' + encodeURICompo
 
 function _frDisposeViewer() {
   if (_frObserver) { _frObserver.disconnect(); _frObserver = null; }
-  if (_frViewer) { try { _frViewer.dispose(); } catch (_) {} _frViewer = null; }
+  if (_frViewer) { try { Cosmetics.clear(_frViewer); _frViewer.dispose(); } catch (_) {} _frViewer = null; }
   _frViewerFor = null;
 }
 
@@ -241,8 +241,9 @@ function _frRenderMain() {
 
 // How big the skin stands: the whole body with both arms has to fit the
 // panel, which is tall and narrow, so the width decides.
+let _frHatRoom = 1;      // smaller when a hat has to fit above the head
 function _frSkinZoom(w, h) {
-  return Math.max(0.3, Math.min(0.66, 1.08 * (w / Math.max(1, h))));
+  return _frHatRoom * (Math.max(0.3, Math.min(0.66, 1.08 * (w / Math.max(1, h)))));
 }
 
 // The friend's own skin, standing next to the conversation.
@@ -252,6 +253,7 @@ async function _frShowSkin(friend) {
   if (!canvas || !window.skinview3d) return;
   const stage = canvas.parentElement;
   _frViewerFor = friend.uuid;
+  _frHatRoom = 1;
   let tex = null;
   try { tex = await window.icey.getSkinTexture(friend.name); } catch (_) {}
   if (!canvas.isConnected || _frViewerFor !== friend.uuid || !tex || tex.error || !tex.dataUrl) return;
@@ -270,6 +272,12 @@ async function _frShowSkin(friend) {
     setTimeout(() => { if (_frViewer === viewer) viewer.animation = new skinview3d.IdleAnimation(); }, 2600);
     _frViewer = viewer;
     canvas.classList.add('shown');
+    // What they wear, as everyone sees it in the game.
+    window.icey.getCosmeticsOf(friend.uuid).then((w) => {
+      if (!w || _frViewer !== viewer) return;
+      if (w.hat) { _frHatRoom = 0.88; viewer.zoom = _frSkinZoom(stage.clientWidth, stage.clientHeight); }
+      Cosmetics.apply(viewer, { hat: w.hat, wings: w.wings, pet: w.pet, cape: w.cape === 'custom' && !w.capeUrl ? null : w.cape }, w.capeUrl);
+    }).catch(() => {});
     _frObserver = new ResizeObserver(() => {
       const w = stage.clientWidth, h = stage.clientHeight;
       if (w > 0 && h > 0) { if (_frViewer) { _frViewer.setSize(w, h); _frViewer.zoom = _frSkinZoom(w, h); } }

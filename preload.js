@@ -136,6 +136,8 @@ contextBridge.exposeInMainWorld('icey', {
   wardrobeAddPlayer: (name) => ipcRenderer.invoke('wardrobe-add-player', name),
   installCustomCape: (bytes, originalName) => ipcRenderer.invoke('install-custom-cape', bytes, originalName),
   openCapeFolder: () => ipcRenderer.invoke('open-cape-folder'),
+  getCosmeticsOf: (uuid) => ipcRenderer.invoke('get-cosmetics-of', uuid),
+  setCosmetics: (wear, capePng) => ipcRenderer.invoke('set-cosmetics', wear, capePng),
   queryServerStatus: (address) => ipcRenderer.invoke('query-server-status', address),
 
   // Window controls

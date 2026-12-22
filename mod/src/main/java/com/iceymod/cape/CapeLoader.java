@@ -51,6 +51,9 @@ public final class CapeLoader {
 
     private CapeLoader() {}
 
+    /** The file was changed here in the game: look at it again right away. */
+    public static void refresh() { lastFileCheck = 0L; lastFileMtime = -1L; }
+
     /**
      * Returns the registered identifier for the user's custom cape
      * texture, or {@code null} if no cape PNG is present / loadable.

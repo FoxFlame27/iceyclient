@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="styles/home-deck.css">
   <link rel="stylesheet" href="styles/character.css">
   <link rel="stylesheet" href="styles/friends.css">
+  <link rel="stylesheet" href="styles/cosmetics.css">
   <link rel="stylesheet" href="styles/skiflame.css">
   <link rel="stylesheet" href="styles/setup.css">
   <link rel="stylesheet" href="styles/pano-bg.css">
@@ -75,6 +76,11 @@
       <button class="nav-tab" data-page="skins" data-tooltip="Info">
         <img class="nav-icon-img" src="assets/skins-icon.png" alt="Info">
       </button>
+      <button class="nav-tab" data-page="cosmetics" data-tooltip="Cosmetics">
+        <svg class="nav-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 17.5l-1-9 5 3.800 4-7 4 7 5-3.800-1 9z"/><line x1="4.500" y1="20.500" x2="19.500" y2="20.500"/>
+        </svg>
+      </button>
       <button class="nav-tab" data-page="friends" data-tooltip="Friends">
         <svg class="nav-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2"/><circle cx="17.2" cy="9.2" r="2.6"/><path d="M17.4 14.2c2.4.3 4.1 2.300 4.100 4.800"/>
@@ -112,6 +118,7 @@
     <div id="page-setup" class="page"></div>
     <div id="page-character" class="page"></div>
     <div id="page-friends" class="page"></div>
+    <div id="page-cosmetics" class="page"></div>
   </div>
 
   <!-- Modal overlay -->
@@ -138,6 +145,8 @@
   <script src="utils/minecraft.js"></script>
   <script src="vendor/skinview3d.bundle.js"></script>
   <script src="utils/character-rig.js"></script>
+  <script src="utils/cosmetics-data.js"></script>
+  <script src="utils/cosmetics.js"></script>
   <script src="pages/home.js"></script>
   <script src="pages/installations.js"></script>
   <script src="pages/mods.js"></script>
@@ -148,6 +157,7 @@
   <script src="pages/character.js"></script>
   <script src="utils/social.js"></script>
   <script src="pages/friends.js"></script>
+  <script src="pages/cosmetics.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

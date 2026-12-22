@@ -354,7 +354,8 @@ function _setupImportRow(s) {
   // only its servers can come along.
   const from = [s.client !== s.name ? s.client : '', s.modsUsable && s.mcVersion ? s.mcVersion : ''].filter(Boolean).map(_setupEsc).join(' · ');
   const note = s.modsNote === 'loader' ? 'These mods are not for Fabric, so only the servers come over'
-    : s.modsNote === 'version' ? 'The Minecraft version of these mods is unknown, so only the servers come over' : '';
+    : s.modsNote === 'version' ? 'The Minecraft version of these mods is unknown, so only the servers come over'
+    : s.convert ? 'Forge mods: the ones that also exist for Fabric come over' : '';
   const sub = note ? `<span>${note}</span>` : `<span data-no-i18n>${from}</span>`;
   const counts = [];
   if (s.mods && s.modsUsable) counts.push(`<span>Mods: ${s.mods}</span>`);
@@ -462,7 +463,7 @@ async function _setupImportPick() {
   if (!r || r.canceled) return;
   if (r.error) { Toast.info(r.error); return; }
   const list = _setupImport.scan.sources;
-  if (!list.some(s => s.id === r.source.id)) list.push(r.source);
+  for (const src of r.sources) if (!list.some(s => s.id === src.id)) list.push(src);
   _setupImportDraw();
 }
 

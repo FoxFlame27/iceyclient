@@ -151,6 +151,12 @@ public class CardMenuScreen extends VirtualScreen {
             return;
         }
         y += 27;
+        if (row(g, Icons.COSMETICS, "Cosmetics", y, 0, accent, in, off)) {
+            HudManager.save();
+            MC.setScreen(minecraft, new CosmeticsScreen(this));
+            return;
+        }
+        y += 27;
         if (row(g, Icons.PACKS, "Installed mods", y, 0, accent, in, off)) {
             HudManager.save();
             MC.setScreen(minecraft, new ModListScreen(this));

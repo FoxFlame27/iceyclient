@@ -478,12 +478,13 @@ public class SceneMenuScreen extends VirtualScreen {
         float breathe = (float) Math.sin(tt * 1.7f);
         p.rArmZ = -(0.07f + 0.025f * breathe); p.lArmZ = 0.07f + 0.025f * breathe;
         p.rArmX = 0.06f * (float) Math.sin(tt * 1.1f); p.lArmX = -p.rArmX;
-        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h * (0.94f + 0.06f * al), p, a(0xFFFFFFFF, al));
+        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h * (0.94f + 0.06f * al), p, a(0xFFFFFFFF, al),
+                com.iceymod.cosmetics.CosmeticState.local(), com.iceymod.cape.CapeLoader.getCapeIdentifier());
     }
 
     /** Width kept free on the left for the name and the list, and where their text starts. */
     static final int COL = 196, CX = 26;
-    static final String[] ROWS = { "Servers", "Worlds", "Friends", "Mods", "Options", "Quit" };
+    static final String[] ROWS = { "Servers", "Worlds", "Friends", "Cosmetics", "Mods", "Options", "Quit" };
 
     /** The next or the one before: through the servers, then on into the worlds, and round. */
     void step(int d) {
@@ -578,19 +579,19 @@ public class SceneMenuScreen extends VirtualScreen {
         }
 
         // Where to go
-        float ry = by + bh + 26, rowH = 27;
+        float ry = by + bh + 26, rowH = Math.min(27f, (VH - 8 - ry) / ROWS.length);
         for (int i = 0; i < ROWS.length; i++) {
             String label2 = ROWS[i];
-            boolean active = (i == 0 && page == 1) || (i == 1 && page == 2) || (i == 4 && page == 3) || (i == 2 && left != 0);
+            boolean active = (i == 0 && page == 1) || (i == 1 && page == 2) || (i == 5 && page == 3) || (i == 2 && left != 0);
             boolean hov = free && over(x - 8, ry - 4, COL - 22, rowH - 2);
             float hv = ease("row" + i, hov, 14f), on = ease("rowon" + i, active, 14f);
             float k = Math.max(hv, on);
             if (k > 0.02f) g.fill(Math.round(x), Math.round(ry - 1), Math.round(x) + 2, Math.round(ry + 15), a(0xFF000000 | accent, al * k));
-            int col = i == 5 ? mix(0xFFAEB9CB, 0xFFF08A80, hv) : mix(mix(0xFFC9D3E2, 0xFFFFFFFF, hv), 0xFF000000 | accent, on);
+            int col = i == 6 ? mix(0xFFAEB9CB, 0xFFF08A80, hv) : mix(mix(0xFFC9D3E2, 0xFFFFFFFF, hv), 0xFF000000 | accent, on);
             text(g, (on > 0.5f ? "§l" : "") + label2, x + 9f * k, ry, 1.5f, a(col, al));
             if (hov && clicked) {
                 click();
-                if (i == 5) minecraft.stop();
+                if (i == 6) minecraft.stop();
                 else if (active && i != 2) nav(0);      // the same row again: back to the picture
                 else nav(i + 1);
                 swallowClick();
@@ -623,8 +624,9 @@ public class SceneMenuScreen extends VirtualScreen {
             case 1 -> { page = 1; left = 0; }
             case 2 -> { page = 2; left = 0; try { loadWorlds(); } catch (Throwable ignored) {} }
             case 3 -> { left = left == 0 ? 1 : 0; if (left != 0) page = 0; }
-            case 4 -> leave(() -> MC.setScreen(minecraft, new ModListScreen(this)), 0.14f);
-            case 5 -> { page = 3; left = 0; }
+            case 4 -> leave(() -> MC.setScreen(minecraft, new CosmeticsScreen(this)), 0.14f);
+            case 5 -> leave(() -> MC.setScreen(minecraft, new ModListScreen(this)), 0.14f);
+            case 6 -> { page = 3; left = 0; }
             default -> {}
         }
     }

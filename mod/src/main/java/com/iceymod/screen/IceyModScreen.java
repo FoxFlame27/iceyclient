@@ -226,9 +226,17 @@ public class IceyModScreen extends IceyScreen {
         ).bounds(centerX + 2, bottomBtnY, 108, 22).build());
 
         addRenderableWidget(Button.builder(
+                Component.literal("Cosmetics"),
+                btn -> {
+                    HudManager.save();
+                    com.iceymod.compat.MC.setScreen(minecraft, new CosmeticsScreen(this));
+                }
+        ).bounds(centerX - 110, bottomBtnY + 26, 108, 22).build());
+
+        addRenderableWidget(Button.builder(
                 Component.translatable("gui.done"),
                 btn -> onClose()
-        ).bounds(centerX - 110, bottomBtnY + 26, 220, 22).build());
+        ).bounds(centerX + 2, bottomBtnY + 26, 108, 22).build());
     }
 
     private void rebuild() {

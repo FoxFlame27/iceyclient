@@ -128,6 +128,19 @@ public final class IceyNetwork {
         }
     }
 
+    /** What the given players wear, as the server's JSON; null if it cannot be had. Background threads only. */
+    public static String fetchCosmetics(Set<UUID> uuids) {
+        StringBuilder csv = new StringBuilder();
+        for (UUID u : uuids) { if (csv.length() > 0) csv.append(','); csv.append(u); }
+        try {
+            HttpRequest req = HttpRequest.newBuilder().uri(URI.create(BASE_URL + "/cosmetics?uuids=" + csv)).timeout(Duration.ofSeconds(5)).GET().build();
+            HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            return res.statusCode() == 200 ? res.body() : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /**
      * Synchronous cape PNG fetch. Use from a background thread only
      * — never the render thread.

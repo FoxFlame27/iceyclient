@@ -54,6 +54,7 @@ def prepareSources = tasks.register('prepareSources', Sync) {
     from 'src/main/java'
     from eraDir
     if (minorDir != null) from minorDir
+    if (renameBack) from 'src/mc1218/java'      // where 1.21.8 differs by more than names
     // A file in the minor overlay replaces the era's file of the same name
     // (26.4 has its own Gfx, IceyScreen, HudHook, Textures): the last one wins.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
