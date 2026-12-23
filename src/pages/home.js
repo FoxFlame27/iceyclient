@@ -409,7 +409,12 @@ async function _homeWearCosmetics(viewer) {
     const worn = Cosmetics.get();
     // A hat and a flying pet reach well above the head: a step back and a
     // little lower, so neither is cut off at the top.
-    if (worn.hat || worn.pet) { viewer.zoom *= 0.82; viewer.playerWrapper.position.y -= 4; }
+    // (Frost has room above him already.)
+    if (worn.hat || worn.pet) {
+      const frost = viewer === _hqViewer;
+      viewer.zoom *= frost ? 0.88 : 0.82;
+      viewer.playerWrapper.position.y -= frost ? 2.2 : 4;
+    }
     await Cosmetics.apply(viewer, worn, worn.customCape);
   } catch (e) { console.warn('[home] cosmetics failed:', e); }
 }
@@ -1486,6 +1491,9 @@ function _hqSkinShowImage() {
 // off in a straight line. The wide canvas lets no mouse through to itself,
 // so it can't block the cards beside it; dragging on the column turns him.
 const _HQ_SKIN_WIDE = 1.7;
+// And taller than it: the player fills the column from the launch button up
+// to his name, and a hat or a flying pet goes on above that, behind the name.
+const _HQ_SKIN_TALL = 1.5;
 function _hqSkinDrag(wrap) {
   if (wrap._hqDrag) return;
   wrap._hqDrag = true;
@@ -1519,12 +1527,12 @@ async function _hqInitSkin(username) {
     const viewer = new skinview3d.SkinViewer({
       canvas,
       width: Math.max(1, Math.round(wrap.clientWidth * _HQ_SKIN_WIDE)),
-      height: Math.max(1, wrap.clientHeight),
+      height: Math.max(1, Math.round(wrap.clientHeight * _HQ_SKIN_TALL)),
     });
     await viewer.loadSkin(tex.dataUrl, { model: tex.slim ? 'slim' : 'default' });
     if (!canvas.isConnected) { viewer.dispose(); return; }
     viewer.fov = 38;
-    viewer.zoom = 0.76;                // a little air above and below him: the cards under him got bigger
+    viewer.zoom = 0.69;                // as tall as the column (the canvas is _HQ_SKIN_TALL of it)
     viewer.controls.enableZoom = false;
     viewer.controls.enablePan = false;
     viewer.controls.enabled = false;   // the canvas takes no mouse; _hqSkinDrag turns the player
@@ -1547,7 +1555,7 @@ async function _hqInitSkin(username) {
       if (!_hqViewer) return;
       const w = wrap.clientWidth, h = wrap.clientHeight;
       _hqViewer.renderPaused = !(w > 0 && h > 0);       // another page is showing
-      if (w > 0 && h > 0) _hqViewer.setSize(Math.round(w * _HQ_SKIN_WIDE), h);
+      if (w > 0 && h > 0) _hqViewer.setSize(Math.round(w * _HQ_SKIN_WIDE), Math.round(h * _HQ_SKIN_TALL));
     });
     _hqSkinObserver.observe(wrap);
   } catch (e) {
