@@ -296,6 +296,41 @@ function readIceyInstallations() {
   return [];
 }
 
+// Minecraft versions whose files Icey put into .minecraft/versions itself.
+// A Fabric installation needs the plain game as its base; those files are
+// not an installation of the official launcher and must not be listed as one.
+const OWN_VERSIONS_FILE = path.join(DATA_DIR, 'own-versions.json');
+let _ownVersions = null;
+function ownVersions() {
+  if (!_ownVersions) {
+    let list = [];
+    try { list = JSON.parse(fs.readFileSync(OWN_VERSIONS_FILE, 'utf-8')); } catch (_) {}
+    _ownVersions = new Set(Array.isArray(list) ? list : []);
+  }
+  return _ownVersions;
+}
+function addOwnVersions(versions) {
+  const own = ownVersions(), before = own.size;
+  for (const v of versions) if (v) own.add(v);
+  if (own.size === before) return;
+  try { writeJsonAtomic(OWN_VERSIONS_FILE, [...own]); } catch (e) { log('warn', 'own-versions: ' + e.message); }
+}
+// Before a download: the first file of a version that is not there yet.
+function _noteOwnVersion(dest) {
+  const parts = path.relative(path.join(getDefaultMcDir(), 'versions'), path.resolve(String(dest || ''))).split(path.sep);
+  if (parts.length !== 2 || !/^\d+\.\d+(\.\d+)?$/.test(parts[0])) return;
+  if (!fs.existsSync(path.join(getDefaultMcDir(), 'versions', parts[0], parts[0] + '.json'))) addOwnVersions([parts[0]]);
+}
+// Something of the player's is in it: played, or mods or worlds added.
+function _installationUsed(inst) {
+  if (inst.image) return true;
+  const game = path.join(INSTALLATIONS_DIR, inst.id, 'game');
+  if (fs.existsSync(path.join(game, 'options.txt'))) return true;
+  return ['mods', 'saves', 'resourcepacks', 'shaderpacks'].some(d => {
+    try { return fs.readdirSync(path.join(game, d)).length > 0; } catch (_) { return false; }
+  });
+}
+
 function readInstallations() {
   let iceyInstalls;
   try {
@@ -306,6 +341,10 @@ function readInstallations() {
   }
   const deletedIds = readDeletedIds();
   iceyInstalls = iceyInstalls.filter(i => !deletedIds.has(i.id));
+  // Also covers installations made before this was written down.
+  addOwnVersions(iceyInstalls.filter(i => !i.fromMcLauncher).map(i => i.version));
+  // Those that were listed by mistake go, unless they have been used since.
+  iceyInstalls = iceyInstalls.filter(i => !i.fromMcLauncher || !ownVersions().has(i.version) || _installationUsed(i));
   const knownIds = new Set(iceyInstalls.map(i => i.id));
 
   // Scan real .minecraft/versions/ for MC launcher installations
@@ -324,7 +363,7 @@ function readInstallations() {
         // installation of its own.
         if (!/^\d+\.\d+(\.\d+)?$/.test(versionId)) continue;
         if (knownIds.has(versionId)) continue;
-        if (deletedIds.has(versionId)) continue;
+        if (deletedIds.has(versionId) || ownVersions().has(versionId)) continue;
 
         const vDir = path.join(versionsDir, versionId);
         try {
@@ -432,6 +471,7 @@ function writeSettings(data) {
 
 // ── Download helper ────────────────────────────────────
 function downloadFile(url, dest, onProgress) {
+  _noteOwnVersion(dest);
   return new Promise((resolve, reject) => {
     const doRequest = (requestUrl, redirectCount) => {
       if (redirectCount > 5) {

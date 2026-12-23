@@ -2,6 +2,8 @@
   height: 100%;
 }
 
+:root[data-layout="liquid"] #page-installations { padding-top: 58px; }   /* clear of the account button in the corner */
+
 /* ─── Layout: grid + detail panel ─── */
 .installations-layout {
   display: flex;
@@ -111,11 +113,9 @@
 
 .installations-grid {
   display: grid;
-  /* Bigger cards — bumped from clamp(210, 18vw, 260) to a chunky
-     clamp(280, 24vw, 360) so they don't look like thumbnails on a
-     2560px monitor. */
-  grid-template-columns: repeat(auto-fill, minmax(clamp(280px, 24vw, 360px), 1fr));
-  gap: clamp(16px, 2vw, 28px);
+  /* About five in a row in a normal window. */
+  grid-template-columns: repeat(auto-fill, minmax(clamp(230px, 18vw, 320px), 1fr));
+  gap: clamp(14px, 1.4vw, 22px);
 }
 
 @media (max-width: 600px) {
@@ -136,9 +136,6 @@
 /* Installation card */
 .install-card {
   width: 100%;
-  aspect-ratio: 1 / 1.05;
-  min-height: 320px;
-  max-height: 440px;
   background: rgba(15, 21, 38, 0.85);
   border: 1.5px solid rgba(91,200,245,0.12);
   border-radius: 20px;
@@ -167,7 +164,7 @@
 }
 
 .install-card-image {
-  height: 55%;
+  aspect-ratio: 16 / 9;
   background-size: cover;
   background-position: center;
   background-color: #1a2340;
@@ -197,6 +194,7 @@
 }
 
 .install-card-info {
+  min-height: 112px;
   flex: 1;
   padding: 12px;
   display: flex;

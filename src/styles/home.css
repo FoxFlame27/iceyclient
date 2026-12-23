@@ -271,7 +271,7 @@ span.home-inst-card-platform.icon.icon {
   gap: clamp(20px, 2.5vw, 48px);
   width: 100%;
   height: 100%;
-  padding: clamp(28px, 3.5vh, 56px) clamp(28px, 4vw, 72px) clamp(20px, 2.5vh, 36px);
+  padding: clamp(28px, 3.5vh, 56px) clamp(28px, 4vw, 72px) 28px;      /* the bar at the bottom reaches a little into the page */
   align-items: center;
   max-width: 1700px;
   margin: 0 auto;
@@ -444,31 +444,36 @@ span.home-inst-card-platform.icon.icon {
   padding-bottom: 6px;
 }
 .home-liquid-installs .home-inst-card {
-  width: clamp(300px, 26vw, 460px);
-  min-width: clamp(300px, 26vw, 460px);
+  --card-w: clamp(180px, min(17vw, 27vh), 340px);   /* the whole row fits above the bar */
+  width: var(--card-w);
+  min-width: var(--card-w);
   border-radius: 18px;
   border-width: 1.5px;
 }
 .home-liquid-installs .home-inst-card-img {
-  height: clamp(150px, 15vw, 240px);
+  height: calc(var(--card-w) * 0.5);
   border-radius: 17px 17px 0 0;
 }
 .home-liquid-installs .home-inst-card-version-overlay {
-  font-size: clamp(28px, 2.8vw, 44px);
+  font-size: clamp(20px, 1.9vw, 34px);
   text-shadow: 0 2px 12px rgba(0,0,0,0.9);
 }
 .home-liquid-installs .home-inst-card-body {
-  padding: 14px 18px;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  gap: 8px;
 }
 .home-liquid-installs .home-inst-card-name {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
+  min-width: 0;
 }
 .home-liquid-installs .home-inst-card-platform {
   font-size: 10px;
-  padding: 3px 10px;
-  align-self: flex-start;      /* a tag beside the name's left edge, not a bar across the card */
+  padding: 3px 0;
+  flex-shrink: 0;
 }
 .home-liquid-installs .home-inst-card-check {
   width: 24px;
@@ -494,7 +499,7 @@ span.home-inst-card-platform.icon.icon {
 }
 /* The signed-in player's own face, rounded like the app icon. */
 .home-liquid-logo-img.home-liquid-face {
-  width: clamp(180px, 22.5vw, 354px);   /* the size the icon has inside its picture */
+  width: clamp(130px, min(22.5vw, 34vh), 354px);   /* the size the icon has inside its picture */
   aspect-ratio: 1;
   border-radius: 21%;
   image-rendering: pixelated;
@@ -529,12 +534,21 @@ span.home-inst-card-platform.icon.icon {
 .home-liquid-side .home-timer-label { color: var(--text-secondary); text-transform: uppercase; font-weight: 600; }
 .home-liquid-side .home-timer-value { color: var(--accent-frost); font-weight: 700; }
 
+/* Shorter windows: flatter buttons, so the installations fit as well. */
+@media (max-height: 860px) {
+  .home-liquid { row-gap: 20px; }
+  .home-liquid-menu { gap: 10px; }
+  .liquid-menu-btn { grid-template-columns: 48px 1fr 24px; padding: 11px 18px; }
+  .liquid-menu-icon { width: 48px; height: 48px; }
+  .liquid-launch-wrap .launch-btn { min-height: 66px; height: 66px; }
+}
+
 /* Compact layouts when the window is narrow */
 @media (max-width: 1100px) {
   .home-liquid {
     grid-template-columns: 1fr;
     gap: 18px;
-    padding: 24px 18px 24px;
+    padding: 56px 18px 28px;      /* clear of the account button */
     align-content: start;
   }
   .home-liquid-menu { justify-self: stretch; max-width: 100%; }
