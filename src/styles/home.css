@@ -444,7 +444,7 @@ span.home-inst-card-platform.icon.icon {
   padding-bottom: 6px;
 }
 .home-liquid-installs .home-inst-card {
-  --card-w: clamp(180px, min(17vw, 27vh), 340px);   /* the whole row fits above the bar */
+  --card-w: clamp(200px, min(21vw, 34vh), 400px);   /* the whole row fits above the bar */
   width: var(--card-w);
   min-width: var(--card-w);
   border-radius: 18px;
@@ -490,7 +490,7 @@ span.home-inst-card-platform.icon.icon {
    soft drop-shadow glow. Sized to fill the right half of the hero
    on big monitors without overwhelming it. */
 .home-liquid-logo-img {
-  width: clamp(220px, 28vw, 440px);
+  width: clamp(160px, min(28vw, 36vh), 440px);
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 16px 48px rgba(91,200,245,0.5))
@@ -499,7 +499,7 @@ span.home-inst-card-platform.icon.icon {
 }
 /* The signed-in player's own face, rounded like the app icon. */
 .home-liquid-logo-img.home-liquid-face {
-  width: clamp(130px, min(22.5vw, 34vh), 354px);   /* the size the icon has inside its picture */
+  width: clamp(130px, min(22.5vw, 29vh), 354px);   /* the size the icon has inside its picture */
   aspect-ratio: 1;
   border-radius: 21%;
   image-rendering: pixelated;
