@@ -3,7 +3,7 @@ package com.iceymod.screen;
 import com.iceymod.compat.Gfx;
 import com.iceymod.compat.IceyScreen;
 import com.iceymod.compat.Input;
-import com.iceymod.menu.SceneModel;
+import com.iceymod.menu.ScenePicture;
 import com.iceymod.menu.Scenes;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.HashMap;
@@ -32,12 +32,10 @@ abstract class VirtualScreen extends IceyScreen {
     private long lastFrame;
     private final Map<String, Float> eased = new HashMap<>();
 
-    // The place behind the menu: a 3D model, looked at from an angle that follows the mouse.
+    // The place behind the menu: a rendered view that drifts slowly and follows the mouse a little.
     protected Scenes.Scene scene;
-    protected SceneModel model;
-    protected float orbitYaw, orbitPitch;
-    /** How far the mouse turns the view, in degrees from one edge of the window to the other. */
-    protected float mouseTurn = 11f;
+    protected ScenePicture picture;
+    private float panX, panY;
 
     protected VirtualScreen(Component title) { super(title); }
 
@@ -162,98 +160,73 @@ abstract class VirtualScreen extends IceyScreen {
 
     // ── The place behind ──
     protected void setScene(Scenes.Scene sc) {
-        model = SceneModel.of(sc);
-        scene = model != null ? model.scene : sc;          // the place under today's weather
-        flightAt = System.nanoTime();
-        if (model != null && model.flies()) SceneModel.keepOnly(model);
+        picture = ScenePicture.of(sc);
+        scene = sc;
     }
 
-    /** Falling snow or rain in front of the place (drawn sharp, after the blur). */
-    protected void weather(Gfx g, float alpha) {
+    private static float noise(float seed, float k) {
+        float f = (float) ((Math.sin(seed) * k) % 1.0);
+        return f < 0 ? f + 1 : f;
+    }
+
+    /** What moves in the air of the place: snow, fireflies, dust in the sun. */
+    protected void air(Gfx g, float alpha) {
         if (scene == null || alpha <= 0.02f) return;
         float tt = (System.currentTimeMillis() % 1000000L) / 1000f;
-        if (scene.snowing) {
-            for (int i = 0; i < 90; i++) {
-                float seed = i * 12.9898f;
-                float fx = (float) ((Math.sin(seed) * 43758.5453) % 1.0); if (fx < 0) fx += 1;
-                float fy = (float) ((Math.sin(seed * 1.7f) * 24634.6345) % 1.0); if (fy < 0) fy += 1;
-                float speed = 12f + (i % 7) * 4.5f;
-                float x = (fx * VW + (float) Math.sin(tt * 0.6f + i) * 10f + tt * (5f + i % 5)) % VW;
-                float y = (fy * VH + tt * speed) % VH;
-                int size = i % 5 == 0 ? 2 : 1;
-                g.fill(Math.round(x), Math.round(y), Math.round(x) + size, Math.round(y) + size, a(0xFFFFFFFF, alpha * (0.35f + (i % 4) * 0.14f)));
+        boolean snow = scene.air.equals("snow"), flies = scene.air.equals("fireflies");
+        if (!snow && !flies && !scene.air.equals("dust")) return;
+        int n = snow ? 80 : flies ? 26 : 34;
+        for (int i = 0; i < n; i++) {
+            float fx = noise(i * 12.9898f, 43758.5453f), fy = noise(i * 22.08f, 24634.6345f);
+            float x, y, al;
+            int col, size = 1;
+            if (snow) {
+                x = (fx * VW + (float) Math.sin(tt * 0.6f + i) * 10f + tt * (4f + i % 5)) % VW;
+                y = (fy * VH + tt * (11f + (i % 7) * 4f)) % VH;
+                al = 0.35f + (i % 4) * 0.14f; col = 0xFFFFFFFF; size = i % 5 == 0 ? 2 : 1;
+            } else if (flies) {
+                x = fx * VW + (float) Math.sin(tt * (0.23f + i % 4 * 0.05f) + i * 2.1f) * 34f;
+                y = VH * (0.50f + fy * 0.42f) + (float) Math.sin(tt * (0.31f + i % 3 * 0.07f) + i) * 16f;
+                float p = Math.max(0f, (float) Math.sin(tt * (0.8f + i % 5 * 0.13f) + i * 1.7f));
+                al = p * p * 0.95f; col = 0xFFE8F27A; size = 2;
+                if (al > 0.05f) g.fill(Math.round(x) - 1, Math.round(y) - 1, Math.round(x) + 3, Math.round(y) + 3, a(0x40D8F060, alpha * al));
+            } else {
+                x = (fx * VW + tt * (2.2f + i % 3) + (float) Math.sin(tt * 0.3f + i) * 14f) % VW;
+                y = ((fy * VH - tt * (1.6f + i % 4 * 0.7f)) % VH + VH) % VH;
+                al = 0.16f + 0.30f * Math.max(0f, (float) Math.sin(tt * 0.7f + i * 1.3f)); col = 0xFFFFF0CC;
             }
-        } else if (scene.raining) {
-            g.fill(0, 0, VW, VH, a(0x1A1C2A40, alpha));
-            for (int i = 0; i < 110; i++) {
-                float seed = i * 7.233f;
-                float fx = (float) ((Math.sin(seed) * 43758.5453) % 1.0); if (fx < 0) fx += 1;
-                float fy = (float) ((Math.sin(seed * 2.1f) * 13634.6345) % 1.0); if (fy < 0) fy += 1;
-                float speed = 330f + (i % 6) * 38f;
-                float y = (fy * (VH + 40) + tt * speed) % (VH + 40) - 20;
-                float x = (fx * (VW + 60) - y * 0.16f + 30) % (VW + 60) - 30;
-                int col = a(0xFFC4D6F2, alpha * (0.20f + (i % 3) * 0.09f));
-                // a short slanted streak
-                for (int k = 0; k < 3; k++) g.fill(Math.round(x - k), Math.round(y + k * 3), Math.round(x - k) + 1, Math.round(y + k * 3) + 3, col);
-            }
+            // Drawn in real pixels, so the specks stay fine.
+            g.pose().pushMatrix();
+            try {
+                g.pose().translate(Math.round(x * px) / (float) px, Math.round(y * px) / (float) px);
+                float k = Math.max(1, Math.round(px * 0.6f)) / (float) px;
+                g.pose().scale(k, k);
+                g.fill(0, 0, size, size, a(col, alpha * al));
+            } finally { g.pose().popMatrix(); }
         }
     }
 
     /**
-     * Draws the sky and the place as the camera behind the player sees it,
-     * moved a little by the mouse. The world is sharp; only what lies behind
-     * a glass pane is blurred, the way the game blurs behind its own menus
-     * (the pane is then frosted glass over a crisp world).
-     *
-     * @param zoom  1 = the camera's own opening angle; more = closer
-     * @param extraYaw  degrees added to the turn (the sweep at the first start)
-     * @param blurAll  the whole place soft, as a backdrop
+     * The place, filling the window. It is sharp except behind the glass panes
+     * of the last frame, where it is blurred the way the game blurs behind its
+     * own menus; {@code blur} (0..1) makes the whole of it soft, as a backdrop.
      */
-    /** When the camera set off on its way round the place, and how long the way takes. */
-    protected long flightAt = System.nanoTime();
-    protected static final float FLIGHT_SECONDS = 48f;
-    /** How far along its way the camera is: 0 at the start, 1 at the end (a little past it while the next place comes). */
-    protected float flight() { return Math.min(1.03f, (System.nanoTime() - flightAt) / 1e9f / FLIGHT_SECONDS); }
-
-    protected void drawPlace(Gfx g, float zoom, float extraYaw, float alpha, boolean blurAll) {
-        float k = 1f - (float) Math.exp(-dt * 3.5f);
-        float sway = (float) Math.sin(System.nanoTime() / 1e9 * 0.22) * 0.9f;
-        orbitYaw += (((mx / VW) - 0.5f) * -mouseTurn + sway - orbitYaw) * k;
-        orbitPitch += (((my / VH) - 0.5f) * 3.6f - orbitPitch) * k;
-        if (scene == null || model == null) { g.fill(0, 0, VW, VH, 0xFF0A0F1C); return; }
-        // The time of day moves on: the sky and the players follow every frame, the place is repainted in small steps.
-        scene = Scenes.now(model.scene);
-        model.light(scene, scene.stamp);
-        // A very wide window sees no more to the sides than the model has: it gets a closer picture instead.
-        model.bounds(0, 0, VW, VH);
-        if (model.flies()) model.fly(flight(), (orbitYaw - sway) * 0.5f, orbitPitch * 0.5f, model.focalFor(Math.max(VH, VW / 1.95f)), VW * 0.56f, VH / 2f);
-        else model.view(orbitYaw + extraYaw, orbitPitch, model.focalFor(Math.max(VH, VW / 1.95f)) * zoom, VW / 2f, VH / 2f);
-        // The sky: deep at the top, the colour of the haze at the horizon and under it.
-        int horizon = Math.max(8, Math.min(VH, Math.round(model.horizonY())));
-        int bands = 28;
-        for (int i = 0; i < bands; i++) {
-            float t = i / (float) (bands - 1);
-            g.fill(0, horizon * i / bands, VW, horizon * (i + 1) / bands, mix(0xFF000000 | scene.skyTop, 0xFF000000 | scene.skyBottom, t * (2f - t)));
-        }
-        if (horizon < VH) g.fill(0, horizon, VW, VH, 0xFF000000 | scene.skyBottom);
-        if (scene.night > 0.04f && !scene.raining && !scene.snowing) stars(g, horizon, extraYaw, scene.night * alpha);
-        g.nextStratum();
-        if (blurAll) {
-            model.draw(g, 0, 0, VW, VH, alpha);
-            g.blurBehind();
-            return;
-        }
-        if (lastPanes.isEmpty()) { model.draw(g, 0, 0, VW, VH, alpha); return; }
+    protected void drawPlace(Gfx g, float zoom, float blur) {
+        float k = 1f - (float) Math.exp(-dt * 3.0f);
+        double t = System.nanoTime() / 1e9;
+        panX += (clamp((mx / VW - 0.5f) * 0.9f) + 0.45f * (float) Math.sin(t * 0.061) - panX) * k;
+        panY += (clamp((my / VH - 0.5f) * 0.7f) + 0.25f * (float) Math.sin(t * 0.047 + 1) - panY) * k;
+        g.fill(0, 0, VW, VH, 0xFF0A0F1C);
+        if (picture == null) return;
+        picture.place(0, 0, VW, VH, 1.045f * zoom, Math.max(-1f, Math.min(1f, panX)), Math.max(-1f, Math.min(1f, panY)));
+        if (blur >= 0.999f) { picture.draw(g, 1f); g.blurBehind(); return; }
+        if (blur > 0.001f) { picture.draw(g, 1f); g.blurBehind(); picture.draw(g, 1f - blur); return; }
+        if (lastPanes.isEmpty()) { picture.draw(g, 1f); return; }
         // Clipping works in whole GUI pixels, which are not the canvas's: the boxes are worked out in GUI pixels so they meet exactly.
         int GW = this.width, GH = this.height;
-        // Behind each pane (and a little around it, so the blur has something to take from at the rim).
-        for (float[] p : lastPanes) {
-            int x0 = Math.max(0, (int) Math.floor((p[0] - 12) * s)), y0 = Math.max(0, (int) Math.floor((p[1] - 12) * s));
-            int x1 = Math.min(GW, (int) Math.ceil((p[2] + 12) * s)), y1 = Math.min(GH, (int) Math.ceil((p[3] + 12) * s));
-            if (x1 > x0 && y1 > y0) clipped(g, x0, y0, x1, y1, alpha);
-        }
+        picture.draw(g, 1f);
         g.blurBehind();
-        // Everywhere else, sharp: the window without the panes, as rows of boxes.
+        // Sharp again everywhere but behind the panes: the window without them, as rows of boxes.
         java.util.TreeSet<Integer> ys = new java.util.TreeSet<>();
         ys.add(0); ys.add(GH);
         int[][] hole = new int[lastPanes.size()][];
@@ -273,44 +246,22 @@ abstract class VirtualScreen extends IceyScreen {
                 row.sort((a2, b2) -> Integer.compare(a2[0], b2[0]));
                 int x = 0;
                 for (int[] h : row) {
-                    if (h[0] > x) clipped(g, x, prev, Math.min(GW, h[0]), y, alpha);
+                    if (h[0] > x) clipped(g, x, prev, Math.min(GW, h[0]), y);
                     x = Math.max(x, h[2]);
                 }
-                if (x < GW) clipped(g, x, prev, GW, y, alpha);
+                if (x < GW) clipped(g, x, prev, GW, y);
             }
             prev = y;
         }
     }
-
-    /** Stars over the horizon: they stay where they are in the sky while the camera turns, and twinkle a little. */
-    private void stars(Gfx g, int horizon, float extraYaw, float alpha) {
-        float perDegree = model.focalFor(Math.max(VH, VW / 1.95f)) * 0.01745f;
-        float sx = -(orbitYaw + extraYaw) * perDegree, sy = orbitPitch * perDegree;
-        float tt = (System.currentTimeMillis() % 1000000L) / 1000f;
-        float span = VW + 80;
-        for (int i = 0; i < 110; i++) {
-            float seed = i * 9.173f;
-            float fx = (float) ((Math.sin(seed) * 43758.5453) % 1.0); if (fx < 0) fx += 1;
-            float fy = (float) ((Math.sin(seed * 1.31f) * 24634.6345) % 1.0); if (fy < 0) fy += 1;
-            float x = ((fx * span + sx) % span + span) % span - 40;
-            float y = fy * fy * (horizon + 30) - 20 + sy;
-            if (y < 0 || y >= horizon - 2) continue;
-            float tw = 0.72f + 0.28f * (float) Math.sin(tt * (0.7f + (i % 5) * 0.23f) + i);
-            float low = 1f - 0.75f * (y / horizon);                       // fewer and fainter towards the horizon
-            int size = i % 9 == 0 ? 2 : 1;
-            g.fill(Math.round(x), Math.round(y), Math.round(x) + size, Math.round(y) + size, a(i % 7 == 0 ? 0xFFCFE0FF : 0xFFFFFFFF, alpha * tw * low * (0.5f + (i % 4) * 0.16f)));
-        }
-    }
+    private static float clamp(float v) { return Math.max(-0.5f, Math.min(0.5f, v)); }
 
     /** The place, drawn only inside a box given in GUI pixels. */
-    private void clipped(Gfx g, int x0, int y0, int x1, int y1, float alpha) {
+    private void clipped(Gfx g, int x0, int y0, int x1, int y1) {
         g.pose().pushMatrix();
         try { g.pose().identity(); g.enableScissor(x0, y0, x1, y1); } finally { g.pose().popMatrix(); }
-        try { model.draw(g, x0 / s - 1, y0 / s - 1, x1 / s + 1, y1 / s + 1, alpha); } finally { g.disableScissor(); }
+        try { picture.draw(g, 1f); } finally { g.disableScissor(); }
     }
-
-    /** Where a spot of the place is on the canvas right now: x, y, canvas pixels to a block there, distance from the camera. */
-    protected float[] place(float x, float y, float z) { return model.project(x, y, z); }
 
     /**
      * A pane of frosted glass. The world behind is already blurred, so the
@@ -334,6 +285,9 @@ abstract class VirtualScreen extends IceyScreen {
         Glass.outline(g, x, y, w, h, r, a(0x47FFFFFF, alpha));
         g.fill(x + r, y, x + w - r, y + 1, a(0x66FFFFFF, alpha));
     }
+
+    /** Says that a glass pane is here: the place behind it is blurred. */
+    protected final void pane(float x, float y, float w, float h) { panes.add(new float[] { x, y, x + w, y + h }); }
 
     protected void click() {
         try {

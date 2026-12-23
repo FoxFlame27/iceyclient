@@ -1,0 +1,10 @@
+plains sun=ffd9a0 sunk=5 sunel=26 sunyaw=62 skytop=2f78e0 skylow=bcd8f6 fog=c4d8ee fogd=.0017 mist=.5 cloud=.55 hill=88a0b0 hillk=.6
+plains2 sun=ff9448 sunk=5 sunel=10 sunyaw=40 skytop=34508c skylow=f0a080 fog=e8a080 fogk=.5 fogd=.0032 mist=.8 cloud=.65 skyk=.7 lamp=1.6 hill=6a5870 hillk=.6
+savanna sun=ffb060 sunk=5.5 sunel=16 sunyaw=48 skytop=3a78d0 skylow=f4cfa0 fog=f0c898 fogk=.55 fogd=.0024 mist=.5 cloud=.6 skyk=.8 lamp=1.2 hill=a08a78 hillk=.6 expo=1.25
+desert sun=ffd090 sunk=3.6 sunel=26 sunyaw=65 skytop=2c74d8 skylow=cfe0f0 fog=ecd9b8 fogk=.6 fogd=.0017 mist=.3 cloud=.35 hill=c8a878 hillk=.6 expo=.85
+taiga sun=9db8ff sunk=.85 sunel=34 sunyaw=40 skytop=0a1640 skylow=24407c fog=2a4478 fogk=.35 fogd=.0024 mist=.8 cloud=.35 skyk=.8 lamp=1.5 stars=2 hill=1c2c50 hillk=.6 expo=1.9 sunk=1.1
+snowy sun=ffa890 sunk=3 sunel=12 sunyaw=45 skytop=3a5cb8 skylow=f2b8b8 fog=e8bcc8 fogk=.5 fogd=.0024 mist=.6 cloud=.6 skyk=.65 lamp=1.7 hill=7080a8 hillk=.6 expo=.9
+cherry sun=ffd0a0 sunk=4.6 sunel=22 sunyaw=55 skytop=3f7ce0 skylow=f0d0e0 fog=ecd0e0 fogk=.65 fogd=.002 mist=.6 cloud=.55 hill=a098c0 hillk=.6
+flowers sun=ffd9a0 sunk=5 sunel=26 sunyaw=62 skytop=2f78e0 skylow=bcd8f6 fog=c4d8ee fogd=.0017 mist=.5 cloud=.55 hill=88a0b0 hillk=.6
+ice sun=ffd9b0 sunk=3.6 sunel=20 sunyaw=55 skytop=2f78e0 skylow=c8e0fa fog=cfe0f4 fogd=.002 mist=.5 cloud=.5 hill=8098b8 hillk=.6 expo=.75
+meadow sun=ffd9a0 sunk=5 sunel=26 sunyaw=62 skytop=2f78e0 skylow=bcd8f6 fog=c4d8ee fogd=.0017 mist=.5 cloud=.55 hill=88a0b0 hillk=.6

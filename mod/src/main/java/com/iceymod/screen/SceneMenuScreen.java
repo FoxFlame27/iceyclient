@@ -27,7 +27,7 @@ import net.minecraft.world.level.storage.LevelSummary;
 
 /**
  * The scene main menu: the player stands in a place from a Minecraft
- * world with their friends around them, servers and worlds are one click
+ * world lit like with shaders, servers and worlds are one click
  * away in a panel, the account can be switched at the top, and a click on
  * a friend opens a conversation.
  *
@@ -52,15 +52,11 @@ public class SceneMenuScreen extends VirtualScreen {
         boolean disabled;
     }
     static final class Pending { String text; long at; }
-    static final class Standing {
-        MenuBridge.Friend f; Scenes.Spot spot; float x, y, h, depth; boolean hover;
-    }
 
     long openedAt;
     boolean intro;
-    float viewYaw;
-    long swapAt;
-    boolean swapped;
+    long swapAt, arrivedAt;
+    boolean swapped, wantNext;
 
     // Play panel
     int tab = lastTab;
@@ -68,9 +64,6 @@ public class SceneMenuScreen extends VirtualScreen {
     final List<Entry> worlds = new ArrayList<>();
     boolean worldsLoaded;
     int selServer, selWorld;
-    float scrollS, scrollW;
-    long lastRowClick;
-    int lastRowIndex = -1;
 
     // Friends panel: 0 = the small bar, 1 = the list, 2 = a conversation
     int left;
@@ -91,7 +84,7 @@ public class SceneMenuScreen extends VirtualScreen {
     WorldsPage worldsPage;
     OptionsPage optionsPage;
     float pgX, pgY, pgW, pgH;
-    private float pgWant = 1000, pgHNow;
+    private int shownPage;
 
     net.minecraft.client.Minecraft mc() { return minecraft; }
 
@@ -110,8 +103,8 @@ public class SceneMenuScreen extends VirtualScreen {
     float leaveSeconds;
 
 
-    // Rectangles of this frame, so clicks on a panel do not also hit a friend behind it
-    float pX, pY, pW, pH, lX, lY, lW, lH;
+    // Where the friends panel is this frame
+    float lX, lY, lW, lH;
 
     public SceneMenuScreen() { super(Component.literal(Branding.name())); }
 
@@ -120,7 +113,7 @@ public class SceneMenuScreen extends VirtualScreen {
         swallowClick();
         prevEnter = true;
         setScene(Scenes.current());
-        openedAt = System.currentTimeMillis();
+        openedAt = arrivedAt = System.currentTimeMillis();
         intro = !introPlayed;
         introPlayed = true;
         leaveRun = null;
@@ -240,7 +233,7 @@ public class SceneMenuScreen extends VirtualScreen {
     @Override
     public void tick() {
         super.tick();
-        if (SceneMenu.failed || scene == null || model == null) {
+        if (SceneMenu.failed || scene == null || picture == null) {
             SceneMenu.failed = true;
             MC.setScreen(minecraft, new net.minecraft.client.gui.screens.TitleScreen());
         }
@@ -273,62 +266,53 @@ public class SceneMenuScreen extends VirtualScreen {
         enterHit = enterNow && !prevEnter && !busy;
         prevEnter = enterNow;
 
-        // The place: at the very first start it swings into view; it turns a little with the mouse.
-        // Nobody stands in it: the camera drifts, slowly to one side and back, a little nearer and away again.
-        // (The places are exported for views up to 9 degrees to either side: drift, sway and mouse stay inside that.)
-        mouseTurn = 4f;
-        double drift = System.nanoTime() / 1e9;
-        float zoom = 1f - (intro ? 0.14f * (1f - outCubic(t / 1.9f)) : 0f) + 0.09f * leave * leave
-                + 0.03f + 0.03f * (float) Math.sin(drift * 0.071);
-        viewYaw = (intro ? 2.2f * (1f - outCubic(t / 1.9f)) : 0f) + 5.2f * (float) Math.sin(drift * 0.047);
-        // "Another place": dip to black, swap, come back.
+        // On to the next place after a while, or when asked: its picture is read first, then it dips to black and back.
+        if (page == 0 && left == 0 && swapAt == 0 && now - arrivedAt > 90000) wantNext = true;
+        if (wantNext && swapAt == 0 && !busy && com.iceymod.menu.ScenePicture.prepare(Scenes.peekNext())) { wantNext = false; swapAt = now; swapped = false; }
         float dip = 0f;
         if (swapAt != 0) {
-            float p = (now - swapAt) / 520f;
-            if (p >= 0.5f && !swapped) { swapped = true; setScene(Scenes.next()); if (model == null) setScene(Scenes.next()); }
+            float p = (now - swapAt) / 620f;
+            if (p >= 0.5f && !swapped) {
+                swapped = true; arrivedAt = now;
+                setScene(Scenes.next());
+                for (int i = 0; picture == null && i < Scenes.all().size(); i++) setScene(Scenes.next());
+            }
             dip = 1f - Math.abs(2f * Math.min(1f, p) - 1f);
             if (p >= 1f) swapAt = 0;
         }
-        if (scene == null || model == null) { SceneMenu.failed = true; return; }
-        // The flight is over: on to the next place.
-        if (model.flies() && flight() >= 1f && swapAt == 0 && leaveRun == null) { swapAt = now - 1; swapped = false; }
-        drawPlace(g, zoom, viewYaw, 1f, false);
-        // Dark on the left, where the name and the list stand on the picture itself.
-        for (int i = 0; i < 340; i += 2) g.fill(i, 0, i + 2, VH, a(0xFF060912, 0.80f * (1f - i / 340f) * (1f - i / 340f)));
-        for (int i = 0; i < 40; i++) g.fill(0, VH - 1 - i, VW, VH - i, a(0xFF060912, 0.22f * (1f - i / 40f)));
+        if (scene == null || picture == null) { SceneMenu.failed = true; return; }
+        float pageK = ease("page", page != 0, 11f);
+        float zoom = 1f + (intro ? 0.10f * (1f - outCubic(t / 2.2f)) : 0f) + 0.012f * (float) Math.sin(System.nanoTime() / 1e9 * 0.071) + 0.05f * pageK + 0.08f * leave * leave;
+        drawPlace(g, zoom, pageK);
 
         // Where the panels are this frame.
         float show = intro ? outCubic(span(t, 0.45f, 1.0f)) : outCubic(span(t, 0f, 0.28f));
-        float pageK = ease("page", page != 0, 13f);
-        pW = 284; pH = 256; pX = VW - M - pW + (1f - show) * 36f + pageK * (pW + 40); pY = VH - M - pH;
-        pgW = Math.min(660, VW - COL - M);
-        // The pane is as tall as what is on the page, up to the window.
-        if (page != 0) pgWant = page == 1 ? serversPage.wantH() : page == 2 ? worldsPage.wantH() : optionsPage.wantH();
-        float pgTarget = Math.min(VH - 50 - M, Math.max(232, pgWant));
-        pgHNow = pgHNow <= 0 ? pgTarget : pgHNow + (pgTarget - pgHNow) * (1f - (float) Math.exp(-dt * 16f));
-        pgH = Math.round(pgHNow);
-        pgX = COL + (VW - COL - M - pgW) / 2f; pgY = 50 + (1f - pageK) * 14f;
+        pgW = Math.min(736, VW - 2 * M - 16);
+        pgX = (VW - pgW) / 2f; pgY = 56 + (1f - pageK) * 16f;
+        pgH = VH - 56 - 12;
         float openK = ease("left", left != 0, 14f);
-        lW = 216; lH = 34 + (Math.min(256, VH - 40 - M * 2 - 8) - 34) * openK;
-        lX = VW - M - lW + (1f - show) * 36f; lY = VH - M - lH;
+        lW = 216; lH = 36 + (Math.min(256, VH - 56 - M * 2) - 36) * openK;
+        lX = VW - M - 4 - lW + (1f - show) * 36f; lY = VH - M - 4 - lH;
 
-        weather(g, show);
+        // You, standing in the place (on a page the figure steps back with the rest of it).
         bigMe(g, show * (1f - pageK), busy);
+        air(g, show * (1f - pageK));
+        // A little darker at the top and the bottom, where the bar and the cards are.
+        for (int i = 0; i < 64; i += 2) g.fill(0, i, VW, i + 2, a(0xFF050A14, 0.42f * (1f - i / 64f) * (1f - i / 64f)));
+        for (int i = 0; i < 110; i += 2) g.fill(0, VH - 2 - i, VW, VH - i, a(0xFF050A14, 0.46f * (1f - i / 110f) * (1f - i / 110f)));
 
-        column(g, show, accent, busy);
+        if (pageK > 0.01f) g.fill(0, 0, VW, VH, a(0x94081020, pageK));
+        topBar(g, show, accent, busy);
         account(g, show, accent, busy);
+        if (pageK < 0.98f) { hero(g, show * (1f - pageK), accent, busy || page != 0); footer(g, show * (1f - pageK), accent); }
         if (pageK > 0.02f) {
-            // A page: the world steps back, one large pane takes the middle.
-            g.fill(COL, 0, VW, VH, a(0x66060912, pageK * show));
-            glass(g, pgX, pgY, pgW, pgH, 10, pageK * show);
-            rect(g, pgX + 1, pgY + 1, pgW - 2, pgH - 2, 10, a(0x52080D18, pageK * show));
-            if (page == 1) serversPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
-            else if (page == 2) worldsPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
-            else if (page == 3) optionsPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
-            if (clicked && over(pgX, pgY, pgW, pgH)) swallowClick();
+            // A page stands on the softened place itself: no box around it.
+            if (page != 0) shownPage = page;
+            if (shownPage == 1) serversPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
+            else if (shownPage == 2) worldsPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
+            else if (shownPage == 3) optionsPage.draw(g, pgX, pgY, pgW, pgH, pageK * show, accent, delta);
         }
         if (page == 0 || left != 0) friendsPanel(g, st, live, show, accent, openK, delta);
-        footer(g, show, accent);
         if (accountOpen) accountMenu(g, st, live, accent, now);
         drawToast(g, now);
 
@@ -341,114 +325,18 @@ public class SceneMenuScreen extends VirtualScreen {
         endFields();
     }
 
-    // ───────────────────────── people ─────────────────────────
-
-    List<Standing> people(MenuBridge.State st, boolean live) {
-        List<Standing> out = new ArrayList<>();
-        if (scene == null || model == null || !live) return out;
-        List<MenuBridge.Friend> list = new ArrayList<>(st.friends);
-        list.sort((a2, b2) -> a2.online != b2.online ? (a2.online ? -1 : 1) : Long.compare(b2.lastSeen, a2.lastSeen));
-        // Two friends stand with you: who is online first, then who was seen last.
-        for (int i = 0; i < list.size() && i < scene.spots.size() && i < 2; i++) {
-            Standing p = new Standing();
-            p.f = list.get(i);
-            p.spot = scene.spots.get(i);
-            float[] at = place(p.spot.x, p.spot.y, p.spot.z);
-            if (at[3] < 1.5f) continue;
-            p.x = at[0]; p.y = at[1]; p.h = 1.875f * at[2];
-            p.depth = at[3];
-            out.add(p);
-        }
-        return out;
-    }
-
-    /** The dark patch on the ground under a player: a circle seen from the camera's height. */
-    void shadow(Gfx g, float x, float y, float h, float alpha, float pitchSeen) {
-        float block = h / 1.875f;
-        float squash = (float) Math.sin(Math.max(0.08f, pitchSeen));
-        float w = block * 0.86f, hh = Math.max(2f, block * 0.86f * squash);
-        rect(g, x - w / 2, y - hh / 2, w, hh, 12, a(0x2A000000, alpha));
-        rect(g, x - w * 0.37f, y - hh * 0.37f, w * 0.74f, hh * 0.74f, 12, a(0x34000000, alpha));
-        rect(g, x - w * 0.22f, y - hh * 0.22f, w * 0.44f, hh * 0.44f, 12, a(0x34000000, alpha));
-    }
-
-    void drawMe(Gfx g, float x, float y, float h, float in, float tt) {
-        if (in <= 0.01f) return;
-        String uuid = minecraft.getUser().getProfileId().toString();
-        MenuTextures.Tex skin = MenuTextures.skin(uuid);
-        Doll.Pose p = new Doll.Pose();
-        float lookX = Math.max(-1f, Math.min(1f, (mx - x) / (VW * 0.4f)));
-        float lookY = Math.max(-1f, Math.min(1f, (my - (y - h * 0.85f)) / (VH * 0.5f)));
-        p.pitch = model.pitchSeen(0, 0, 0);
-        p.yaw = 0.30f * lookX + model.yawSeen(0, 0);
-        p.headYaw = 0.55f * lookX;
-        p.headPitch = 0.30f * lookY;
-        float breathe = (float) Math.sin(tt * 1.7f);
-        p.rArmZ = -(0.07f + 0.025f * breathe); p.lArmZ = 0.07f + 0.025f * breathe;
-        p.rArmX = 0.06f * (float) Math.sin(tt * 1.1f); p.lArmX = -p.rArmX;
-        shadow(g, x, y, h, in, p.pitch);
-        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h * (0.9f + 0.1f * in), p, a(0xFF000000 | scene.light, in));
-    }
-
-    void drawFriend(Gfx g, Standing s2, float in, float hv, float tt, float meX) {
-        if (in <= 0.01f) return;
-        MenuTextures.Tex skin = MenuTextures.skin(s2.f.uuid);
-        float ph = (s2.f.uuid.hashCode() & 0xFF) / 40f;
-        Doll.Pose p = new Doll.Pose();
-        float toward = Math.max(-0.55f, Math.min(0.55f, (meX - s2.x) / (VW * 0.5f)));
-        float lookX = Math.max(-1f, Math.min(1f, (mx - s2.x) / (VW * 0.4f)));
-        p.pitch = model.pitchSeen(s2.spot.x, s2.spot.y, s2.spot.z);
-        p.yaw = toward * 0.8f * (1f - hv) + model.yawSeen(s2.spot.x, s2.spot.z);
-        p.headYaw = (0.22f * (float) Math.sin(tt * 0.6f + ph)) * (1f - hv) + (0.5f * lookX - p.yaw * 0.5f) * hv;
-        p.headPitch = 0.05f * (float) Math.sin(tt * 0.43f + ph * 2);
-        float breathe = (float) Math.sin(tt * 1.6f + ph);
-        p.rArmZ = -(0.07f + 0.025f * breathe); p.lArmZ = 0.07f + 0.025f * breathe;
-        p.rArmX = 0.06f * (float) Math.sin(tt * 1.0f + ph); p.lArmX = -p.rArmX;
-        // Under the mouse: turn to the viewer, lift the arm up beside the head and wave from the shoulder, with a little bounce.
-        p.rArmZ += hv * (-2.62f + 0.28f * (float) Math.sin(tt * 7.5f));
-        p.rArmX += hv * -0.10f;
-        p.lArmZ += hv * 0.10f;
-        p.headPitch -= hv * 0.06f;
-        float hop = hv * Math.abs((float) Math.sin(tt * 3.75f)) * s2.h * 0.035f;
-        int lit = 0xFF000000 | scene.light;
-        int tint = s2.f.online ? lit : mix(lit, 0xFF4A5060, 0.45f);        // offline: dimmer
-        tint = mix(tint, lit, hv * 0.6f);
-        shadow(g, s2.x, s2.y, s2.h, in, p.pitch);
-        Doll.draw(g, skin.id, skin.height, s2.f.slim || MenuBridge.slim(s2.f.uuid), s2.x, s2.y - hop, s2.h * (0.9f + 0.1f * in) * (1f + 0.03f * hv), p, a(tint, in));
-    }
-
-    void tag(Gfx g, float cx, float y, String name, String badge, int dot, int unread, float hv, float alpha, int accent) {
-        if (alpha <= 0.02f) return;
-        float nameW = textW(name, 1f);
-        float w = 8 + (dot != 0 ? 8 : 0) + nameW + (badge != null ? 5 + textW(badge, 1f) : 0) + (unread > 0 ? 6 + Math.max(10, textW(String.valueOf(unread), 1f) + 6) : 0) + 8;
-        float x = Math.round(cx - w / 2f), h = 15;
-        rect(g, x, y, w, h, 5, a(0xC20A1020, alpha));
-        ring(g, x, y, w, h, 5, a(mix(0x40FFFFFF, accent, hv), alpha));
-        float tx = x + 8;
-        if (dot != 0) { rect(g, tx, y + 5, 5, 5, 2, a(dot, alpha)); tx += 8; }
-        text(g, name, tx, y + 4, 1f, a(0xFFFFFFFF, alpha));
-        tx += nameW;
-        if (badge != null) { text(g, badge, tx + 5, y + 4, 1f, a(accent, alpha)); tx += 5 + textW(badge, 1f); }
-        if (unread > 0) {
-            String c = String.valueOf(Math.min(99, unread));
-            float bw = Math.max(10, textW(c, 1f) + 6);
-            rect(g, tx + 6, y + 3, bw, 9, 4, a(accent, alpha));
-            textC(g, c, tx + 6 + bw / 2f, y + 4, 1f, a(0xFF06101C, alpha));
-        }
-    }
-
     // ───────────────────────── top bar ─────────────────────────
 
-    float turn = -0.42f, turnSpeed;
+    float turn = -0.30f, turnSpeed;
     boolean turning;
     float lastTurnX;
 
     /**
-     * You, large, in the middle of the picture: hold the mouse on the figure and move it to turn the figure
+     * You, on the ground of the place (your shadow is part of its picture): hold the mouse on the figure and move it to turn the figure
      * round; let go while moving and it turns on a little by itself.
      */
     void bigMe(Gfx g, float al, boolean busy) {
-        float h = VH * 0.60f, x = COL + (VW - COL) * 0.47f, y = VH * 0.88f;
+        float h = picture.figure(), x = picture.feetX(), y = picture.feetY();
         boolean on = al > 0.6f && !busy && !accountOpen && left == 0;
         if (turning && (!down || !on)) turning = false;
         if (!turning && on && clicked && over(x - h * 0.30f, y - h * 1.04f, h * 0.60f, h * 1.08f)) { turning = true; lastTurnX = mx; turnSpeed = 0; swallowClick(); }
@@ -478,13 +366,29 @@ public class SceneMenuScreen extends VirtualScreen {
         float breathe = (float) Math.sin(tt * 1.7f);
         p.rArmZ = -(0.07f + 0.025f * breathe); p.lArmZ = 0.07f + 0.025f * breathe;
         p.rArmX = 0.06f * (float) Math.sin(tt * 1.1f); p.lArmX = -p.rArmX;
-        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h * (0.94f + 0.06f * al), p, a(0xFFFFFFFF, al),
+        Doll.draw(g, skin.id, skin.height, MenuBridge.slim(uuid), x, y, h, p, a(0xFF000000 | scene.light, al),
                 com.iceymod.cosmetics.CosmeticState.local(), com.iceymod.cape.CapeLoader.getCapeIdentifier());
     }
 
-    /** Width kept free on the left for the name and the list, and where their text starts. */
-    static final int COL = 196, CX = 26;
-    static final String[] ROWS = { "Servers", "Worlds", "Friends", "Cosmetics", "Mods", "Options", "Quit" };
+    static final String[] TABS = { "Home", "Servers", "Worlds", "Cosmetics", "Mods", "Options" };
+    private static final int[] TAB_NAV = { 0, 1, 2, 4, 5, 6 };
+
+    /** Frosted glass, light and clear: a soft tint and a fine bright edge, no dark frame round it. */
+    @Override
+    protected void glass(Gfx g, float fx, float fy, float fw, float fh, int r, float alpha) {
+        int x = Math.round(fx), y = Math.round(fy), w = Math.round(fw), h = Math.round(fh);
+        if (w <= 2 || h <= 2 || alpha <= 0.01f) return;
+        if (alpha > 0.12f) pane(x, y, w, h);
+        Glass.fill(g, x, y, w, h, r, a(0x73101B30, alpha));
+        Glass.fill(g, x, y, w, h, r, a(0x12FFFFFF, alpha));
+        Glass.outline(g, x, y, w, h, r, a(0x2EFFFFFF, alpha));
+    }
+
+    /** A card on a page: a lighter patch of the softened place, brighter under the mouse. */
+    void card(Gfx g, float x, float y, float w, float h, float hv, float al) {
+        rect(g, x, y, w, h, 10, a(0x4D0B1526, al));
+        rect(g, x, y, w, h, 10, a(0xFFFFFFFF, (0.085f + 0.075f * hv) * al));
+    }
 
     /** The next or the one before: through the servers, then on into the worlds, and round. */
     void step(int d) {
@@ -497,107 +401,126 @@ public class SceneMenuScreen extends VirtualScreen {
         if (tab == 0) selServer = sel; else selWorld = sel;
     }
 
-    /**
-     * The left side: the name large, what Play starts, and the list of places to go.
-     * It stands on the picture itself (no pane behind it), with the dark gradient for contrast.
-     */
-    void column(Gfx g, float show, int accent, boolean busy) {
-        float al = show, x = CX - 18f * (1f - show);
-        boolean free = !busy && !accountOpen;
+    private static final net.minecraft.resources.Identifier WORDMARK = net.minecraft.resources.Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "menu/wordmark");
+    private static int wordW, wordH;
+    private static boolean wordTried;
 
-        // The name
-        String brand = "§l" + Branding.name().toUpperCase();
-        float bx = x;
+    /** The logo, left in the bar: the head and the name. Returns where it ends. */
+    float logo(Gfx g, float x, float y, float al) {
+        if (!wordTried) {
+            wordTried = true;
+            try {
+                var res = minecraft.getResourceManager().getResource(net.minecraft.resources.Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "textures/gui/title/menu_wordmark.png"));
+                try (var in = res.get().open()) {
+                    var img = com.mojang.blaze3d.platform.NativeImage.read(in);
+                    wordW = img.getWidth(); wordH = img.getHeight();
+                    com.iceymod.compat.Textures.registerSmooth(WORDMARK, () -> "icey wordmark", img);
+                }
+            } catch (Throwable th) { wordW = 0; System.out.println("[IceyMod] menu logo: " + th); }
+        }
+        if (Branding.isSkiflame() || wordW == 0) {
+            text(g, "§l" + Branding.name().toUpperCase(), x, y + 6, 2f, a(0xFFFFFFFF, al));
+            return x + textW("§l" + Branding.name().toUpperCase(), 2f);
+        }
+        float h = 28;
+        MenuTextures.Tex skin = MenuTextures.skin(minecraft.getUser().getProfileId().toString());
+        rect(g, x, y, h, h, 6, a(0x38FFFFFF, al));
+        Doll.face(g, skin.id, skin.height, x + 3, y + 3, 22, a(0xFFFFFFFF, al));
+        float k = 28f / wordH;
+        g.pose().pushMatrix();
         try {
-            if (!Branding.isSkiflame()) {
-                g.pose().pushMatrix();
-                g.pose().translate(x, 27);
-                g.pose().scale(22 / 64f, 22 / 64f);
-                g.blit(Branding.head(), 0, 0, 0f, 0f, 64, 64, 64, 64, a(0xFFFFFFFF, al));
-                g.pose().popMatrix();
-                bx += 29;
-            }
-        } catch (Throwable ignored) {}
-        text(g, brand, bx, 30, 2f, a(0xFFFFFFFF, al));
-        boolean homeHov = free && page != 0 && over(x - 4, 22, COL - 20, 30);
-        if (homeHov && clicked) { click(); nav(0); swallowClick(); }
-        text(g, IceyMod.BUILD + "  ·  Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name(), x, 56, 1f, a(0xFF8E9AB0, al));
+            g.pose().translate(x + h + 7, y);
+            g.pose().scale(k, k);
+            g.blit(WORDMARK, 0, 0, 0f, 0f, wordW, wordH, wordW, wordH, a(0xFFFFFFFF, al));
+        } finally { g.pose().popMatrix(); }
+        return x + h + 7 + wordW * k;
+    }
 
-        // What Play starts
+    /** The bar at the top: the logo, and the tabs in the middle. */
+    void topBar(Gfx g, float show, int accent, boolean busy) {
+        float al = show, y = 14 - 18f * (1f - show);
+        boolean free = !busy && !accountOpen;
+        float end = logo(g, M + 4, y, al);
+        if (free && clicked && over(M + 4, y, end - M - 4, 28)) { click(); nav(0); swallowClick(); }
+        float w = 6;
+        float[] tw = new float[TABS.length];
+        for (int i = 0; i < TABS.length; i++) { tw[i] = textW("§l" + TABS[i], 1f) + 22; w += tw[i]; }
+        // In the middle of the window, unless the logo or the account needs the room.
+        float x = Math.max(end + 10, Math.min((VW - w) / 2f, accountX - 10 - w)), h = 28;
+        glass(g, x, y, w, h, 12, al);
+        float tx = x + 3;
+        int here = page == 1 ? 1 : page == 2 ? 2 : page == 3 ? 5 : 0;
+        // The marker glides from tab to tab.
+        float goal = 0; for (int i = 0; i < here; i++) goal += tw[i];
+        float glide = markW <= 0 ? 1f : 1f - (float) Math.exp(-dt * 16f);
+        markX += (goal - markX) * glide; markW += (tw[here] - markW) * glide;
+        rect(g, tx + markX, y + 3, markW, h - 6, 10, a(0xFF000000 | accent, al));
+        for (int i = 0; i < TABS.length; i++) {
+            boolean hov = free && over(tx, y, tw[i], h);
+            float hv = ease("tab" + i, hov && i != here, 16f), on = ease("tabon" + i, i == here, 16f);
+            if (hv > 0.02f) rect(g, tx, y + 3, tw[i], h - 6, 10, a(0x26FFFFFF, hv * al));
+            textC(g, "§l" + TABS[i], tx + tw[i] / 2f, y + 10.5f, 1f, a(mix(mix(0xFFD6DFEC, 0xFFFFFFFF, hv), ink(accent), on), al));
+            if (hov && clicked) { click(); nav(TAB_NAV[i]); swallowClick(); }
+            tx += tw[i];
+        }
+    }
+    private float markX, markW, accountX = 10000;
+
+    /** Bottom left: what Play starts, with the arrows to choose another. */
+    void hero(Gfx g, float show, int accent, boolean busy) {
+        if (show <= 0.01f) return;
+        float al = show, w = 278, h = 112, x = M + 4 - 24f * (1f - show), y = VH - M - 22 - h;
+        boolean free = !busy && !accountOpen;
         if (servers.isEmpty() && !worlds.isEmpty() && tab == 0) tab = 1;
         if (worlds.isEmpty() && !servers.isEmpty() && tab == 1) tab = 0;
         List<Entry> list = tab == 0 ? servers : worlds;
         int sel = Math.max(0, Math.min(tab == 0 ? selServer : selWorld, list.size() - 1));
         Entry cur = list.isEmpty() ? null : list.get(sel);
-        float hy = 92, tw = COL - 26 - 44;
-        text(g, tab == 0 ? "SERVER" : "WORLD", x, hy, 1f, a(0xFF000000 | accent, al));
-        hy += 14;
+        int total = servers.size() + worlds.size();
+        glass(g, x, y, w, h, 12, al);
+        float ix = x + 14, iy = y + 14, iw = w - 28;
         if (cur == null) {
-            text(g, "§l" + (worldsLoaded ? "Nothing to play yet" : "Loading…"), x, hy + 4, 1.5f, a(0xFFFFFFFF, al));
-            text(g, worldsLoaded ? "Add a server or create a world" : "", x, hy + 24, 1f, a(0xFF9FB0C8, al));
+            text(g, "§l" + (worldsLoaded ? "Nothing to play yet" : "Loading…"), ix, iy + 6, 1.5f, a(0xFFFFFFFF, al));
+            text(g, worldsLoaded ? "Add a server or create a world" : "", ix, iy + 25, 1f, a(0xFFC3CEDF, al));
         } else {
-            float sv = ease("hero" + tab + ":" + sel, true, 9f);
-            float ha = al * (0.35f + 0.65f * sv), in = (1f - sv) * 6f;
+            float sv = ease("hero" + tab + ":" + sel, true, 9f), ha = al * (0.35f + 0.65f * sv), in = (1f - sv) * 6f;
             String status = cur.sub;
-            int statusCol = 0xFF9FB0C8, dot = 0;
+            int statusCol = 0xFFC3CEDF, dot = 0;
             if (cur.server != null) {
                 com.iceymod.menu.ServerPing.Result ping = com.iceymod.menu.ServerPing.get(cur.server.ip);
                 if (cur.icon == null && ping.icon != null) cur.icon = MenuTextures.fromBytes(cur.server.ip, ping.icon);
-                if (ping.state == 1) { status = ping.online + " / " + ping.max + " online  ·  " + ping.ms + " ms"; statusCol = 0xFF8FD8A8; dot = 0xFF4ADE80; }
-                else if (ping.state == 2) { status = "No answer"; statusCol = 0xFFE0A070; dot = 0xFFE0705A; }
+                if (ping.state == 1) { status = ServersPage.count(ping.online) + " online  ·  " + ping.ms + " ms"; dot = 0xFF4ADE80; }
+                else if (ping.state == 2) { status = "No answer"; statusCol = 0xFFF0B08A; dot = 0xFFF0705A; }
                 else status = "Checking…";
             }
-            icon(g, cur, x + in, hy, 34, ha);
-            String title = cur.title();
-            text(g, fit("§l" + title, tw, 1.5f), x + 44 + in, hy + 3, 1.5f, a(cur.disabled ? 0xFF8C96A8 : 0xFFFFFFFF, ha));
-            float stx = x + 44 + in;
-            if (dot != 0) { rect(g, stx, hy + 23, 5, 5, 2, a(dot, ha)); stx += 9; }
-            text(g, fit(status == null ? "" : status, tw - (stx - x - 44), 1f), stx, hy + 21, 1f, a(statusCol, ha));
+            icon(g, cur, ix + in, iy, 40, ha);
+            float tx = ix + 51 + in, tw = iw - 51;
+            text(g, fit("§l" + cur.title(), tw, 1.5f), tx, iy + 5, 1.5f, a(cur.disabled ? 0xFFA0A9B8 : 0xFFFFFFFF, ha));
+            float sx = tx;
+            if (dot != 0) { rect(g, sx, iy + 27, 5, 5, 2, a(dot, ha)); sx += 9; }
+            text(g, fit(status == null ? "" : status, tw - (sx - tx), 1f), sx, iy + 25, 1f, a(statusCol, ha));
         }
-
-        // Play, and the two arrows that change what it starts
-        float by = hy + 46, bh = 30, total = servers.size() + worlds.size();
-        float bw = total > 1 ? COL - 26 - 2 * 34 : COL - 26;
-        boolean can = cur != null && !cur.disabled;
-        boolean ph = can && free && over(x, by, bw, bh);
-        float pv = ease("playbtn", ph, 14f), press = ease("playpress", ph && down, 30f);
-        int fill = can || cur == null ? mix(0xFF000000 | accent, 0xFFFFFFFF, 0.14f * pv) : 0xFF3A4458;
-        rect(g, x + press, by + press, bw - 2 * press, bh - 2 * press, 4, a(fill, al));
-        String label = cur == null ? "ADD A SERVER" : "PLAY";
-        int inkC = can || cur == null ? ink(accent) : 0xFF9AA5B8;
-        textC(g, "§l" + label, x + bw / 2f, by + 9, cur == null ? 1.25f : 1.5f, a(inkC, al));
-        if (ph && clicked) { click(); play(); swallowClick(); }
-        if (cur == null && free && clicked && over(x, by, bw, bh)) { click(); nav(1); swallowClick(); }
+        // Play, and the two arrows
+        float by = y + h - 14 - 32, bh = 32, bw = total > 1 ? iw - 2 * 38 : iw;
+        boolean can = cur != null && !cur.disabled, hov = free && (can || cur == null) && over(ix, by, bw, bh);
+        float pv = ease("playbtn", hov, 14f);
+        rect(g, ix, by, bw, bh, 8, a(can || cur == null ? mix(0xFF000000 | accent, 0xFFFFFFFF, 0.18f * pv) : 0xFF4A5468, al));
+        int inkC = can || cur == null ? ink(accent) : 0xFFB0BAC8;
+        String label = cur == null ? "Add a server" : "Play";
+        float lw = textW("§l" + label, 1.5f), lx = ix + (bw - lw) / 2f;
+        if (cur != null && iconsUsable()) { icon(g, Icons.PLAY, lx - 4, by + bh / 2f, 13, a(inkC, al)); lx += 9; }
+        text(g, "§l" + label, lx, by + 10, 1.5f, a(inkC, al));
+        if (hov && clicked) { click(); if (cur == null) nav(1); else play(); swallowClick(); }
         if (total > 1) for (int i = 0; i < 2; i++) {
-            float ax = x + bw + 4 + i * 34;
-            boolean ah = free && over(ax, by, 30, bh);
+            float ax = ix + bw + 6 + i * 38;
+            boolean ah = free && over(ax, by, 32, bh);
             float av = ease("step" + i, ah, 16f);
-            rect(g, ax, by, 30, bh, 4, a(0xFF0B101B, al * (0.55f + 0.25f * av)));
-            ring(g, ax, by, 30, bh, 4, a(mix(0x40FFFFFF, 0xFF000000 | accent, av), al));
-            textC(g, i == 0 ? "‹" : "›", ax + 15, by + 8, 1.5f, a(0xFFFFFFFF, al));
+            rect(g, ax, by, 32, bh, 8, a(0xFFFFFFFF, al * (0.13f + 0.14f * av)));
+            if (iconsUsable()) icon(g, i == 0 ? Icons.BACK : Icons.ARROW_RIGHT, ax + 16, by + bh / 2f, 13, a(0xFFFFFFFF, al));
+            else textC(g, i == 0 ? "‹" : "›", ax + 16, by + 9, 1.5f, a(0xFFFFFFFF, al));
             if (ah && clicked) { click(); step(i == 0 ? -1 : 1); swallowClick(); }
         }
-
-        // Where to go
-        float ry = by + bh + 26, rowH = Math.min(27f, (VH - 8 - ry) / ROWS.length);
-        for (int i = 0; i < ROWS.length; i++) {
-            String label2 = ROWS[i];
-            boolean active = (i == 0 && page == 1) || (i == 1 && page == 2) || (i == 5 && page == 3) || (i == 2 && left != 0);
-            boolean hov = free && over(x - 8, ry - 4, COL - 22, rowH - 2);
-            float hv = ease("row" + i, hov, 14f), on = ease("rowon" + i, active, 14f);
-            float k = Math.max(hv, on);
-            if (k > 0.02f) g.fill(Math.round(x), Math.round(ry - 1), Math.round(x) + 2, Math.round(ry + 15), a(0xFF000000 | accent, al * k));
-            int col = i == 6 ? mix(0xFFAEB9CB, 0xFFF08A80, hv) : mix(mix(0xFFC9D3E2, 0xFFFFFFFF, hv), 0xFF000000 | accent, on);
-            text(g, (on > 0.5f ? "§l" : "") + label2, x + 9f * k, ry, 1.5f, a(col, al));
-            if (hov && clicked) {
-                click();
-                if (i == 6) minecraft.stop();
-                else if (active && i != 2) nav(0);      // the same row again: back to the picture
-                else nav(i + 1);
-                swallowClick();
-            }
-            ry += rowH;
-        }
+        if (clicked && over(x, y, w, h)) swallowClick();
     }
 
     /** The account, top right: a click opens the list of accounts to switch to. */
@@ -605,17 +528,27 @@ public class SceneMenuScreen extends VirtualScreen {
         float al = show, y0 = -18f * (1f - show);
         String name = minecraft.getUser().getName();
         float aw = 8 + 14 + 6 + textW(name, 1f) + 6 + 6 + 8;
-        float ax = VW - M - aw, ay = y0 + 8;
-        boolean ah = !busy && over(ax, ay, aw, 22);
+        float ax = VW - M - 4 - 34 - aw, ay = y0 + 14;
+        accountX = ax;
+        boolean ah = !busy && over(ax, ay, aw, 28);
         float av = ease("acct", ah || accountOpen, 14f);
-        glass(g, ax, ay, aw, 22, 6, al);
-        if (av > 0.02f) ring(g, ax, ay, aw, 22, 6, a(accent, av * al * 0.9f));
+        glass(g, ax, ay, aw, 28, 12, al);
+        if (av > 0.02f) rect(g, ax, ay, aw, 28, 12, a(0x26FFFFFF, av * al));
         MenuTextures.Tex skin = MenuTextures.skin(minecraft.getUser().getProfileId().toString());
-        Doll.face(g, skin.id, skin.height, ax + 8, ay + 4, 14, a(0xFFFFFFFF, al));
-        text(g, name, ax + 28, ay + 7, 1f, a(0xFFFFFFFF, al));
-        float cx = ax + aw - 13, cy = ay + 10;
+        Doll.face(g, skin.id, skin.height, ax + 8, ay + 7, 14, a(0xFFFFFFFF, al));
+        text(g, name, ax + 28, ay + 10, 1f, a(0xFFFFFFFF, al));
+        float cx = ax + aw - 13, cy = ay + 13;
         for (int i = 0; i < 3; i++) g.fill(Math.round(cx + i), Math.round(cy + i), Math.round(cx + 5 - i), Math.round(cy + i + 1), a(0xFFCBD5E6, al));
         if (ah && clicked) { click(); accountOpen = !accountOpen; swallowClick(); }
+        // Quit
+        float qx = VW - M - 4 - 28;
+        boolean qh = !busy && !accountOpen && over(qx, ay, 28, 28);
+        float qv = ease("quit", qh, 16f);
+        glass(g, qx, ay, 28, 28, 12, al);
+        if (qv > 0.02f) rect(g, qx, ay, 28, 28, 12, a(0xFFD9434A, qv * al));
+        if (iconsUsable()) icon(g, Icons.POWER, qx + 14, ay + 14, 12, a(0xFFFFFFFF, al)); else textC(g, "×", qx + 14, ay + 10, 1f, a(0xFFFFFFFF, al));
+        if (qv > 0.4f) textR(g, "Quit", qx + 25, ay + 34, 1f, a(0xFFFFFFFF, qv * al));
+        if (qh && clicked) { click(); minecraft.stop(); swallowClick(); }
     }
 
     void nav(int i) {
@@ -656,9 +589,10 @@ public class SceneMenuScreen extends VirtualScreen {
         String me = minecraft.getUser().getProfileId().toString().replace("-", "");
         int rows = Math.max(1, list.size());
         float w = 176, rowH = 24, h = 8 + rows * rowH + (live ? 0 : 16) + 8;
-        float x = VW - M - w, y = 34;
+        float x = VW - M - 4 - w, y = 48;
         float k = ease("acctmenu", true, 18f);
-        glass(g, x, y - 4 * (1 - k), w, h, 6, k);
+        glass(g, x, y - 4 * (1 - k), w, h, 10, k);
+        rect(g, x, y - 4 * (1 - k), w, h, 10, a(0x80101B30, k));
         float ry = y + 8 - 4 * (1 - k);
         if (list.isEmpty()) {
             MenuTextures.Tex skin = MenuTextures.skin(me);
@@ -781,7 +715,7 @@ public class SceneMenuScreen extends VirtualScreen {
 
     void friendsPanel(Gfx g, MenuBridge.State st, boolean live, float show, int accent, float openK, float delta) {
         float x = lX, y = lY, w = lW, h = lH, al = show;
-        glass(g, x, y, w, h, 6, al);
+        glass(g, x, y, w, h, 12, al);
         boolean wantInput = false;
         String hint = "";
         float inX = 0, inY = 0, inW = 0;
@@ -795,8 +729,8 @@ public class SceneMenuScreen extends VirtualScreen {
             float a2 = al * (1f - Math.min(1f, openK * 2f));
             boolean hov = left == 0 && over(x, y, w, h) && !accountOpen;
             float hv = ease("chip", hov, 14f);
-            if (hv > 0.02f) ring(g, x, y, w, h, 6, a(accent, hv * a2 * 0.8f));
-            float fx = x + 10;
+            if (hv > 0.02f) rect(g, x, y, w, h, 12, a(0x26FFFFFF, hv * a2));
+            float fx = x + 14;
             int shown = 0;
             if (live) for (MenuBridge.Friend f : st.friends) {
                 if (!f.online || shown >= 3) continue;
@@ -934,8 +868,14 @@ public class SceneMenuScreen extends VirtualScreen {
 
     /** The top of a page: its name and a line under it. */
     void pageHead(Gfx g, float x, float y, String title, String sub, float al) {
-        text(g, "§l" + title, x + 18, y + 14, 1.5f, a(0xFFFFFFFF, al));
-        text(g, sub, x + 18, y + 32, 1f, a(0xFF9FB0C8, al));
+        text(g, "§l" + title, x, y + 4, 2f, a(0xFFFFFFFF, al));
+        text(g, sub, x, y + 26, 1f, a(0xFFC3CEDF, al));
+    }
+
+    void scrollBar(Gfx g, float x, float y, float view, float scroll, float max, float al) {
+        if (max <= 0) return;
+        float bar = Math.max(18, view * view / (view + max));
+        rect(g, x, y + (view - bar) * (scroll / max), 3, bar, 1, a(0x80FFFFFF, al));
     }
 
     float buttonW(char icon, String label) { return textW("§l" + label, 1f) + 22 + (icon != 0 && iconsUsable() ? 15 : 0); }
@@ -948,8 +888,7 @@ public class SceneMenuScreen extends VirtualScreen {
         float hv = ease("btn" + key, hov, 16f), sv = ease("btnS" + key, style == 1, 14f);
         int fill = style == 2 ? mix(0xFFD9434A, 0xFFFFFFFF, 0.14f * hv)
                 : mix(mix(0x24FFFFFF, 0x40FFFFFF, hv), mix(0xFF000000 | accent, 0xFFFFFFFF, 0.16f * hv), sv);
-        rect(g, x, y, w, h, 6, a(fill, al));
-        if (style != 2 && sv < 0.98f) ring(g, x, y, w, h, 6, a(0x30FFFFFF, al * (1f - sv)));
+        rect(g, x, y, w, h, 8, a(fill, al));
         int inkC = style == 2 ? 0xFFFFFFFF : mix(0xFFFFFFFF, ink(accent), sv);
         boolean has = icon != 0 && iconsUsable();
         float cw = textW("§l" + label, 1f) + (has ? 15 : 0), cx = x + (w - cw) / 2f;
@@ -1067,7 +1006,7 @@ public class SceneMenuScreen extends VirtualScreen {
 
     /** Under the brand: where we are, and the two small links. */
     void footer(Gfx g, float show, int accent) {
-        float x = CX, y = VH - M - 12 + 14f * (1f - show);
+        float x = M + 8, y = VH - M - 10 + 14f * (1f - show);
         String[] parts = { scene.name, "Another place", "Menu style" };
         for (int i = 0; i < parts.length; i++) {
             String p = parts[i];
@@ -1080,7 +1019,7 @@ public class SceneMenuScreen extends VirtualScreen {
             if (hv > 0.02f) g.fill(Math.round(x), Math.round(y + 9), Math.round(x + w * hv), Math.round(y + 10), a(accent, show));
             if (hov && clicked) {
                 click();
-                if (i == 1) { if (swapAt == 0) { swapAt = System.currentTimeMillis(); swapped = false; } }
+                if (i == 1) wantNext = true;
                 else leave(() -> MC.setScreen(minecraft, new MenuChooserScreen()), 0.14f);
                 swallowClick();
             }
@@ -1100,8 +1039,9 @@ public class SceneMenuScreen extends VirtualScreen {
         float k = Math.min(outCubic(age / 0.3f), outCubic((4.2f - age) / 0.3f));
         String l2 = fit(toastText, 260, 1f);
         float w = Math.max(textW("§l" + toastTitle, 1f), textW(l2, 1f)) + 24, h = l2.isEmpty() ? 22 : 33;
-        float x = (VW - w) / 2f, y = 42 - 10 * (1 - k);
-        glass(g, x, y, w, h, 6, k);
+        float x = (VW - w) / 2f, y = 50 - 10 * (1 - k);
+        glass(g, x, y, w, h, 8, k);
+        rect(g, x, y, w, h, 8, a(0x80101B30, k));
         g.fill(Math.round(x + 6), Math.round(y + 6), Math.round(x + 8), Math.round(y + h - 6), a(MenuPrefs.accent(), k));
         text(g, "§l" + toastTitle, x + 14, y + 7, 1f, a(0xFFFFFFFF, k));
         if (!l2.isEmpty()) text(g, l2, x + 14, y + 19, 1f, a(0xFFB8C4D6, k));
@@ -1117,10 +1057,6 @@ public class SceneMenuScreen extends VirtualScreen {
         }
         if (page != 0) {
             if (page == 1) serversPage.scroll(step); else if (page == 2) worldsPage.scroll(step); else optionsPage.scroll(step);
-            return true;
-        }
-        if (vx >= pX && vx < pX + pW && vy >= pY && vy < pY + pH) {
-            if (tab == 0) scrollS -= step; else scrollW -= step;
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);

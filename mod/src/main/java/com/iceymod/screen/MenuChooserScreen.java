@@ -22,7 +22,7 @@ public class MenuChooserScreen extends VirtualScreen {
     private static final String[][] LINES = {
         { "Minecraft's own menu.", "Nothing from Icey on it." },
         { "The Icey logo and", "glass buttons." },
-        { "You and your friends in a", "place that changes every start." },
+        { "You in a place with shader", "light, a new one every start." },
     };
 
     private long openedAt;
@@ -61,7 +61,7 @@ public class MenuChooserScreen extends VirtualScreen {
         long now = System.currentTimeMillis();
         float t = (now - openedAt) / 1000f;
         int accent = MenuPrefs.accent();
-        drawPlace(g, 1f, 0f, 1f, true);
+        drawPlace(g, 1f, 1f);
         g.fill(0, 0, VW, VH, 0x73060912);
 
         float in = outCubic(span(t, 0.05f, 0.5f));
@@ -98,7 +98,7 @@ public class MenuChooserScreen extends VirtualScreen {
                 MenuPrefs.setTitleMenu(mode);
                 SceneMenu.asked = true;
                 SceneMenu.failed = false;
-                MC.setScreen(minecraft, MenuPrefs.TITLE_SCENE.equals(mode) && model != null ? new SceneMenuScreen() : new TitleScreen());
+                MC.setScreen(minecraft, MenuPrefs.TITLE_SCENE.equals(mode) && picture != null ? new SceneMenuScreen() : new TitleScreen());
             }
         }
         float black = 1f - span(t, 0f, 0.3f);
@@ -138,26 +138,19 @@ public class MenuChooserScreen extends VirtualScreen {
         try {
             if (which == 2) {
                 // The scene itself, small: the real place with you in it.
-                if (scene != null && model != null) {
-                    for (int i = 0; i < 10; i++) g.fill(ix, iy + ih * i / 10, ix + iw, iy + ih * (i + 1) / 10, a(mix(0xFF000000 | scene.skyTop, 0xFF000000 | scene.skyBottom, i / 9f), al));
-                    model.bounds(ix, iy, ix + iw, iy + ih);
-                    model.view(orbitYaw, orbitPitch, model.focalFor(h) * 1.08f, x + w / 2f, y + h * 0.5f);
-                    model.draw(g, ix, iy, ix + iw, iy + ih, al);
-                    String uuid = minecraft.getUser().getProfileId().toString();
-                    MenuTextures.Tex skin = MenuTextures.skin(uuid);
+                if (scene != null && picture != null) {
+                    picture.place(ix, iy, iw, ih, 1.02f, 0, 0);
+                    picture.draw(g, al);
+                    MenuTextures.Tex skin = MenuTextures.skin(minecraft.getUser().getProfileId().toString());
                     Doll.Pose p = new Doll.Pose();
-                    float[] at = model.project(0, 0, 0);
-                    p.pitch = model.pitchSeen(0, 0, 0);
-                    p.yaw = model.yawSeen(0, 0) + 0.2f;
-                    Doll.draw(g, skin.id, skin.height, false, at[0], at[1], 1.875f * at[2], p, a(0xFF000000 | scene.light, al));
+                    p.pitch = 0.08f; p.yaw = -0.3f;
+                    Doll.draw(g, skin.id, skin.height, false, picture.feetX(), picture.feetY(), picture.figure(), p, a(0xFF000000 | scene.light, al));
                 } else g.fill(ix, iy, ix + iw, iy + ih, a(0xFF16233A, al));
-                // its bar and its panel, hinted
-                g.fill(ix, iy, ix + iw, iy + 11, a(0x99060912, al));
-                rect(g, x + w / 2f - 34, y + 3, 68, 6, 3, a(0x40FFFFFF, al));
-                rect(g, x + w / 2f - 33, y + 4, 14, 4, 2, a(MenuPrefs.accent(), al));
-                rect(g, x + w - 50, y + h - 44, 44, 38, 4, a(0xB30C1322, al));
-                ring(g, x + w - 50, y + h - 44, 44, 38, 4, a(0x40FFFFFF, al));
-                rect(g, x + w - 46, y + h - 18, 36, 8, 3, a(MenuPrefs.accent(), al));
+                // its bar and its card, hinted
+                rect(g, x + w / 2f - 40, y + 5, 80, 9, 4, a(0x8C101A2C, al));
+                rect(g, x + w / 2f - 38, y + 7, 17, 5, 2, a(MenuPrefs.accent(), al));
+                rect(g, x + 7, y + h - 33, 62, 26, 4, a(0x8C101A2C, al));
+                rect(g, x + 11, y + h - 17, 54, 7, 3, a(MenuPrefs.accent(), al));
             } else {
                 // The title picture behind, as both of these menus have it.
                 float side = Math.max(w, h * 16f / 9f);
@@ -197,6 +190,6 @@ public class MenuChooserScreen extends VirtualScreen {
     @Override
     public void onClose() {
         SceneMenu.asked = true;
-        MC.setScreen(minecraft, MenuPrefs.isSceneTitle() && !SceneMenu.failed && model != null ? new SceneMenuScreen() : new TitleScreen());
+        MC.setScreen(minecraft, MenuPrefs.isSceneTitle() && !SceneMenu.failed && picture != null ? new SceneMenuScreen() : new TitleScreen());
     }
 }

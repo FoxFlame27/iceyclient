@@ -33,9 +33,6 @@ final class OptionsPage {
     boolean back() { return false; }
     void scroll(float step) { scroll -= step; }
 
-    /** How tall the pane wants to be for what is on this page. */
-    float wantH() { return contentH <= 0 ? 1000 : 64 + contentH + 10; }
-
     private void open(Supplier<Screen> screen) {
         s.leave(() -> {
             try { MC.setScreen(s.mc(), screen.get()); }
@@ -50,19 +47,17 @@ final class OptionsPage {
         var o = mc.options;
         s.pageHead(g, x, y, "Options", "The settings you change most, and the game's own", al);
         float aw = s.buttonW(Icons.MODS, "All options");
-        if (s.button(g, x + w - 18 - aw, y + 16, aw, 24, Icons.MODS, "All options", 0, al)) { open(() -> s.options()); return; }
-        g.fill(Math.round(x + 14), Math.round(y + 56), Math.round(x + w - 14), Math.round(y + 57), SceneMenuScreen.a(0x22FFFFFF, al));
-
+        if (s.button(g, x + w - aw, y + 6, aw, 28, Icons.MODS, "All options", 0, al)) { open(() -> s.options()); return; }
         boolean wide = w > 520;
-        float top = y + 64, bottom = y + h - 8;
+        float top = y + 50, bottom = y + h;
         float max = Math.max(0, contentH - (bottom - top));
         scroll = Math.max(0, Math.min(max, scroll));
-        float colW = wide ? (float) Math.floor((w - 36 - 12) * 0.54f) : w - 36;
-        float cx = x + 18, cy = top - scroll;
+        float colW = wide ? (float) Math.floor((w - 12) * 0.54f) : w;
+        float cx = x, cy = top - scroll;
         if (!s.down) dragging = null;
         clipTop = top; clipBottom = bottom;
 
-        g.enableScissor(Math.round(x + 4), Math.round(top), Math.round(x + w - 4), Math.round(bottom));
+        g.enableScissor(Math.round(x - 2), Math.round(top), Math.round(x + w + 2), Math.round(bottom));
         try {
             // ── What is on screen ──
             float y0 = cy;
@@ -91,15 +86,15 @@ final class OptionsPage {
                 ry = slider(g, "blur", Icons.BLUR, "Blur behind menus", ix, cy, iw, o.getMenuBackgroundBlurriness(), 0, 10, 1, v -> o.menuBackgroundBlurriness().set(v), v -> v == 0 ? "Off" : String.valueOf(v), al, accent, true);
                 cy = ry + 10;
             } catch (Throwable t) {
-                s.text(g, "These settings are in All options on this game version.", cx, cy + 4, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
+                s.text(g, "These settings are in All options on this game version.", cx, cy + 4, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
                 cy += 24;
             }
             float leftEnd = cy;
 
             // ── The game's own settings screens ──
-            float tx = wide ? cx + colW + 12 : cx, tw = wide ? w - 36 - colW - 12 : colW;
+            float tx = wide ? cx + colW + 12 : cx, tw = wide ? w - colW - 12 : colW;
             float ty = wide ? y0 : leftEnd + 6;
-            s.text(g, "MORE SETTINGS", tx + 2, ty + 1, 1f, SceneMenuScreen.a(0xFF8E9AB0, al));
+            s.text(g, "MORE SETTINGS", tx + 2, ty + 1, 1f, SceneMenuScreen.a(0xFFB4C0D2, al));
             ty += 17;
             String[] names = { "Video", "Controls", "Sound", "Language", "Resource packs", "Skin", "Chat", "Accessibility", "Online" };
             String[] hints = { "Graphics, shaders, GUI scale", "Keys and mouse", "Every volume", "The game's language", "Textures and packs", "Cape and skin parts", "Chat look and filters", "Narrator, contrast, motion", "Realms and server lists" };
@@ -110,8 +105,7 @@ final class OptionsPage {
                 if (by + tileH >= top && by <= bottom) {
                     boolean hov = s.over(bx, by, tw, tileH) && !s.accountOpen && s.my >= top && s.my < bottom;
                     float hv = s.ease("opt" + i, hov, 16f);
-                    s.rect(g, bx, by, tw, tileH, 8, SceneMenuScreen.a(0xFFFFFFFF, (0.055f + 0.075f * hv) * al));
-                    s.ring(g, bx, by, tw, tileH, 8, SceneMenuScreen.a(SceneMenuScreen.mix(0x1CFFFFFF, 0xFF000000 | accent, hv * 0.8f), al));
+                    s.card(g, bx, by, tw, tileH, hv, al);
                     boolean has = s.iconsUsable();
                     if (has) {
                         s.rect(g, bx + 7, by + 7, 24, 24, 6, SceneMenuScreen.a(SceneMenuScreen.mix(0x1EFFFFFF, SceneMenuScreen.withAlpha(accent, 0x50), hv), al));
@@ -119,9 +113,9 @@ final class OptionsPage {
                     }
                     float lx = bx + (has ? 40 : 11);
                     s.text(g, "§l" + s.fit(names[i], tw - (lx - bx) - 22, 1f), lx, by + 8, 1f, SceneMenuScreen.a(0xFFFFFFFF, al));
-                    s.text(g, s.fit(hints[i], tw - (lx - bx) - 22, 1f), lx, by + 21, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
-                    if (has) s.icon(g, Icons.CHEVRON, bx + tw - 13 + hv * 2f, by + tileH / 2f, 11, SceneMenuScreen.a(SceneMenuScreen.mix(0xFF8E9AB0, 0xFF000000 | accent, hv), al));
-                    else s.textR(g, "›", bx + tw - 10, by + tileH / 2f - 4, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
+                    s.text(g, s.fit(hints[i], tw - (lx - bx) - 22, 1f), lx, by + 21, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
+                    if (has) s.icon(g, Icons.CHEVRON, bx + tw - 13 + hv * 2f, by + tileH / 2f, 11, SceneMenuScreen.a(SceneMenuScreen.mix(0xFFB4C0D2, 0xFF000000 | accent, hv), al));
+                    else s.textR(g, "›", bx + tw - 10, by + tileH / 2f - 4, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
                     if (hov && s.clicked) {
                         s.click();
                         final int which = i;
@@ -144,10 +138,7 @@ final class OptionsPage {
             float rightEnd = ty + names.length * (tileH + 6);
             contentH = Math.max(leftEnd, rightEnd) + scroll - top + 4;
         } finally { g.disableScissor(); }
-        if (max > 0) {
-            float view = bottom - top, bar = Math.max(18, view * view / contentH);
-            s.rect(g, x + w - 7, top + (view - bar) * (scroll / max), 3, bar, 1, SceneMenuScreen.a(0x66FFFFFF, al));
-        }
+        s.scrollBar(g, x + w + 5, top, bottom - top, scroll, max, al);
     }
 
     private float clipTop, clipBottom;
@@ -157,8 +148,7 @@ final class OptionsPage {
         boolean has = s.iconsUsable();
         if (has) s.icon(g, icon, x + 8, y + 5, 11, SceneMenuScreen.a(SceneMenuScreen.lighter(accent), al));
         s.text(g, name, x + (has ? 18 : 2), y + 1, 1f, SceneMenuScreen.a(SceneMenuScreen.lighter(accent), al));
-        s.rect(g, x, y + 15, w, bodyH + 8, 8, SceneMenuScreen.a(0x0FFFFFFF, al));
-        s.ring(g, x, y + 15, w, bodyH + 8, 8, SceneMenuScreen.a(0x1AFFFFFF, al));
+        s.card(g, x, y + 15, w, bodyH + 8, 0f, al);
         return y + 21;
     }
 
@@ -195,7 +185,7 @@ final class OptionsPage {
         if (key.equals(dragging)) lastDragged = key;
         float hv = s.ease("sl" + key, hov || key.equals(dragging), 16f);
         float t = Math.max(0f, Math.min(1f, (shown - min) / (float) (max - min)));
-        if (has) s.icon(g, icon, x + 7, y + 12, 12, SceneMenuScreen.a(SceneMenuScreen.mix(0xFF8E9AB0, 0xFFFFFFFF, hv), al));
+        if (has) s.icon(g, icon, x + 7, y + 12, 12, SceneMenuScreen.a(SceneMenuScreen.mix(0xFFB4C0D2, 0xFFFFFFFF, hv), al));
         s.text(g, s.fit(name, trackX - nameX - 6, 1f), nameX, y + 8, 1f, SceneMenuScreen.a(0xFFE6ECF6, al));
         s.rect(g, trackX, ty, trackW, 5, 2, SceneMenuScreen.a(0x80000000, al));
         if (t > 0.01f) s.rect(g, trackX, ty, Math.max(5, trackW * t), 5, 2, SceneMenuScreen.a(0xFF000000 | accent, al));
@@ -214,7 +204,7 @@ final class OptionsPage {
         boolean hov = inClip && s.over(x - 4, y + 1, w + 8, 23) && !s.accountOpen;
         float hv = s.ease("tg" + name, hov, 16f), k = s.ease("tgon" + name, on, 14f);
         if (hv > 0.02f) s.rect(g, x - 4, y + 1, w + 8, 23, 6, SceneMenuScreen.a(0x14FFFFFF, hv * al));
-        if (has) s.icon(g, icon, x + 7, y + 12, 12, SceneMenuScreen.a(SceneMenuScreen.mix(0xFF8E9AB0, 0xFFFFFFFF, hv), al));
+        if (has) s.icon(g, icon, x + 7, y + 12, 12, SceneMenuScreen.a(SceneMenuScreen.mix(0xFFB4C0D2, 0xFFFFFFFF, hv), al));
         s.text(g, name, x + (has ? 19 : 0), y + 8, 1f, SceneMenuScreen.a(0xFFE6ECF6, al));
         float sx = x + w - 30, sy = y + 6;
         s.rect(g, sx, sy, 30, 14, 7, SceneMenuScreen.a(SceneMenuScreen.mix(0xFF3A4458, 0xFF000000 | accent, k), al));

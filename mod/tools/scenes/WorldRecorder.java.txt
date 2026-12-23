@@ -1,0 +1,74 @@
+package com.iceymod.screen;
+import java.io.*; import java.nio.*; import java.util.*; import java.util.concurrent.*;
+import net.minecraft.client.Minecraft; import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.block.model.*; import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.*; import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.core.*; import net.minecraft.core.registries.*; import net.minecraft.resources.*; import net.minecraft.server.level.*;
+import net.minecraft.tags.*; import net.minecraft.util.RandomSource; import net.minecraft.world.Difficulty; import net.minecraft.world.level.*;
+import net.minecraft.world.level.biome.*; import net.minecraft.world.level.block.*; import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules; import net.minecraft.world.level.levelgen.*; import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.material.*; import net.minecraft.world.phys.Vec3;
+public class PetSheet {
+    static final int R = 12; private static boolean started;
+    static void log(String s){ System.out.println("[REC] "+s); }
+    public static void run(Screen title){ if(started) return; started=true; Thread th=new Thread(() -> { try {
+        Minecraft mc=Minecraft.getInstance(); Thread.sleep(4000);
+        mc.execute(() -> { mc.options.pauseOnLostFocus=false; mc.options.renderDistance().set(2); mc.options.simulationDistance().set(5);
+            mc.createWorldOpenFlows().createFreshLevel("rec"+System.currentTimeMillis(), new LevelSettings("rec", GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, new GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT), new WorldOptions(Long.parseLong(System.getenv().getOrDefault("SEED","20261")), true, false), WorldPresets::createNormalWorldDimensions, title); });
+        while (mc.getSingleplayerServer()==null || mc.level==null || mc.player==null) Thread.sleep(500);
+        log("in the world"); var srv=mc.getSingleplayerServer(); ServerLevel lv=srv.overworld();
+        for (String w : System.getenv("PLACES").split(",")) { try {
+            String[] a=w.split(":"); BlockPos from=new BlockPos(a.length>2?Integer.parseInt(a[2]):0,80,0);
+            BlockPos at=srv.submit(() -> { if(a[1].startsWith("v_")){ TagKey<net.minecraft.world.level.levelgen.structure.Structure> t=switch(a[1]){case "v_plains"->StructureTags.ON_PLAINS_VILLAGE_MAPS;case "v_savanna"->StructureTags.ON_SAVANNA_VILLAGE_MAPS;case "v_desert"->StructureTags.ON_DESERT_VILLAGE_MAPS;case "v_taiga"->StructureTags.ON_TAIGA_VILLAGE_MAPS;default->StructureTags.ON_SNOWY_VILLAGE_MAPS;}; return lv.findNearestMapStructure(t,from,100,false);}
+                var k=ResourceKey.create(Registries.BIOME,Identifier.withDefaultNamespace(a[1])); var p=lv.findClosestBiome3d(h->h.is(k),from,6400,32,64); return p==null?null:p.getFirst(); }).get();
+            if(at==null){ log(a[0]+" not found"); continue; } log(a[0]+" at "+at); int cx=at.getX()>>4, cz=at.getZ()>>4; long t0=System.currentTimeMillis();
+            srv.submit(() -> { for(int x=-R-1;x<=R+1;x++)for(int z=-R-1;z<=R+1;z++) lv.setChunkForced(cx+x,cz+z,true); }).get();
+            for(;;){ Thread.sleep(1000); int n=srv.submit(() -> { int c=0; for(int x=-R-1;x<=R+1;x++)for(int z=-R-1;z<=R+1;z++) if(lv.getChunkSource().getChunkNow(cx+x,cz+z)==null) c++; return c; }).get(); if(n==0) break; if(System.currentTimeMillis()-t0>240000){ log("chunks missing "+n); break; } }
+            log("chunks "+(System.currentTimeMillis()-t0)/1000+"s"); Thread.sleep(1500);
+            srv.submit(() -> { try { save(mc,lv,a[0],at); } catch(Throwable t){ t.printStackTrace(); } }).get();
+            srv.submit(() -> { for(int x=-R-1;x<=R+1;x++)for(int z=-R-1;z<=R+1;z++) lv.setChunkForced(cx+x,cz+z,false); }).get();
+        } catch(Throwable t){ t.printStackTrace(); } }
+        System.out.println("SHEETS DONE");
+    } catch(Throwable t){ t.printStackTrace(); System.out.println("SHEETS DONE"); } }); th.setDaemon(true); th.start(); }
+    static final Direction[] D=Direction.values();
+    static Map<String,Integer> tex; static ByteBuffer bb=ByteBuffer.allocate(92*4096).order(ByteOrder.LITTLE_ENDIAN); static OutputStream os; static int count;
+    static int tex(String n){ return tex.computeIfAbsent(n,k->tex.size()); }
+    static void put(int t,float[] p,float[] u,float[] v,int a,int b,int c,int d,int tint,int sky,int blk,int em,int face,int fl,float nx,float ny,float nz) throws IOException {
+        if(bb.remaining()<92){ os.write(bb.array(),0,bb.position()); bb.clear(); }
+        bb.putInt(t); for(float f:p)bb.putFloat(f); for(float f:u)bb.putFloat(f); for(float f:v)bb.putFloat(f);
+        bb.putInt(a).putInt(b).putInt(c).putInt(d).putInt(tint).putInt(sky).putInt(blk).putInt(em).putInt(face).putInt(fl).putFloat(nx).putFloat(ny).putFloat(nz); count++; }
+    static void save(Minecraft mc, ServerLevel lv, String name, BlockPos at) throws Exception {
+        tex=new LinkedHashMap<>(); count=0; bb.clear(); os=new BufferedOutputStream(new FileOutputStream(System.getenv("S")+"/rt/"+name+".quads"),1<<20);
+        int W=R*16, X0=(at.getX()>>4)*16+8, Z0=(at.getZ()>>4)*16+8; int n=2*W+7; int[][] hf=new int[n][n], ht=new int[n][n];
+        for(int i=0;i<n;i++)for(int j=0;j<n;j++){ int x=X0-W-3+i,z=Z0-W-3+j; hf[i][j]=lv.getHeight(Heightmap.Types.OCEAN_FLOOR,x,z); ht[i][j]=lv.getHeight(Heightmap.Types.WORLD_SURFACE,x,z); }
+        int Y0=lv.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,X0,Z0);
+        var disp=mc.getBlockRenderer(); var colors=mc.getBlockColors(); RandomSource rnd=RandomSource.create(); List<BlockModelPart> parts=new ArrayList<>(); BlockPos.MutableBlockPos m=new BlockPos.MutableBlockPos(), q=new BlockPos.MutableBlockPos();
+        for(int x=X0-W;x<X0+W;x++)for(int z=Z0-W;z<Z0+W;z++){ int i=x-X0+W+3,j=z-Z0+W+3; int lo=999; for(int a=-3;a<=3;a++)for(int b=-3;b<=3;b++) lo=Math.min(lo,hf[i+a][j+b]);
+            double far=Math.hypot(x-X0,z-Z0); 
+            for(int y=Math.max(lo-4,-60);y<=ht[i][j];y++){ m.set(x,y,z); BlockState st=lv.getBlockState(m); if(st.isAir()) continue; float bx=x-X0,by=y-Y0,bz=z-Z0;
+                FluidState fs=st.getFluidState();
+                if(!fs.isEmpty()){ boolean wat=fs.is(FluidTags.WATER); q.set(x,y+1,z); boolean open=!lv.getFluidState(q).is(wat?FluidTags.WATER:FluidTags.LAVA); float h=open?fs.getOwnHeight():1f; int t=tex(wat?"block/water_still":"block/lava_still");
+                    int col=wat?lv.getBiome(m).value().getWaterColor():0xFFFFFF, fl=wat?2:0, em=wat?0:15;
+                    if(open&&!lv.getBlockState(q).isSolidRender()) put(t,new float[]{bx,by+h,bz},new float[]{1,0,0},new float[]{0,0,1},0,0,16,16,col,15,0,em,1,fl,0,1,0);
+                    for(Direction d:D){ if(d.getAxis()==Direction.Axis.Y) continue; q.setWithOffset(m,d); BlockState o=lv.getBlockState(q); if(!o.getFluidState().isEmpty()||!o.isAir()) continue; float px=bx+(d==Direction.EAST?1:0), pz=bz+(d==Direction.SOUTH?1:0); boolean ax=d.getAxis()==Direction.Axis.X;
+                        put(t,new float[]{px,by+h,pz},ax?new float[]{0,0,1}:new float[]{1,0,0},new float[]{0,-h,0},0,0,16,16,col,15,0,em,d.get3DDataValue(),fl,0,0,0); } }
+                if(st.getRenderShape()!=RenderShape.MODEL) continue;
+                boolean leaf=st.getBlock() instanceof LeavesBlock; boolean cut=ItemBlockRenderTypes.getChunkRenderType(st)!=ChunkSectionLayer.SOLID; boolean thin=!leaf&&cut&&st.getCollisionShape(lv,m).isEmpty();
+                if(thin&&far>110) continue;
+                Vec3 off=st.getOffset(m); int em=st.getLightEmission(); parts.clear(); rnd.setSeed(st.getSeed(m)); disp.getBlockModel(st).collectParts(rnd,parts);
+                for(int k=0;k<7;k++){ Direction d=k<6?D[k]:null; int blk=0;
+                    if(d!=null){ q.setWithOffset(m,d); BlockState o=lv.getBlockState(q); if(!Block.shouldRenderFace(st,o,d)||(leaf&&(o.getBlock() instanceof LeavesBlock))) continue; blk=lv.getBrightness(LightLayer.BLOCK,q); } else blk=lv.getBrightness(LightLayer.BLOCK,m);
+                    if(em>=10) blk=0;
+                    for(BlockModelPart part:parts) for(BakedQuad b:part.getQuads(d)) { var sp=b.sprite(); float[] U=new float[4],V=new float[4]; int c0=0; for(int c=0;c<4;c++){ long uv=b.packedUV(c); U[c]=(UVPair.unpackU(uv)-sp.getU0())/(sp.getU1()-sp.getU0())*16; V[c]=(UVPair.unpackV(uv)-sp.getV0())/(sp.getV1()-sp.getV0())*16; }
+                        float mu=Math.min(Math.min(U[0],U[1]),Math.min(U[2],U[3])),mv=Math.min(Math.min(V[0],V[1]),Math.min(V[2],V[3])),xu=Math.max(Math.max(U[0],U[1]),Math.max(U[2],U[3])),xv=Math.max(Math.max(V[0],V[1]),Math.max(V[2],V[3]));
+                        float best=1e9f; for(int c=0;c<4;c++){ float e=(U[c]-mu)+(V[c]-mv); if(e<best){best=e;c0=c;} } int c1=(c0+1)&3,c3=(c0+3)&3; if(U[c1]-U[c0]<U[c3]-U[c0]){int s=c1;c1=c3;c3=s;}
+                        var P=b.position(c0);var A=b.position(c1);var B=b.position(c3); String nm=sp.contents().name().getPath(); boolean over=nm.contains("overlay"); Direction bd=b.direction(); float ov=over?0.003f:0;
+                        float[] p={bx+P.x()+(float)off.x+bd.getStepX()*ov,by+P.y()+(float)off.y+bd.getStepY()*ov,bz+P.z()+(float)off.z+bd.getStepZ()*ov},u={A.x()-P.x(),A.y()-P.y(),A.z()-P.z()},v={B.x()-P.x(),B.y()-P.y(),B.z()-P.z()};
+                        int tint=0xFFFFFF; if(b.isTinted()){ int r=0,g=0,l=0; for(int c=0;c<5;c++){ q.set(x+(c==1?5:c==2?-5:0),y,z+(c==3?5:c==4?-5:0)); int cc=colors.getColor(st,lv,q,b.tintIndex()); r+=cc>>16&255;g+=cc>>8&255;l+=cc&255; } tint=r/5<<16|g/5<<8|l/5; }
+                        // the true normal, facing the way the game says
+                        float nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]; var P0=b.position(0);var P1=b.position(1);var P3=b.position(3); float ax=P1.x()-P0.x(),ay=P1.y()-P0.y(),az=P1.z()-P0.z(),cx=P3.x()-P0.x(),cy=P3.y()-P0.y(),cz=P3.z()-P0.z(); float gx=ay*cz-az*cy,gy=az*cx-ax*cz,gz=ax*cy-ay*cx; if(gx*nx+gy*ny+gz*nz<0){nx=-nx;ny=-ny;nz=-nz;}
+                        int a0=Math.round(mu),a1=Math.round(mv); put(tex(nm),p,u,v,a0,a1,Math.max(1,Math.round(xu)-a0),Math.max(1,Math.round(xv)-a1),tint,15,blk,em,bd.get3DDataValue(),16|(thin?1:0)|(leaf?64:0),nx,ny,nz); } } } }
+        os.write(bb.array(),0,bb.position()); os.close(); try(PrintWriter w=new PrintWriter(System.getenv("S")+"/rt/"+name+".tex")){ w.println(count); for(String s:tex.keySet()) w.println(s); }
+        log(name+" faces "+count+" textures "+tex.size()+" ground "+Y0);
+    }
+}

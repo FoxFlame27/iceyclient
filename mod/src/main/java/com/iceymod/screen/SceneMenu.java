@@ -29,14 +29,14 @@ public final class SceneMenu {
         Screen cur = MC.screen(mc);
         // Leaving a server puts the game's own server list up. With the scene menu chosen, that menu comes instead.
         if (cur instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen && mc.level == null && sinceWorld < 200
-                && MenuPrefs.isSceneTitle() && !failed && com.iceymod.menu.SceneModel.of(Scenes.current()) != null) {
+                && MenuPrefs.isSceneTitle() && !failed && com.iceymod.menu.ScenePicture.of(Scenes.current()) != null) {
             sinceWorld = 100000;
             MC.setScreen(mc, new SceneMenuScreen());
             return;
         }
         if (!(cur instanceof TitleScreen)) { titleTicks = 0; return; }
         if (MenuPrefs.isSceneTitle()) {
-            if (!failed && com.iceymod.menu.SceneModel.of(Scenes.current()) != null) MC.setScreen(mc, new SceneMenuScreen());
+            if (!failed && com.iceymod.menu.ScenePicture.of(Scenes.current()) != null) MC.setScreen(mc, new SceneMenuScreen());
             return;
         }
         if (MenuPrefs.titleMenu().isEmpty() && !asked) {

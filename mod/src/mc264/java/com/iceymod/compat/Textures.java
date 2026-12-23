@@ -21,10 +21,18 @@ public final class Textures {
     private static final Map<Identifier, TextureResources> MADE = new ConcurrentHashMap<>();
     private static final ByteBuffer PAD = ByteBuffer.allocateDirect(4);
 
+    /** Like register, but smoothed when drawn at another size. */
+    public static void registerSmooth(Identifier id, Supplier<String> label, NativeImage img) {
+        register(id, img, TextureResources.from2dImage(label, img, RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR)));
+    }
+
     public static void register(Identifier id, Supplier<String> label, NativeImage img) {
+        register(id, img, TextureResources.from2dImage(label, img));
+    }
+
+    private static void register(Identifier id, NativeImage img, TextureResources res) {
         TextureManager tm = Minecraft.getInstance().getTextureManager();
         if (MADE.remove(id) != null) { try { tm.release(id); } catch (Throwable ignored) {} }
-        TextureResources res = TextureResources.from2dImage(label, img);
         upload(img, res.texture());
         tm.registerProvider(id, new ExternalTextureProvider(res));
         MADE.put(id, res);

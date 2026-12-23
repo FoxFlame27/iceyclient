@@ -20,6 +20,13 @@ public final class Textures {
         MADE.put(id, tex);
     }
 
+    /** Like register, but smoothed when drawn at another size. */
+    public static void registerSmooth(Identifier id, Supplier<String> label, NativeImage img) {
+        DynamicTexture tex = new SmoothTexture(label, img);
+        Minecraft.getInstance().getTextureManager().register(id, tex);
+        MADE.put(id, tex);
+    }
+
     /** The image's pixels changed: send them to the graphics card again. */
     public static void refresh(Identifier id, Supplier<String> label, NativeImage img) {
         DynamicTexture tex = MADE.get(id);

@@ -128,7 +128,7 @@ public class CosmeticsScreen extends VirtualScreen {
         float al = outCubic((System.currentTimeMillis() - openedAt) / 220f);
         int accent = 0xFF000000 | MenuPrefs.accent();
         MenuBridge.poll("");
-        if (minecraft.level == null) { mouseTurn = 4f; drawPlace(g, 1f, 0f, 1f, true); }
+        if (minecraft.level == null) { drawPlace(g, 1f, 1f); }
         g.fill(0, 0, VW, VH, a(0x9A0A1020, al));
         CosmeticState.Wear worn = CosmeticState.local();
 

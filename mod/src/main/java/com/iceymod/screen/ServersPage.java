@@ -33,8 +33,8 @@ final class ServersPage {
 
     void scroll(float step) { scroll -= step; }
 
-    /** How tall the pane wants to be for what is on this page. */
-    float wantH() { return form != 0 ? 300 : s.servers.isEmpty() ? 250 : 63 + s.servers.size() * 66 + 12; }
+    /** 5847 as 5,847. */
+    static String count(long n) { return String.format(java.util.Locale.ROOT, "%,d", n); }
 
     private void openForm(int kind, ServerData d) {
         form = kind; editing = d;
@@ -89,76 +89,64 @@ final class ServersPage {
 
     void draw(Gfx g, float x, float y, float w, float h, float al, int accent, float delta) {
         List<SceneMenuScreen.Entry> list = s.servers;
-        s.pageHead(g, x, y, "Servers", list.isEmpty() ? "Nothing saved yet" : list.size() == 1 ? "1 saved server" : list.size() + " saved servers", al);
-        if (form == 0) {
-            float bx = x + w - 18;
-            float aw = s.buttonW(Icons.PLUS, "Add server"), dw = s.buttonW(Icons.PLUG, "Direct connect");
-            if (s.button(g, bx - aw, y + 16, aw, 24, Icons.PLUS, "Add server", 1, al)) openForm(1, null);
-            if (w > 470 && s.button(g, bx - aw - 8 - dw, y + 16, dw, 24, Icons.PLUG, "Direct connect", 0, al)) openForm(3, null);
-            if (w > 510 && s.iconButton(g, bx - aw - 8 - dw - 8 - 24, y + 16, 24, Icons.REFRESH, "Refresh", false, 1f, al)) { ServerPing.forget(); s.loadServers(); }
-        }
-        g.fill(Math.round(x + 14), Math.round(y + 56), Math.round(x + w - 14), Math.round(y + 57), SceneMenuScreen.a(0x22FFFFFF, al));
+        s.pageHead(g, x, y, form == 1 ? "Add a server" : form == 2 ? "Edit server" : form == 3 ? "Direct connect" : "Servers",
+                form == 3 ? "Join a server once, without saving it" : form != 0 ? "Saved to the game's own server list"
+                : list.isEmpty() ? "Nothing saved yet" : list.size() == 1 ? "1 saved server" : list.size() + " saved servers", al);
+        if (form != 0) { form(g, x, y + 48, w, h - 48, al, accent, delta); return; }
+        float bx = x + w, aw = s.buttonW(Icons.PLUS, "Add server"), dw = s.buttonW(Icons.PLUG, "Direct connect");
+        if (s.button(g, bx - aw, y + 6, aw, 28, Icons.PLUS, "Add server", 1, al)) { openForm(1, null); return; }
+        if (s.button(g, bx - aw - 8 - dw, y + 6, dw, 28, Icons.PLUG, "Direct connect", 0, al)) { openForm(3, null); return; }
+        if (s.iconButton(g, bx - aw - 8 - dw - 8 - 28, y + 6, 28, Icons.REFRESH, "Refresh", false, 1f, al)) { ServerPing.forget(); s.loadServers(); }
 
-        if (form != 0) { form(g, x, y + 58, w, h - 58, al, accent, delta); return; }
-
-        float top = y + 63, bottom = y + h - 10, rowH = 66;
-        float max = Math.max(0, list.size() * rowH - (bottom - top));
-        scroll = Math.max(0, Math.min(max, scroll));
+        float top = y + 50, bottom = y + h, gap = 10, ch = 84;
         if (list.isEmpty()) {
-            float cy = (top + bottom) / 2f;
-            s.textC(g, "§lNo servers yet", x + w / 2f, cy + 2, 1.5f, SceneMenuScreen.a(0xFFFFFFFF, al));
-            s.textC(g, "Save the servers you play on and join them from here.", x + w / 2f, cy + 22, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
-            float aw = s.buttonW(Icons.PLUS, "Add server");
-            if (s.button(g, x + w / 2f - aw / 2f, cy + 42, aw, 24, Icons.PLUS, "Add server", 1, al)) openForm(1, null);
+            float cy = (top + bottom) / 2f - 40;
+            s.textC(g, "§lNo servers yet", x + w / 2f, cy, 2f, SceneMenuScreen.a(0xFFFFFFFF, al));
+            s.textC(g, "Save the servers you play on and join them from here.", x + w / 2f, cy + 24, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
             return;
         }
-        g.enableScissor(Math.round(x + 4), Math.round(top), Math.round(x + w - 4), Math.round(bottom));
+        int cols = w > 560 ? 2 : 1, rows = (list.size() + cols - 1) / cols;
+        float cw = (w - gap * (cols - 1)) / cols;
+        float max = Math.max(0, rows * (ch + gap) - gap - (bottom - top));
+        scroll = Math.max(0, Math.min(max, scroll));
+        g.enableScissor(Math.round(x - 2), Math.round(top), Math.round(x + w + 2), Math.round(bottom));
         try {
             for (int i = 0; i < list.size(); i++) {
                 SceneMenuScreen.Entry e = list.get(i);
-                float ry = top + i * rowH - scroll;
-                if (ry + rowH < top || ry > bottom) continue;
-                boolean inView = s.my >= top && s.my < bottom;
-                boolean hov = inView && s.over(x + 12, ry, w - 24, rowH - 4) && !s.accountOpen;
+                float cx = x + (i % cols) * (cw + gap), cy = top + (i / cols) * (ch + gap) - scroll;
+                if (cy + ch < top || cy > bottom) continue;
+                boolean hov = s.my >= top && s.my < bottom && s.over(cx, cy, cw, ch) && !s.accountOpen;
                 float hv = s.ease("srow" + i, hov, 16f);
-                s.rect(g, x + 12, ry, w - 24, rowH - 6, 8, SceneMenuScreen.a(0xFFFFFFFF, (0.055f + 0.065f * hv) * al));
-                s.ring(g, x + 12, ry, w - 24, rowH - 6, 8, SceneMenuScreen.a(SceneMenuScreen.mix(0x1CFFFFFF, 0x55FFFFFF, hv), al));
+                s.card(g, cx, cy, cw, ch, hv, al);
                 ServerPing.Result ping = ServerPing.get(e.server.ip);
                 if (e.icon == null && ping.icon != null) e.icon = MenuTextures.fromBytes(e.server.ip, ping.icon);
-                s.rect(g, x + 20, ry + 7, 46, 46, 8, SceneMenuScreen.a(0x40000000, al));
-                s.icon(g, e, x + 21, ry + 8, 44, al);
-                float right = x + w - 22, mid = ry + (rowH - 6) / 2f;
+                s.icon(g, e, cx + 12, cy + 12, 60, al);
+                float tx = cx + 84, right = cx + cw - 12, tw = right - tx, low = cy + ch - 12 - 24;
                 if (confirmDelete == e.server) {
-                    s.text(g, "§l" + s.fit(e.title(), w - 350, 1.25f), x + 78, mid - 13, 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
-                    s.text(g, "Remove this server from the list?", x + 78, mid + 4, 1f, SceneMenuScreen.a(0xFFF0A878, al));
+                    s.text(g, s.fit("§l" + e.title(), tw, 1.25f), tx, cy + 14, 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
+                    s.text(g, s.fit("Remove it from the list?", tw, 1f), tx, cy + 30, 1f, SceneMenuScreen.a(0xFFFFC09A, al));
                     float rw = s.buttonW(Icons.TRASH, "Remove"), kw = s.buttonW((char) 0, "Keep");
-                    if (s.button(g, right - rw, mid - 12, rw, 24, Icons.TRASH, "Remove", 2, al)) { delete(e.server); return; }
-                    if (s.button(g, right - rw - 8 - kw, mid - 12, kw, 24, (char) 0, "Keep", 0, al)) confirmDelete = null;
+                    if (s.button(g, right - rw, low, rw, 24, Icons.TRASH, "Remove", 2, al)) { delete(e.server); return; }
+                    if (s.button(g, right - rw - 6 - kw, low, kw, 24, (char) 0, "Keep", 0, al)) confirmDelete = null;
                     continue;
                 }
-                // From the right: Join, edit and remove (plain until the mouse is on the row), then how the server is doing.
-                float jw = s.buttonW(Icons.PLAY, "Join");
-                if (s.button(g, right - jw, mid - 12, jw, 24, Icons.PLAY, "Join", 1, al)) { s.join(e.server); return; }
-                float bx = right - jw - 8;
-                if (s.iconButton(g, bx - 24, mid - 12, 24, Icons.TRASH, "Remove", true, 0.15f + 0.85f * hv, al)) { confirmDelete = e.server; }
-                if (s.iconButton(g, bx - 24 - 4 - 24, mid - 12, 24, Icons.PENCIL, "Edit", false, 0.15f + 0.85f * hv, al)) { openForm(2, e.server); return; }
-                float statusRight = bx - 24 - 4 - 24 - 14;
-                int col = ping.state == 1 ? (ping.ms < 80 ? 0xFF4ADE80 : ping.ms < 180 ? 0xFFE8C860 : 0xFFF08A7A) : ping.state == 2 ? 0xFFF08A7A : 0xFF9FB0C8;
-                String line1 = ping.state == 0 ? "Checking…" : ping.state == 2 ? "No answer" : "§l" + ping.online + " online";
-                String line2 = ping.state == 1 ? ping.ms + " ms" : "";
-                float sw = 0;
-                if (w > 430) {
-                    sw = Math.max(s.textW(line1, 1f), s.textW(line2, 1f));
-                    s.textR(g, line1, statusRight, line2.isEmpty() ? mid - 4 : mid - 11, 1f, SceneMenuScreen.a(ping.state == 1 ? 0xFFFFFFFF : col, al));
-                    if (!line2.isEmpty()) s.textR(g, line2, statusRight, mid + 2, 1f, SceneMenuScreen.a(col, al));
+                // Edit and remove: there once the mouse is on the card.
+                float tools = 0;
+                if (hv > 0.05f) {
+                    tools = 48 * hv;
+                    if (s.iconButton(g, right - 20, cy + 10, 20, Icons.TRASH, "Remove", true, hv, al)) confirmDelete = e.server;
+                    if (s.iconButton(g, right - 44, cy + 10, 20, Icons.PENCIL, "Edit", false, hv, al)) { openForm(2, e.server); return; }
                 }
-                float tw = statusRight - sw - 12 - (x + 78);
                 String motd = ping.state == 1 && ping.motd != null ? ping.motd.replaceAll("§.", "").replaceAll("\\s+", " ").trim() : "";
-                boolean named = !e.title().equals(e.server.ip);
-                boolean three = !motd.isEmpty() && named;
-                s.text(g, "§l" + s.fit(e.title(), tw, 1.25f), x + 78, mid - (three ? 19 : 13), 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
-                s.text(g, s.fit(motd.isEmpty() ? (named ? e.server.ip : "Saved server") : motd, tw, 1f), x + 78, mid + (three ? -3 : 4), 1f, SceneMenuScreen.a(0xFFB8C4D6, al));
-                if (three) s.text(g, s.fit(e.server.ip, tw, 1f), x + 78, mid + 9, 1f, SceneMenuScreen.a(0xFF7F8CA3, al));
+                s.text(g, s.fit("§l" + e.title(), tw - tools, 1.25f), tx, cy + 14, 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
+                s.text(g, s.fit(motd.isEmpty() ? e.server.ip : motd, tw - tools, 1f), tx, cy + 30, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
+                // How it is doing, and Join
+                float jw = s.buttonW(Icons.PLAY, "Join");
+                int dot = ping.state == 1 ? (ping.ms < 120 ? 0xFF4ADE80 : ping.ms < 250 ? 0xFFF0CE5A : 0xFFF0805A) : ping.state == 2 ? 0xFFF0705A : 0xFFA0AEC4;
+                String state = ping.state == 0 ? "Checking…" : ping.state == 2 ? "No answer" : count(ping.online) + " online  ·  " + ping.ms + " ms";
+                s.rect(g, tx, low + 10, 5, 5, 2, SceneMenuScreen.a(dot, al));
+                s.text(g, s.fit(state, tw - jw - 18, 1f), tx + 9, low + 8.5f, 1f, SceneMenuScreen.a(0xFFE2E9F4, al));
+                if (s.button(g, right - jw, low, jw, 24, Icons.PLAY, "Join", 1, al)) { s.join(e.server); return; }
                 if (hov && s.clicked) {
                     long now = System.currentTimeMillis();
                     if (lastIndex == i && now - lastClick < 350) { s.click(); s.join(e.server); return; }
@@ -166,28 +154,20 @@ final class ServersPage {
                 }
             }
         } finally { g.disableScissor(); }
-        if (max > 0) {
-            float view = bottom - top, bar = Math.max(18, view * view / (list.size() * rowH));
-            s.rect(g, x + w - 7, top + (view - bar) * (scroll / max), 3, bar, 1, SceneMenuScreen.a(0x66FFFFFF, al));
-        }
+        s.scrollBar(g, x + w + 5, top, bottom - top, scroll, max, al);
     }
 
     private void form(Gfx g, float x, float y, float w, float h, float al, int accent, float delta) {
-        float fw = Math.min(380, w - 48), fh = form == 3 ? 150 : 198;
-        float fx = x + (w - fw) / 2f, fy = y + Math.max(8, (h - fh) / 2f - 16);
-        s.rect(g, fx - 18, fy - 16, fw + 36, fh + 28, 10, SceneMenuScreen.a(0x33060A14, al));
-        s.ring(g, fx - 18, fy - 16, fw + 36, fh + 28, 10, SceneMenuScreen.a(0x24FFFFFF, al));
-        String title = form == 1 ? "Add a server" : form == 2 ? "Edit server" : "Direct connect";
-        String sub = form == 3 ? "Join a server once, without saving it." : "It is saved to the game's own server list.";
-        s.text(g, "§l" + title, fx, fy + 4, 1.25f, SceneMenuScreen.a(0xFFFFFFFF, al));
-        s.text(g, sub, fx, fy + 19, 1f, SceneMenuScreen.a(0xFF9FB0C8, al));
-        float cy = fy + 44;
+        float fw = Math.min(400, w - 40), fh = form == 3 ? 110 : 158;
+        float fx = x + (w - fw) / 2f, fy = y + Math.max(0, (h - fh - 40) / 2f - 24);
+        s.card(g, fx - 20, fy - 18, fw + 40, fh + 36, 0f, al);
+        float cy = fy;
         if (form != 3) {
-            s.text(g, "NAME", fx, cy, 1f, SceneMenuScreen.a(0xFF8E9AB0, al));
+            s.text(g, "NAME", fx, cy, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
             input(g, 1, Icons.PENCIL, fx, cy + 12, fw, "Minecraft Server", accent, al, delta);
             cy += 48;
         }
-        s.text(g, "ADDRESS", fx, cy, 1f, SceneMenuScreen.a(0xFF8E9AB0, al));
+        s.text(g, "ADDRESS", fx, cy, 1f, SceneMenuScreen.a(0xFFC3CEDF, al));
         input(g, 2, Icons.LINK, fx, cy + 12, fw, "play.example.net", accent, al, delta);
         cy += 52;
         String ok = form == 3 ? "Join" : "Save";
@@ -199,8 +179,8 @@ final class ServersPage {
     private void input(Gfx g, int slot, char icon, float x, float y, float w, String hint, int accent, float al, float delta) {
         boolean on = s.focus == slot;
         float fv = s.ease("in" + slot, on, 16f);
-        s.rect(g, x, y, w, 26, 6, SceneMenuScreen.a(0x70000000, al));
-        s.ring(g, x, y, w, 26, 6, SceneMenuScreen.a(SceneMenuScreen.mix(0x33FFFFFF, 0xFF000000 | accent, fv), al));
+        s.rect(g, x, y, w, 26, 8, SceneMenuScreen.a(SceneMenuScreen.mix(0x1FFFFFFF, 0x33FFFFFF, fv), al));
+        if (fv > 0.02f) s.ring(g, x, y, w, 26, 8, SceneMenuScreen.a(0xFF000000 | accent, fv * al));
         boolean icons = s.iconsUsable();
         if (icons) s.icon(g, icon, x + 14, y + 13, 12, SceneMenuScreen.a(SceneMenuScreen.mix(0xFF8E9AB0, 0xFFFFFFFF, fv), al));
         s.field(g, slot, x + (icons ? 28 : 9), y + 9, w - (icons ? 36 : 18), hint, delta);
