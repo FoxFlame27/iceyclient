@@ -1,6 +1,7 @@
-// The launcher's background: a turning panorama, always. (There used to
-// be a choice between this and the snow picture; the snow picture now
-// only shows when no panorama can be read or drawn on this computer.)
+// The launcher's background: the picture of the selected installation
+// (utils/version-art.js), one fading into the next when another is picked.
+// While there is no installation: a turning panorama, or the snow picture
+// when none can be read or drawn on this computer.
 //
 // The panoramas are the ones the title screen in game is given: the pack
 // picked in Settings, or all of Icey's packs when that is on shuffle
@@ -36,6 +37,7 @@ const PanoBg = (() => {
   let list = null, queue = [], shownId = '';
   let generation = 0;                  // apply() calls; a slow load from an earlier one is dropped
   let lostContext = false;
+  let picture = '', picGen = 0;        // the installation's picture on screen
 
   const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
   const paused = () => document.hidden || root.classList.contains('game-running');
@@ -290,6 +292,48 @@ const PanoBg = (() => {
     } catch (_) { stop(true); }
   }
 
+  // ── The picture of the selected installation ──
+  function show(url) {
+    if (!wanted() || !url || url === picture) return;
+    const gen = ++picGen;
+    const img = new Image();
+    img.onload = () => {
+      if (gen !== picGen || !wanted()) return;
+      if (active) stop(false);
+      build();
+      place();
+      picture = url;
+      const abs = 'url("' + new URL(url, location.href).href + '")';
+      const layer = document.createElement('div');
+      layer.className = 'pano-bg-pic';
+      layer.style.backgroundImage = abs;
+      wrap.insertBefore(layer, shade);
+      wrap.classList.add('pano-bg-pics');
+      root.style.setProperty('--pano-still', abs);
+      root.setAttribute('data-bg', 'panorama');
+      void layer.offsetWidth;
+      layer.classList.add('on');
+      setTimeout(() => { while (layer.previousElementSibling && layer.previousElementSibling.classList.contains('pano-bg-pic')) layer.previousElementSibling.remove(); }, 900);
+    };
+    // The user's own picture was moved or deleted: our landscape instead.
+    img.onerror = async () => {
+      if (gen !== picGen) return;
+      const ours = VersionArt.ours(await VersionArt.selected());
+      if (gen === picGen && url !== ours) show(ours);
+    };
+    img.src = url;
+  }
+
+  function clearPicture() {
+    picGen++;
+    picture = '';
+    if (!wrap) return;
+    wrap.classList.remove('pano-bg-pics');
+    wrap.querySelectorAll('.pano-bg-pic').forEach(e => e.remove());
+    root.removeAttribute('data-bg');
+    root.style.removeProperty('--pano-still');
+  }
+
   function stop(failed) {
     active = false;
     ready = false;
@@ -312,9 +356,13 @@ const PanoBg = (() => {
   // Called at start and whenever the setting, the layout or the secret
   // mode changes.
   async function apply() {
-    if (!wanted()) { if (active) stop(false); api.unavailable = false; return; }
+    if (!wanted()) { clearPicture(); if (active) stop(false); api.unavailable = false; return; }
     build();
     place();
+    const inst = await VersionArt.selected();
+    if (!wanted()) return;
+    if (inst) { api.unavailable = false; show(VersionArt.url(inst)); return; }
+    if (picture) clearPicture();
     if (active) return;
     active = true;
     api.unavailable = false;
@@ -333,6 +381,8 @@ const PanoBg = (() => {
 
   const api = {
     apply,
+    // The picture of the installation that was just picked.
+    show,
     // Another panorama was picked for the title screen: show that one.
     reload: async () => { if (active) stop(false); await apply(); },
     // True when panoramas were asked for and none could be shown: the
@@ -348,6 +398,14 @@ const PanoBg = (() => {
   SettingsManager.onChange((key) => {
     if (key === 'layoutTheme' || key === 'skiflameMode') PanoBg.apply();
     else if (key === 'selectedPanorama') PanoBg.reload();
+  });
+  // Another installation selected, its picture changed, one deleted, or the
+  // account's installations arrived from another computer.
+  let soon = 0;
+  window.icey.onMcEvent((data) => {
+    if (data.type !== 'installations-changed') return;
+    clearTimeout(soon);
+    soon = setTimeout(() => PanoBg.apply(), 150);
   });
   const wait = () => { if (SettingsManager._settings) PanoBg.apply(); else setTimeout(wait, 40); };
   wait();

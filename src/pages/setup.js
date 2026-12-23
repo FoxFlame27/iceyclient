@@ -24,6 +24,8 @@ function _setupEsc(s) {
 
 const _SETUP_CHECK = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
+const _SETUP_ARROW = (pts) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="${pts}"/></svg>`;
+
 function _setupPick(group, value, selected, image, name, desc) {
   return `
     <button class="setup-pick ${selected ? 'selected' : ''}" onclick="_setupChoose('${group}', '${value}', this)">
@@ -172,39 +174,104 @@ function _setupRender() {
   const id = _setupSteps[_setupStep];
   const [title, intro] = _SETUP_TITLES[id];
   const last = _setupStep === _setupSteps.length - 1;
-  const done = Math.round(((_setupStep + 1) / _setupSteps.length) * 100);
 
-  page.innerHTML = `
-    <div class="options-v2 setup-page">
-      <div class="options-v2-header">
-        <div class="options-v2-title">Setup</div>
-        <div class="setup-progress">
-          <span class="setup-progress-text">Step ${_setupStep + 1} of ${_setupSteps.length}</span>
-          <span class="setup-progress-bar"><span style="width:${done}%"></span></span>
-        </div>
-      </div>
-
+  // The frame and the player beside it stay; only the panel is new.
+  if (!page.querySelector('.setup-stage')) {
+    page.innerHTML = `
+      <div class="setup-stage">
+        <div class="options-v2 setup-page" id="setup-panel"></div>
+        <div class="setup-player" id="setup-player" aria-hidden="true"><canvas id="setup-skin"></canvas><span class="setup-player-ice"></span></div>
+      </div>`;
+    _setupInitSkin();
+  }
+  document.getElementById('setup-panel').innerHTML = `
       <div class="setup-step-head">
-        <div class="options-section-heading">${title}</div>
+        <div class="setup-kicker">Step ${_setupStep + 1} of ${_setupSteps.length}</div>
+        <div class="setup-title">${title}</div>
         <div class="setup-intro">${intro}</div>
       </div>
-      ${_setupStepHtml(id)}
-
+      <div class="setup-body">${_setupStepHtml(id)}</div>
       <div class="setup-actions">
+        <button class="options-btn setup-back" onclick="_setupGo(-1)" ${_setupStep ? '' : 'disabled'}>${_SETUP_ARROW('15 18 9 12 15 6')}<span>Back</span></button>
+        <div class="setup-steps">
+          ${_setupSteps.map((s, i) => `<button class="setup-step ${i === _setupStep ? 'now' : i < _setupStep ? 'done' : ''}" onclick="_setupGo(${i - _setupStep})" title="${_SETUP_TITLES[s][0]}" aria-label="${_SETUP_TITLES[s][0]}"></button>`).join('')}
+        </div>
         <button class="options-btn setup-skip" onclick="_setupDone(false)">Skip setup</button>
-        ${_setupStep > 0 ? '<button class="options-btn" onclick="_setupGo(-1)">Back</button>' : ''}
-        <button class="options-btn options-btn-primary" onclick="${last ? '_setupDone(true)' : '_setupGo(1)'}">${last ? 'Finish' : 'Next'}</button>
-      </div>
-    </div>`;
+        <button class="options-btn options-btn-primary" onclick="${last ? '_setupDone(true)' : '_setupGo(1)'}"><span>${last ? 'Finish' : 'Next'}</span>${_SETUP_ARROW('9 18 15 12 9 6')}</button>
+      </div>`;
   page.scrollTop = 0;
 }
 
 function _setupGo(by) {
-  if (_setupImport.busy) return;
+  if (_setupImport.busy || !by) return;
   const next = _setupStep + by;
   if (next < 0 || next >= _setupSteps.length) return;
   _setupStep = next;
   _setupRender();
+  if (by > 0) _setupSkinWave();
+}
+
+// ── The player beside the panel ────────────────────────────────────────
+// The signed-in player with what they wear. Before that, or offline: Icey.
+// They wave at every step.
+let _setupViewer = null, _setupSkinSize = null, _setupWaveTimer = 0, _setupSkinGen = 0;
+
+function _setupDisposeSkin() {
+  _setupSkinGen++;
+  clearTimeout(_setupWaveTimer);
+  if (_setupSkinSize) { _setupSkinSize.disconnect(); _setupSkinSize = null; }
+  if (_setupViewer) { try { _setupViewer.dispose(); } catch (_) {} _setupViewer = null; }
+}
+
+async function _setupInitSkin() {
+  _setupDisposeSkin();
+  const gen = _setupSkinGen;
+  const box = document.getElementById('setup-player');
+  if (!box || !window.skinview3d) return;
+  let viewer = null;
+  try {
+    const auth = await window.icey.getAuth();
+    let tex = null;
+    if (auth && auth.username) { try { tex = await window.icey.getSkinTexture(auth.username); } catch (_) {} }
+    if (gen !== _setupSkinGen || !box.isConnected) return;
+    if (!tex || !tex.dataUrl) tex = { dataUrl: 'assets/icey-skin.png', slim: false };
+    // A canvas that had a viewer cannot be given another one.
+    const canvas = document.createElement('canvas');
+    canvas.id = 'setup-skin';
+    box.querySelector('canvas').replaceWith(canvas);
+    viewer = new skinview3d.SkinViewer({ canvas, width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight) });
+    _setupViewer = viewer;
+    await viewer.loadSkin(tex.dataUrl, { model: tex.slim ? 'slim' : 'default' });
+    if (gen !== _setupSkinGen) return;
+    viewer.fov = 36;
+    viewer.zoom = 0.78;
+    viewer.controls.enabled = false;
+    viewer.playerWrapper.rotation.y = -0.5;      // turned towards the panel
+    viewer.globalLight.intensity = 2.6;
+    viewer.cameraLight.intensity = 1.1;
+    await CharacterRig.apply(viewer, CharacterRig.get());
+    await _homeWearCosmetics(viewer);
+    if (gen !== _setupSkinGen) return;
+    canvas.classList.add('shown');
+    _setupSkinWave();
+    _setupSkinSize = new ResizeObserver(() => {
+      const w = box.clientWidth, h = box.clientHeight;
+      viewer.renderPaused = !(w > 0 && h > 0);   // another page, or a narrow window
+      if (w > 0 && h > 0) viewer.setSize(w, h);
+    });
+    _setupSkinSize.observe(box);
+  } catch (e) {
+    console.warn('[setup] 3D skin failed:', e);
+    if (gen === _setupSkinGen) _setupDisposeSkin();
+  }
+}
+
+function _setupSkinWave() {
+  const v = _setupViewer;
+  if (!v) return;
+  clearTimeout(_setupWaveTimer);
+  v.animation = new skinview3d.WaveAnimation();
+  _setupWaveTimer = setTimeout(() => { if (_setupViewer === v) v.animation = new skinview3d.IdleAnimation(); }, 1800);
 }
 
 // The page is in the new language the moment it is picked: the text on
@@ -337,6 +404,7 @@ async function _setupLogin(kind) {
     Toast.success('Signed in as ' + username);
     if (typeof loadNavProfile === 'function') loadNavProfile();
     if (typeof HomePageInit === 'function') HomePageInit().catch(() => {});
+    _setupInitSkin();
   }
   _setupRenderAccount(username);
 }
@@ -503,6 +571,7 @@ async function _setupImportRun() {
     }
   } catch (_) {}
   Toast.success('Import finished');
+  if (_setupImport.accounts) _setupInitSkin();
   if (typeof loadNavProfile === 'function') loadNavProfile();
   if (typeof HomePageInit === 'function') HomePageInit().catch(() => {});
   _setupRender();
@@ -513,6 +582,8 @@ async function _setupImportRun() {
 async function _setupDone(finished) {
   if (_setupImport.busy) return;
   await SettingsManager.markSetupDone();
+  _setupDisposeSkin();
+  document.getElementById('page-setup').innerHTML = '';
   if (finished) Toast.success('All set. Have fun!');
   switchPage('home');
 }

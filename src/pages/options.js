@@ -775,6 +775,7 @@ function _optToggleJvmArgs() {
   const content = document.getElementById('jvm-args-content');
   if (toggle && content) { toggle.classList.toggle('expanded'); content.classList.toggle('visible'); }
 }
+let _optJavaBusy = false;
 async function _optAutoDetectJava() {
   const javaPath = await window.icey.autoDetectJava();
   const desc = document.getElementById('opt-java-desc');
@@ -782,9 +783,21 @@ async function _optAutoDetectJava() {
     if (desc) desc.textContent = javaPath;
     await SettingsManager.set('javaPath', javaPath);
     Toast.success('Java found: ' + javaPath);
+    return;
+  }
+  // None on this computer: get one, right here.
+  if (_optJavaBusy) return;
+  _optJavaBusy = true;
+  if (desc) desc.dataset.busy = '1';
+  const res = await window.icey.downloadJava();
+  _optJavaBusy = false;
+  const now = document.getElementById('opt-java-desc');
+  if (now) { delete now.dataset.busy; now.textContent = res.path || 'Not found'; }
+  if (res.path) {
+    await SettingsManager.set('javaPath', res.path);
+    Toast.success('Java installed');
   } else {
-    if (desc) desc.textContent = 'Not found';
-    Toast.error('Java not found. Please install Java 21.');
+    Toast.error('Java could not be downloaded. Check your internet connection and try again.');
   }
 }
 async function _optBrowseJava() {

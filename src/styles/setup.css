@@ -1,52 +1,74 @@
-/* Setup page (pages/setup.js). It is put together from the Settings
-   cards; only what Settings doesn't have is styled here. No blur and no
-   animation on this page: it should feel instant. */
+/* Setup page (pages/setup.js): a sheet of dark ice with the step on it,
+   and the player standing beside it in the scene. The cards on the sheet
+   are the ones Settings uses; only what Settings doesn't have is here. */
 
-#page-setup {
-  padding: 0 32px 32px;
-  display: flex;
-  justify-content: center;
+#page-setup { padding: 20px 28px 24px; }
+.setup-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 25vw, 360px);
+  gap: 12px;
+  align-items: center;
+  max-width: 1320px;
+  min-height: 100%;
+  margin: 0 auto;
 }
 .setup-page {
-  width: 100%;
-  max-width: 940px;
-  padding-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: min(620px, 100%);
+  padding: 30px 34px 20px;
+  box-sizing: border-box;
+  border-radius: 26px 26px 26px 8px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 38%),
+    rgba(9,13,24,0.66);
+  backdrop-filter: blur(16px) saturate(115%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 24px 60px rgba(0,0,0,0.4);
+}
+.setup-step-head { text-align: center; margin: 0 0 24px; }
+.setup-kicker {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.setup-title {
+  margin-top: 4px;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  font-size: 36px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 .setup-intro {
-  margin-top: 6px;
+  max-width: 560px;
+  margin: 8px auto 0;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-secondary);
 }
-.setup-page .options-section-heading { margin: 0; font-size: 15px; }
-.setup-step-head { margin-top: 6px; }
+.setup-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.setup-body > * { width: 100%; }
 
-/* Where you are: plain words and a thin line */
-.setup-progress {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 10px;
+:root[data-layout="frost"] .setup-page { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 38%), rgba(8,13,26,0.82); }
+
+/* ── The player ── */
+.setup-player { position: relative; align-self: stretch; min-height: 420px; max-height: 760px; }
+.setup-player canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.4s ease;
 }
-.setup-progress-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.setup-progress-bar {
-  flex: 1;
-  max-width: 260px;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.12);
-  overflow: hidden;
-}
-.setup-progress-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
+.setup-player canvas.shown { opacity: 1; }
+.setup-player-ice {
+  position: absolute;
+  left: 16%; right: 16%; bottom: 9%;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
 }
 
 /* ── Picture choices: a real screenshot, the name under it ── */
@@ -57,6 +79,7 @@
 }
 .setup-picks-3 { grid-template-columns: 1fr 1fr 1fr; }
 .setup-pick {
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -150,6 +173,7 @@
   font-size: 13px;
 }
 .setup-account-note {
+  text-align: center;
   margin-top: 10px;
   font-size: 12.5px;
   color: var(--text-muted);
@@ -206,6 +230,7 @@ label.setup-imp-row:hover { background: rgba(255,255,255,0.04); }
 .setup-imp-row.off .setup-imp-counts { opacity: 0.45; }
 .setup-imp-row.bad .setup-imp-name { color: var(--text-secondary); }
 .setup-import-actions {
+  justify-content: center;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -214,23 +239,49 @@ label.setup-imp-row:hover { background: rgba(255,255,255,0.04); }
 .setup-import-actions .options-btn { padding: 10px 20px !important; font-size: 13.5px; }
 .setup-import-progress { font-size: 13px; color: var(--text-secondary); margin-left: 6px; }
 
-/* ── Finish ── */
+/* ── Bottom row: back, where you are, on ── */
 .setup-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 10px;
-  margin-top: 10px;
-  padding-top: 18px;
-  border-top: 1px solid var(--glass-line);
+  margin-top: 26px;
 }
-.setup-actions .options-btn { padding: 11px 22px !important; font-size: 14px; min-width: 96px; }
+.setup-actions .options-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px !important;
+  font-size: 14px;
+  min-width: 104px;
+}
+.setup-actions .setup-back:disabled { visibility: hidden; }
+/* Little ice cubes: done, here, still to come. Click one to go there. */
+.setup-steps { flex: 1; display: flex; justify-content: center; }
+.setup-step {
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.setup-step::before {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.2);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.setup-step:hover::before { background: rgba(255,255,255,0.5); }
+.setup-step.done::before { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.setup-step.now::before { width: 26px; background: var(--accent); }
 .setup-actions .setup-skip {
-  margin-right: auto;
   min-width: 0;
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
-  color: var(--text-muted) !important;
+  color: var(--text-secondary) !important;
 }
 .setup-actions .setup-skip:hover { color: var(--text-primary) !important; transform: none; }
 /* Flat here: no gloss, no glow. */
@@ -253,6 +304,10 @@ label.setup-imp-row:hover { background: rgba(255,255,255,0.04); }
 /* The Setup tab is only in the bar until setup has been done once. */
 :root[data-setup="done"] .nav-tab[data-page="setup"] { display: none; }
 
+@media (max-width: 980px) {
+  .setup-stage { grid-template-columns: minmax(0, 1fr); }
+  .setup-player { display: none; }
+}
 @media (max-width: 760px) {
   .setup-picks { grid-template-columns: 1fr; }
 }

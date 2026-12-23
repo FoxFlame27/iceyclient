@@ -1,15 +1,12 @@
 /* ───────────────────────────────────────────────────────────────
-   Panorama background (utils/pano-bg.js).
+   The launcher's background (utils/pano-bg.js): the picture of the
+   selected installation, or a turning panorama while there is none.
+   <html data-bg="panorama"> is set once one of them is really on screen;
+   until then the snow picture shows.
 
-   The choice in Settings → Appearance → Background: the snow picture
-   (nothing here applies then) or Minecraft's panoramas, turning slowly.
-   <html data-bg="panorama"> is set once a panorama is really on screen,
-   so until then, and when none can be read, the snow picture shows.
-
-   Classic and Liquid: it takes the place of the blurred backdrop behind
-   the whole window, under the same veil, with less blur so the scene can
-   still be made out. Frost: sharp inside the page frame, as the snow
-   picture is there.
+   Classic and Liquid: behind the whole window, under the veil; the
+   picture is sharp on the home page and soft under the other pages.
+   Frost: sharp inside the page frame, as the snow picture is there.
    ─────────────────────────────────────────────────────────────── */
 
 #pano-bg {
@@ -35,6 +32,26 @@
   transition: opacity 0.9s ease;
 }
 .pano-bg-shade { display: none; }
+
+/* ── The installation's picture ── */
+#pano-bg.pano-bg-pics canvas { display: none; }
+.pano-bg-pic {
+  position: absolute;
+  inset: -3%;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  animation: panoPicDrift 50s ease-in-out infinite alternate;
+}
+.pano-bg-pic.on { opacity: 1; }
+@keyframes panoPicDrift {
+  from { transform: translate3d(-1%, -0.5%, 0) scale(1.01); }
+  to   { transform: translate3d(1%, 0.5%, 0) scale(1.05); }
+}
+:root.game-running .pano-bg-pic { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .pano-bg-pic { animation: none; } }
+:root:not([data-layout="frost"]) body:has(#page-home.active, #page-setup.active) #pano-bg { filter: none; }
+:root:not([data-layout="frost"]) body:not(:has(#page-home.active, #page-setup.active)) #pano-bg.pano-bg-pics { filter: blur(7px); }
 
 /* The backdrop under it, and behind the bars in Frost: a soft still of
    the same panorama instead of the snow. */
@@ -66,7 +83,7 @@
   background: linear-gradient(180deg, rgba(6,12,26,0.66) 0%, rgba(5,9,19,0.80) 55%, rgba(4,7,15,0.90) 100%);
   transition: opacity 0.25s ease;
 }
-:root[data-layout="frost"] #page-container:has(#page-home.active) .pano-bg-shade { opacity: 0; }
+:root[data-layout="frost"] #page-container:has(#page-home.active, #page-setup.active) .pano-bg-shade { opacity: 0; }
 
 /* The home page's own snow picture steps aside (its shade stays, the
    name and the cards need it), and so does the falling snow: it would

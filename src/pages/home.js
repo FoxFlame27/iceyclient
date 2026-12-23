@@ -90,7 +90,7 @@ async function HomePageInit() {
       <div class="home-liquid-side">
         ${SettingsManager.isSkiflame()
           ? `<img class="home-liquid-logo-img home-skiflame-logo" src="assets/skiflame-logo.png" alt="Skiflame" onerror="this.style.display='none'">`
-          : `<img class="home-liquid-logo-img" src="assets/icon.png" alt="Icey Client" onerror="this.style.display='none'">
+          : `<img class="home-liquid-logo-img ${_liquidAuthUser ? 'home-liquid-face' : ''}" src="${_liquidAuthUser ? `https://nmsr.nickac.dev/face/${encodeURIComponent(_liquidAuthUser)}?overlay=true` : 'assets/icon.png'}" alt="Icey Client" onerror="this.onerror=null;this.classList.remove('home-liquid-face');this.src='assets/icon.png'">
         <div class="home-liquid-title">ICEY CLIENT</div>`}
         <div class="home-timer ${showTimer ? '' : 'hidden'}" id="home-timer">
           <span class="home-timer-label">Playtime</span>
@@ -297,16 +297,14 @@ async function _loadHomeInstallations() {
     }
     container.innerHTML = installations.map(inst => {
       const isSelected = inst.selected;
-      const imageUrl = inst.image
-        ? `file://${inst.image.replace(/\\/g, '/')}`
-        : 'assets/installbg-default.png';
+      const imageCss = VersionArt.css(inst);
       const platformLabel = inst.platform === 'fabric'
         ? '<img src="assets/fabric.png" alt="Fabric" title="Fabric">'
         : '<img class="vanilla" src="assets/vanilla-icon.png" alt="Vanilla" title="Vanilla">';
       const platformClass = inst.platform === 'fabric' ? 'fabric' : 'vanilla';
       return `
         <div class="home-inst-card ${isSelected ? 'selected' : ''}" onclick="_homeSelectInstallation('${inst.id}')">
-          <div class="home-inst-card-img" style="background-image: url('${imageUrl}')">
+          <div class="home-inst-card-img" style="background-image:${imageCss}">
             <div class="home-inst-card-version-overlay">${inst.version}</div>
           </div>
           <div class="home-inst-card-body">
@@ -337,13 +335,11 @@ async function _loadHomeInstMenu() {
   let installations = [];
   try { installations = await window.icey.getInstallations(); } catch (_) {}
   const items = installations.map(inst => {
-    const imageUrl = inst.image
-      ? `file://${inst.image.replace(/\\/g, '/')}`
-      : 'assets/installbg-default.png';
+    const imageCss = VersionArt.css(inst);
     const platform = inst.platform === 'fabric' ? 'Fabric' : 'Vanilla';
     return `
       <button class="hg-inst-item ${inst.selected ? 'selected' : ''}" onclick="_homeSelectInstallation('${inst.id}')">
-        <span class="hg-inst-thumb" style="background-image:url('${imageUrl}')"></span>
+        <span class="hg-inst-thumb" style="background-image:${imageCss}"></span>
         <span class="hg-inst-text">
           <span class="hg-inst-name">${_escapeHtml(inst.name)}</span>
           <span class="hg-inst-meta">${platform} ${_escapeHtml(inst.version)}</span>
@@ -959,7 +955,7 @@ async function _deckLoadInstallations() {
   _deck.items.installations = installations.map(inst => ({
     key: inst.id, id: inst.id, name: inst.name,
     sub: `${inst.platform === 'fabric' ? 'Fabric' : 'Vanilla'} ${inst.version}`,
-    image: inst.image ? 'file://' + encodeURI(inst.image.replace(/\\/g, '/')) : 'assets/installbg-default.png',
+    image: VersionArt.url(inst), art: VersionArt.css(inst),
   }));
   const sel = installations.findIndex(i => i.selected);
   _deck.index.installations = sel >= 0 ? sel : 0;
@@ -1063,7 +1059,7 @@ function _deckRender() {
       }
     } else {
       // The installation's picture, the one set on the Installations page.
-      art.style.backgroundImage = `url("${it.image}")`;
+      art.style.backgroundImage = it.art;
     }
 
     const ribbon = document.createElement('span');
@@ -1209,6 +1205,7 @@ function _deckGo(i) {
     // The front card is the selected installation; save once the deck rests.
     clearTimeout(_deck.saveTimer);
     const id = items[i].id;
+    PanoBg.show(items[i].image);
     _deck.saveTimer = setTimeout(() => _deckSelectInstallation(id), 260);
   }
 }

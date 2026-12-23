@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('icey', {
 
   // Misc
   autoDetectJava: () => ipcRenderer.invoke('auto-detect-java'),
+  downloadJava: () => ipcRenderer.invoke('download-java'),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   sendFeedback: (text) => ipcRenderer.invoke('send-feedback', text),
   getInstallStamp: () => ipcRenderer.invoke('get-install-stamp'),

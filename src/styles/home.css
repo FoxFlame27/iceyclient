@@ -492,6 +492,13 @@ span.home-inst-card-platform.icon.icon {
           drop-shadow(0 0 96px rgba(91,200,245,0.22));
   animation: heroFloat 6s ease-in-out infinite;
 }
+/* The signed-in player's own face, rounded like the app icon. */
+.home-liquid-logo-img.home-liquid-face {
+  width: clamp(180px, 22.5vw, 354px);   /* the size the icon has inside its picture */
+  aspect-ratio: 1;
+  border-radius: 21%;
+  image-rendering: pixelated;
+}
 
 .home-liquid-title {
   font-family: 'Outfit', 'Inter', system-ui, sans-serif;
@@ -533,6 +540,7 @@ span.home-inst-card-platform.icon.icon {
   .home-liquid-menu { justify-self: stretch; max-width: 100%; }
   .home-liquid-side { padding: 0; gap: 10px; }
   .home-liquid-logo-img { width: 160px; }
+  .home-liquid-logo-img.home-liquid-face { width: 130px; }
   .home-liquid-title { font-size: 24px; }
 }
 

@@ -279,9 +279,7 @@ function _renderInstallationCards(installations) {
   grid.innerHTML = installations.map(inst => {
     const isSelected = inst.selected;
     const isDetailSelected = inst.id === _installSelectedId;
-    const imageStyle = inst.image
-      ? `background-image: url('file://${inst.image.replace(/\\/g, '/')}')`
-      : `background-image: url('assets/installbg-default.png')`;
+    const imageStyle = `background-image: ${VersionArt.css(inst)}`;
     const isFabricActive = inst.platform === 'fabric' && inst.fabricActive;
 
     return `

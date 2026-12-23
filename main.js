@@ -369,6 +369,7 @@ function readInstallations() {
 function writeInstallations(data) {
   // Save all installations (including auto-detected ones that the user has interacted with)
   writeJsonAtomic(INSTALLATIONS_FILE, data);
+  try { if (mainWindow) broadcast('mc-event', { type: 'installations-changed' }); } catch (_) {}
 }
 
 // ── Settings ───────────────────────────────────────────
@@ -430,7 +431,7 @@ function writeSettings(data) {
 }
 
 // ── Download helper ────────────────────────────────────
-function downloadFile(url, dest) {
+function downloadFile(url, dest, onProgress) {
   return new Promise((resolve, reject) => {
     const doRequest = (requestUrl, redirectCount) => {
       if (redirectCount > 5) {
@@ -453,6 +454,7 @@ function downloadFile(url, dest) {
         res.on('data', (chunk) => {
           downloadedBytes += chunk.length;
           file.write(chunk);
+          if (onProgress && totalBytes > 0) onProgress(Math.round((downloadedBytes / totalBytes) * 100));
           if (mainWindow && totalBytes > 0) {
             broadcast('download-progress', {
               downloaded: downloadedBytes,
@@ -832,12 +834,9 @@ function launchMinecraft(installationId, opts = {}) {
       }
     }
     if (!javaPath) javaPath = autoDetectJava();
-    if (!javaPath) {
-      log('error', '[LAUNCH] No Java found anywhere!');
-      return reject(new Error('JAVA_NOT_FOUND'));
-    }
-    log('info', '[LAUNCH] Final Java path: ' + javaPath);
-    if (mainWindow) broadcast('mc-event', { type: 'console-log', message: 'Java: ' + javaPath, level: 'info' });
+    // None on this computer: the version gate below downloads one.
+    log('info', '[LAUNCH] Final Java path: ' + (javaPath || 'none yet'));
+    if (mainWindow) broadcast('mc-event', { type: 'console-log', message: 'Java: ' + (javaPath || 'none found, downloading one'), level: 'info' });
 
     // Shared .minecraft for libraries/assets/versions
     const mcDir = getDefaultMcDir();
@@ -886,7 +885,9 @@ function launchMinecraft(installationId, opts = {}) {
     // through Rosetta), and must not get -XstartOnFirstThread.
     const legacyLwjgl = _usesLwjgl2(versionJson);
     try {
-      const requiredJava = versionJson.javaVersion?.majorVersion || 0;
+      // Version files without the entry: only a computer with no working
+      // Java needs an answer, and 21 is what most versions run on.
+      const requiredJava = versionJson.javaVersion?.majorVersion || (javaPath && _javaMajorOf(javaPath) ? 0 : 21);
       if (legacyLwjgl) javaPath = await _ensureLegacyJava();
       else javaPath = await ensureJavaForVersion(javaPath, requiredJava);
       log('info', '[LAUNCH] Java after version gate: ' + javaPath);
@@ -2798,6 +2799,16 @@ function _extractArchive(archive, destDir) {
     `Expand-Archive -LiteralPath ${q(archive)} -DestinationPath ${q(destDir)} -Force`], opts);
 }
 
+// Fetches a Java archive and tells the pages how far it is (the launch
+// button and Settings show it).
+async function _fetchJava(major, url, archive) {
+  let last = -1;
+  const tell = (percent) => { if (percent !== last) { last = percent; try { broadcast('mc-event', { type: 'java-progress', major, percent }); } catch (_) {} } };
+  tell(0);
+  try { await downloadFile(url, archive, tell); }
+  finally { try { broadcast('mc-event', { type: 'java-progress', major, percent: null }); } catch (_) {} }
+}
+
 async function _downloadJavaRuntime(required) {
   const osName = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
   const arch = process.arch === 'arm64' ? 'aarch64' : 'x64';
@@ -2806,7 +2817,7 @@ async function _downloadJavaRuntime(required) {
   const destDir = path.join(javaRoot, `jre-${required}`);
   const archive = path.join(javaRoot, `jre-${required}.` + (osName === 'windows' ? 'zip' : 'tar.gz'));
   fs.mkdirSync(javaRoot, { recursive: true });
-  await downloadFile(url, archive);
+  await _fetchJava(required, url, archive);
   try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (_) {}
   fs.mkdirSync(destDir, { recursive: true });
   _extractArchive(archive, destDir);
@@ -2845,7 +2856,12 @@ async function _ensureLegacyJava() {
   _mcToast('Downloading Java 8 for this old Minecraft version (one-time, ~45 MB)…', 'info');
   _mcConsole('Downloading Java 8 from Adoptium…', 'info');
   fs.mkdirSync(javaRoot, { recursive: true });
-  await downloadFile(url, archive);
+  try {
+    await _fetchJava(8, url, archive);
+  } catch (e) {
+    log('error', '[JAVA] Java 8 download failed: ' + e.message);
+    throw new Error('JAVA_TOO_OLD:8:0');
+  }
   try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (_) {}
   fs.mkdirSync(destDir, { recursive: true });
   _extractArchive(archive, destDir);
@@ -7319,7 +7335,13 @@ app.whenReady().then(() => {
 
   // Java
   ipcMain.handle('auto-detect-java', () => {
-    return autoDetectJava();
+    // macOS has a /usr/bin/java that is no Java at all, so it has to answer.
+    const found = autoDetectJava();
+    return found && _javaMajorOf(found) ? found : '';
+  });
+  ipcMain.handle('download-java', async () => {
+    try { return { path: await ensureJavaForVersion('', 21) }; }
+    catch (e) { return { error: e.message }; }
   });
 
   // Identifies this copy of the app on disk, so Setup can be offered
