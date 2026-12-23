@@ -851,14 +851,13 @@
     B(-2.5, y - 0.8, -1.7, 5, 3.6, 3.4, m, 'metal'), B(-1.5, y - 1.8, -1.3, 3, 1, 2.6, dark, 'metal'), B(-1, y, -2.1, 2, 2, 4.2, gem, 'gem'), B(-1.5, y - 0.4, -1.9, 3, 0.4, 3.8, '#fff3b8', 'metal'),
     ...both(s => [B(at2(s, 2.5, half - 4), y + 0.2, -1.1, half - 4, 1.8, 2.2, m, 'metal'), B(at2(s, half - 2, 2), y + 0.2 + bend, -1.1, 2, 2, 2.2, m, 'metal'), B(at2(s, half - 0.4, 1.6), y + bend * 2, -1.4, 1.6, 2.4, 2.8, dark, 'metal'), B(at2(s, 3.6, 1), y + 0.6, -1.3, 1, 1, 2.6, dark, 'metal')]),
   ];
-  // The leather that holds them: a plate with stitches and rivets, and a belt across the chest.
+  // The leather that holds them: a plate with stitches and rivets on the back; nothing shows in front.
   const STITCH = grid(10, 10, (x, y) => (x === 0 || y === 0 || x === 9 || y === 9 ? 'd' : (x === 1 || y === 1 || x === 8 || y === 8) && (x + y) % 2 ? 's' : (x * 5 + y * 3) % 11 === 0 ? 'l' : 'c'));
   const harness = (c, d, l, m) => [
     B(-5, -17, -6, 10, 10, 1.5, c, 'plain', { pal: { c, d, l, s: '#d8b98a' }, k: STITCH, f: STITCH, s: ['d'], t: ['d'], b: ['d'] }),
     B(-3, -15, -6.9, 6, 6, 1, d, 'cloth'), B(-3.4, -12.8, -7.1, 6.8, 1.6, 1.2, m, 'metal'),
     ...[[-4.4, -8.6], [3.2, -8.6], [-4.4, -16.4], [3.2, -16.4]].map(([x, y]) => B(x, y, -6.4, 1.2, 1.2, 0.6, m, 'metal')),
   ];
-  const sash = (c, d, m, s) => P([B(-1.5, -12, 0, 3, 24, 0.9, c, 'plain', { pal: { c, d, s: '#d8b98a' }, f: grid(3, 24, (x, y) => (x === 1 ? 'c' : y % 3 === 1 ? 's' : 'd')) }), B(-2, 1, -0.1, 4, 4, 1.3, m, 'metal', { pal: { m, k: d, h: '#fff3b8' }, f: ['hmmm', 'mkkm', 'mkkm', 'mmmm'] })], { pivot: [0, -12.8, 4.7], rot: [0, 0, s * 0.5] });
   const STEEL = { h: '#ffffff', w: '#f2f7fb', a: '#c9d3de', b: '#a3afbd', g: '#6f7c8c', d: '#76838f' };
   const slung = (boxes, x, y, z, a, o) => P(boxes, { lean: true, pivot: [x, y, z], rot: [0, 0, a], ...(o || {}) });
   const half = { still: true, scale: 0.5 };
@@ -910,13 +909,13 @@
   WINGS.push(
     {
       id: 'crossed_swords', name: 'Crossed Swords', desc: 'One for the fight, one for the pose.', ...half,
-      parts: [P(harness('#6b4326', '#46290f', '#83552f', '#f0c23c')), sash('#6b4326', '#46290f', '#f0c23c', 1),
+      parts: [P(harness('#6b4326', '#46290f', '#83552f', '#f0c23c')),
         slung([...blade(5, 25, 7, { h: '#e9ffff', w: '#c4fbff', a: '#5fe6ee', b: '#33bfd0', g: '#17808f', d: '#1e93a3' }, { rune: '#eaffff', rune2: '#8ffcff' }), ...guard(8, 8, '#f0c23c', '#b9811a', '#2fe0f0', -0.9), ...grip(10.6, 7, '#5a3218', '#3b1f0d', '#f0c23c', '#f0c23c'), ...pommel(17.4, '#f0c23c', '#2fe0f0')], 0, -13.4, -8.3, 0.86),
         slung([...blade(5, 25, 7, { h: '#fff0d8', w: '#ffc48a', a: '#e8683a', b: '#c0402a', g: '#6e1a1c', d: '#8c2620' }, { rune: '#ffd23a', rune2: '#fff6c0' }), ...guard(8, 8, '#4a4652', '#2c2933', '#ff5a2a', 0.9), ...grip(10.6, 7, '#2a2630', '#15131a', '#ff8a3a', '#4a4652'), ...pommel(17.4, '#4a4652', '#ff5a2a')], 0, -13.8, -10.9, -0.9)],
     },
     {
       id: 'king_sword', name: "King's Greatsword", desc: 'Too heavy to swing. Perfect to carry around.', ...half,
-      parts: [P(harness('#7a1f2b', '#4d1019', '#96303c', '#ffd23a')), sash('#7a1f2b', '#4d1019', '#ffd23a', -1),
+      parts: [P(harness('#7a1f2b', '#4d1019', '#96303c', '#ffd23a')),
         slung([...blade(7, 32, 7, STEEL, { rune: '#ffd23a', rune2: '#fff6c0' }), B(-2.5, 1, -1.5, 5, 6, 3, '#f0c23c', 'metal', { pal: { g: '#f0c23c', h: '#fff0a8', d: '#b9811a', r: '#d92a3a' }, k: ['ghhhg', 'gdrdg', 'grrrg', '.grg.', '.ghg.', '..g..'], f: ['ghhhg', 'gdrdg', 'grrrg', '.grg.', '.ghg.', '..g..'] }),
           ...guard(8, 10, '#ffd23a', '#c98d16', '#e0243c', 0.5), ...both(s => [B(at2(s, 5, 3), 9.8, -0.8, 3, 1.4, 1.6, '#fff0a8', 'metal'), B(at2(s, 6.6, 1.6), 6.8, -0.8, 1.6, 1.6, 1.6, '#c98d16', 'metal')]),
           ...grip(10.8, 9, '#8c1f2e', '#5c101b', '#ffe27a', '#ffd23a'), ...pommel(19.6, '#ffd23a', '#e0243c'), ...[-1.8, -0.4, 1].map((x, i) => B(x, 23.6, -0.5, 0.8, i === 1 ? 2 : 1.4, 1, '#ffd23a', 'metal'))], 0, -17.8, -10, 0.88)],
@@ -924,12 +923,12 @@
     },
     {
       id: 'twin_katanas', name: 'Twin Katanas', desc: 'Folded a thousand times. The laundry was not.', ...half,
-      parts: [P(harness('#2a2630', '#141218', '#3b3644', '#d9a92f')), sash('#a81c2c', '#6e0f1b', '#d9a92f', 1),
-        { lean: true, ...katana('#16141c', '#4a4658', '#c4202f', '#e3b23c'), pivot: [0, -13, -8.4], rot: [0, 0, 0.8] }, { lean: true, ...katana('#5c0f1a', '#a8303f', '#23202b', '#e3b23c'), pivot: [0, -13.8, -11.2], rot: [0, 0, -0.92] }],
+      parts: [P(harness('#2a2630', '#141218', '#3b3644', '#d9a92f')),
+        { lean: true, ...katana('#16141c', '#4a4658', '#c4202f', '#e3b23c'), pivot: [0, -14.4, -8.4], rot: [0, 0, 0.72] }, { lean: true, ...katana('#5c0f1a', '#a8303f', '#23202b', '#e3b23c'), pivot: [0, -15.2, -11.2], rot: [0, 0, -0.84] }],
     },
     {
       id: 'frost_blade', name: 'Frostbrand', desc: 'The Icey Client sword. Do not lick it.', ...half,
-      parts: [P(harness('#24476b', '#142b45', '#33608c', '#dff6ff')), sash('#24476b', '#142b45', '#dff6ff', -1),
+      parts: [P(harness('#24476b', '#142b45', '#33608c', '#dff6ff')),
         slung([...blade(7, 29, 7, FROSTY, { rune: '#eaffff', rune2: '#9af0ff' }),
           ...[[3, 0, 5], [3, -9, 4], [2.6, -17, 3]].flatMap(([x, y, h], i) => both(s => [B(at2(s, x, 1.4), y - h - (s > 0 ? 0 : 3), -0.7, 1.4, h, 1.4, '#bdeeff', 'crystal'), B(at2(s, x + 1.2, 1), y - h + 2 - (s > 0 ? 0 : 3), -0.5, 1, h - 1.6, 1, '#e9fbff', 'crystal')])),
           ...guard(8, 9, '#cfeaf7', '#7fb4d6', '#2f9bff', 0.6), ...both(s => [B(at2(s, 5, 1.4), 9.6, -0.7, 1.4, 4, 1.4, '#bdeeff', 'crystal'), B(at2(s, 7.6, 1.6), 10.4, -0.8, 1.6, 5.4, 1.6, '#a8e6ff', 'crystal'), B(at2(s, 3.4, 1.2), 4.4, -0.6, 1.2, 3.4, 1.2, '#e9fbff', 'crystal')]),
@@ -938,7 +937,7 @@
     },
     {
       id: 'magma_cleaver', name: 'Magma Cleaver', desc: 'Forged in a lava lake. The smith wants his arm back.', ...half,
-      parts: [P(harness('#3a2a26', '#1f1512', '#52392f', '#8a8078')), sash('#3a2a26', '#1f1512', '#8a8078', 1),
+      parts: [P(harness('#3a2a26', '#1f1512', '#52392f', '#8a8078')),
         slung([B(-4.5, -23, -0.8, 9, 30, 1.6, '#2a2430', 'obsidian'), B(-4.5, -26, -0.8, 6, 3, 1.6, '#2a2430', 'obsidian'), B(-4.5, -28, -0.8, 3, 2, 1.6, '#2a2430', 'obsidian'),
           // The ground edge, chipped, and the lava that shows through the stone.
           B(4.5, -20, -0.4, 1, 9, 0.8, '#8a8296', 'metal'), B(4.5, -9, -0.4, 1, 6, 0.8, '#8a8296', 'metal'), B(4.5, -1, -0.4, 1, 6, 0.8, '#8a8296', 'metal'), B(5.2, -17, -0.3, 0.8, 4, 0.6, '#b9b2c4', 'metal'), B(5.2, -7, -0.3, 0.8, 3, 0.6, '#b9b2c4', 'metal'),
@@ -950,7 +949,7 @@
     },
     {
       id: 'void_blade', name: 'Void Blade', desc: 'Cuts yesterday. The wound shows up tomorrow.', ...half,
-      parts: [P(harness('#2b1f40', '#170f26', '#3f2e5c', '#c9a0ff')), sash('#2b1f40', '#170f26', '#c9a0ff', -1),
+      parts: [P(harness('#2b1f40', '#170f26', '#3f2e5c', '#c9a0ff')),
         slung([
           // Two halves with a gap that shines.
           ...both(s => [B(at2(s, 1, 2.6), -16, -0.7, 2.6, 23, 1.4, '#2a1f4a', 'plain', { pal: { h: '#b98cff', a: '#3a2a66', b: '#24193f', w: '#6a4cc0' }, f: grid(3, 23, (x, y) => ((s > 0 ? x === 2 : x === 0) ? 'h' : (x + y * 2) % 9 === 0 ? 'w' : y % 2 ? 'a' : 'b')), k: grid(3, 23, (x, y) => ((s > 0 ? x === 0 : x === 2) ? 'h' : (x + y * 2) % 9 === 0 ? 'w' : y % 2 ? 'a' : 'b')) }), B(at2(s, 1, 1.6), -19, -0.6, 1.6, 3, 1.2, '#3a2a66', 'crystal')]),
@@ -962,7 +961,7 @@
     },
     {
       id: 'sword_shield', name: 'Sword and Shield', desc: 'For people who press right click first.', ...half,
-      parts: [P(harness('#6b4326', '#46290f', '#83552f', '#c9d3de')), sash('#6b4326', '#46290f', '#c9d3de', 1),
+      parts: [P(harness('#6b4326', '#46290f', '#83552f', '#c9d3de')),
         slung([...blade(5, 28, 7, STEEL, { rune: '#8fe3ff', rune2: '#ffffff' }), ...guard(8, 8, '#c9d3de', '#7d8a98', '#2f9bff', -0.8), ...grip(10.6, 8, '#24476b', '#142b45', '#c9d3de', '#c9d3de'), ...pommel(18.4, '#c9d3de', '#2f9bff')], 0, -14.8, -8.3, 0.86),
         P([B(-9, -11, -0.7, 18, 22, 1.4, '#2f6fc4', 'plain', { pal: { m: '#c9d3de', h: '#ffffff', n: '#76838f', b: '#2f78d0', c: '#2460ac', w: '#eafaff' }, k: SHIELD, f: SHIELD, l: null, r: null, t: null, b: null }), B(-7, -7, -1.3, 14, 14, 1, '#2f6fc4', 'plain', { pal: { m: '#c9d3de', h: '#ffffff', n: '#76838f', b: '#3a86e0', c: '#2a6cbe', w: '#ffffff' }, k: SHIELD.slice(3, 17).map(r => r.slice(2, 16)), f: null, s: ['c'], t: ['b'], b: ['c'] }), B(-1.5, -0.4, -2.2, 3, 3, 1.4, '#e9f4fb', 'metal'), B(-0.7, 0.4, -2.6, 1.4, 1.4, 0.8, '#2f9bff', 'gem'),
           ...[[-7.6, 8.4], [6.2, 8.4], [-7.6, -1], [6.2, -1], [-0.7, -9]].map(([x, y]) => B(x, y, -1.3, 1.4, 1.4, 1, '#eef5fa', 'metal'))], { lean: true, pivot: [0, -16, -12] })],
@@ -1273,20 +1272,30 @@
       particles: [{ type: 'rain', rate: 2, pts: [[0, -5, -4], [3, -5, 2]] }],
     },
     {
-      id: 'mini_creeper', name: 'Mini Creeper', desc: 'Follows you home. Swells up when it is happy.', mount: 'ground', scale: 0.48,
-      parts: [P([...blob(-3.4, 3, -2.4, 6.8, 8.4, 4.8, '#5cc24f'), flat(-2, 4, 2.2, 4, 5.4, 0.5, '#8be07a'), ...both(s => [1, -4.4].flatMap(z => [A(at2(s, 0.3, 3.4), 0.8, z, 3.4, 3, 3.4, '#4fb044'), flat(at2(s, 0.2, 3.6), 0, z - 0.1, 3.6, 1.2, 3.6, '#2f7a2c')]))], { kids: [
-        P([...head(11, 10, 9, '#69cf5a', [[1, 1, 'l'], [6, 0, 'll'], [9, 2, 'l'], ...eyes(1, 8, 3), [0, 6, 'pp'], [9, 6, 'pp'], [5, 6, 'x'], [4, 7, 'xxx'], [4, 8, 'x x']], { l: '#8be07a', d: '#4fb044', p: '#ff9a9a', x: '#1f3a1c', k: '#16240f', n: '#3f6a30' }, { s: mug(9, 10, [[1, 2, 'll'], [5, 4, 'd'], [2, 7, 'dd'], [6, 8, 'l']]), k: mug(11, 10, [[2, 2, 'll'], [7, 5, 'dd'], [3, 8, 'l']]), t: mug(11, 9, [[2, 2, 'll'], [7, 5, 'd']]) }), ...bloom(2.6, 7.2, 8, '#ff8ab4')], nod([0, 11.4, -3.6])),
-      ] })],
-      particles: [{ type: 'smoke', rate: 1.5, pts: [[0, 23, 0]] }],
+      // A creeper as it is in the game: mottled, unsmiling, and always a little about to go off.
+      id: 'mini_creeper', name: 'Mini Creeper', desc: 'Follows you home. Swells up when it is happy.', mount: 'ground', scale: 0.54,
+      parts: (() => {
+        const pal = { a: '#4f9e3f', b: '#5fb54c', c: '#3f8433', d: '#82cc70', e: '#a9dc9a', f: '#326b29', k: '#0d120b', m: '#1d2a19' };
+        const skin = (w, h, seed, draw) => { const g = grid(w, h, (x, y) => { const n = (x * 37 + y * 71 + seed * 53 + x * y * 13 + ((x * x + seed) % 7) * 5) % 19; return n < 5 ? 'a' : n < 10 ? 'b' : n < 13 ? 'c' : n < 16 ? 'd' : n < 17 ? 'e' : 'f'; }).map(r => [...r]);
+          for (const [x, y, s] of draw || []) [...s].forEach((q, i) => { if (q !== ' ') g[y][x + i] = q; }); return g.map(r => r.join('')); };
+        const box = (x, y, z, w, h, d, seed, f) => B(x, y, z, w, h, d, '#5fb54c', 'plain', { pal, f: skin(w, h, seed, f), k: skin(w, h, seed + 3), s: skin(d, h, seed + 5), t: skin(w, d, seed + 7), b: skin(w, d, seed + 9) });
+        const FACE = [[1, 2, 'kk  kk'], [1, 3, 'km  mk'], [3, 4, 'kk'], [2, 5, 'kkkk'], [2, 6, 'kkkk'], [2, 7, 'k  k']];
+        return [
+          ...[[-2, 3], [2, 3], [-2, -3], [2, -3]].map(([x, z], i) => P([box(-2, -5, -2, 4, 5, 4, i, [[0, 4, 'kfkf']])], { pivot: [x, 5, z], anim: [swing('x', 0.2, 3, i % 3 ? Math.PI : 0)] })),
+          P([box(-4, 5, -2, 8, 10, 4, 11)], { anim: [{ t: 'pulse', amp: 0.04, speed: 2 }] }),
+          P([box(-4, 0, -4, 8, 8, 8, 21, FACE)], { pivot: [0, 15, 0], rot: [0.06, 0, 0], anim: [swing('y', 0.3, 0.9), { t: 'pulse', amp: 0.04, speed: 2 }] }),
+        ];
+      })(),
+      particles: [{ type: 'smoke', rate: 2.5, pts: [[0, 24, 0]] }],
     },
     {
-      id: 'slime', name: 'Slime', desc: 'Found in a swamp at full moon. Bounces for no reason.', mount: 'ground', scale: 0.52, hop: { h: 7, speed: 2 },
+      id: 'slime', name: 'Slime', desc: 'Found in a swamp at full moon. Bounces for no reason.',
+      mount: 'ground', scale: 0.95, hop: { h: 7, speed: 2 },
       parts: [
-        P([flat(-5, 1.6, -5, 10, 9.6, 10, '#7fdc62', [...cute(10, 3), [3, 6, 'x  x'], [4, 7, 'xx']], { k: '#1f4a20', n: '#4fa03e', p: '#ff9fae', x: '#2f7a2c' }), A(-3, 3, -5.6, 1.6, 1.6, 0.8, '#b4f59c')], { anim: [{ t: 'hopstretch', amp: 0.8 }] }),
-        P([A(-1, 12.8, -0.5, 1, 2.6, 1, '#4fa03e'), ...both(s => [A(at2(s, 0.2, 3), 14.6, -1, 3, 0.8, 2.2, '#6fd052')])], { anim: [{ t: 'hopstretch', amp: 1.6 }, swing('z', 0.08, 3)] }),
-        P([A(-7, 0, -7, 14, 12.6, 14, '#8fe874', 'plain')], { alpha: 0.42, anim: [{ t: 'hopstretch', amp: 0.5 }] }),
+        P([B(-3, 1, -3, 6, 6, 6, '#5fae4c', 'snow'), B(-3.2, 4, 2, 2, 2, 1.4, '#1f3a1a', 'plain'), B(1.2, 4, 2, 2, 2, 1.4, '#1f3a1a', 'plain'), B(0, 2, 2.4, 1, 1, 1, '#1f3a1a', 'plain')]),
+        P([B(-4, 0, -4, 8, 8, 8, '#8be073', 'soft')], { alpha: 0.52 }),
       ],
-      particles: [{ type: 'item_slime', rate: 3, pts: [[6, 2, 6], [-6, 2, 6], [0, 2, -6]] }],
+      particles: [{ type: 'item_slime', rate: 3, pts: [[3, 1, 3], [-3, 1, 3], [0, 1, -3]] }],
     },
     {
       id: 'phantom', name: 'Mini Phantom', desc: 'Go to sleep. It has been three days.', mount: 'orbit', scale: 0.42, offset: [15, 11],
