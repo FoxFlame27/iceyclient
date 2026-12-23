@@ -868,7 +868,7 @@
       ], { anim: [bob(0.9, 5)], kids: [
         P([
           B(-3, 0, -2, 6, 5, 5, '#775840', 'plain', { pal: { b: '#775840', d: '#5f4532', c: '#b08e69', k: '#15100d', w: '#ffffff' }, f: ['bbddbb', 'bbbbbb', 'wkbbwk', 'kkcckk', 'bccccb'] }),
-          B(-1, 1, 3, 2, 1, 1, '#e59a98', 'plain'), B(-1, 0, 3, 0.5, 0.6, 0.4, '#ffffff', 'plain'), B(0.5, 0, 3, 0.5, 0.6, 0.4, '#ffffff', 'plain'),
+          B(-1, 1, 3, 2, 1, 1, '#e59a98', 'plain'),
         ], { anim: [swing('y', 0.18, 1.3), swing('z', 0.08, 1.9)], kids:
           [1, -1].map(s => P([B(-1.5, 0, -0.5, 3, 3, 1, '#5f4532', 'plain', { pal: { b: '#5f4532', p: '#d99a94' }, f: ['bpb', 'bpb', 'bpb'] }), B(-0.5, 3, -0.5, 1, 1, 1, '#5f4532', 'plain')], { pivot: [s * 2, 4.6, 0], rot: [0, 0, -s * 0.22], anim: [swing('z', 0.07, 4, s)] })) }),
         // Wings in two pieces, so the tip follows a moment later.
