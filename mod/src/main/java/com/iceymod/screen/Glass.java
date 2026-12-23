@@ -57,6 +57,21 @@ final class Glass {
         if (!smooth(g, 0, x, y, w, h, r, 2 * r + 2, 2 * r + 2, color)) fillBlocky(g, x, y, w, h, r, color);
     }
 
+    /** A pill, or a circle when it is as wide as high: the sprite's corners scaled to half the height, smooth at any size. */
+    static void round(Gfx g, float x, float y, float w, float h, int color) {
+        if ((color >>> 24) == 0 || w <= 0 || h <= 0) return;
+        float k = h / 8f;
+        int len = Math.max(8, Math.round(w / k));
+        g.pose().pushMatrix();
+        try {
+            g.pose().translate(x, y);
+            g.pose().scale(w / len, k);
+            g.sprite(sprite(0, 4), 0, 0, len, 8, color);
+        } catch (Throwable t) {
+            fillBlocky(g, 0, 0, len, 8, 4, color);
+        } finally { g.pose().popMatrix(); }
+    }
+
     /** Rounded fill with square bottom corners, for a header sitting on a body. */
     static void fillTop(Gfx g, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;

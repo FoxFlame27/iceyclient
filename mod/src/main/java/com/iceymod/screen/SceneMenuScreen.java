@@ -401,41 +401,6 @@ public class SceneMenuScreen extends VirtualScreen {
         if (tab == 0) selServer = sel; else selWorld = sel;
     }
 
-    private static final net.minecraft.resources.Identifier WORDMARK = net.minecraft.resources.Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "menu/wordmark");
-    private static int wordW, wordH;
-    private static boolean wordTried;
-
-    /** The logo, left in the bar: the head and the name. Returns where it ends. */
-    float logo(Gfx g, float x, float y, float al) {
-        if (!wordTried) {
-            wordTried = true;
-            try {
-                var res = minecraft.getResourceManager().getResource(net.minecraft.resources.Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "textures/gui/title/menu_wordmark.png"));
-                try (var in = res.get().open()) {
-                    var img = com.mojang.blaze3d.platform.NativeImage.read(in);
-                    wordW = img.getWidth(); wordH = img.getHeight();
-                    com.iceymod.compat.Textures.registerSmooth(WORDMARK, () -> "icey wordmark", img);
-                }
-            } catch (Throwable th) { wordW = 0; System.out.println("[IceyMod] menu logo: " + th); }
-        }
-        if (Branding.isSkiflame() || wordW == 0) {
-            text(g, "§l" + Branding.name().toUpperCase(), x, y + 6, 2f, a(0xFFFFFFFF, al));
-            return x + textW("§l" + Branding.name().toUpperCase(), 2f);
-        }
-        float h = 28;
-        MenuTextures.Tex skin = MenuTextures.skin(minecraft.getUser().getProfileId().toString());
-        rect(g, x, y, h, h, 6, a(0x38FFFFFF, al));
-        Doll.face(g, skin.id, skin.height, x + 3, y + 3, 22, a(0xFFFFFFFF, al));
-        float k = 28f / wordH;
-        g.pose().pushMatrix();
-        try {
-            g.pose().translate(x + h + 7, y);
-            g.pose().scale(k, k);
-            g.blit(WORDMARK, 0, 0, 0f, 0f, wordW, wordH, wordW, wordH, a(0xFFFFFFFF, al));
-        } finally { g.pose().popMatrix(); }
-        return x + h + 7 + wordW * k;
-    }
-
     /** The bar at the top: the logo, and the tabs in the middle. */
     void topBar(Gfx g, float show, int accent, boolean busy) {
         float al = show, y = 14 - 18f * (1f - show);

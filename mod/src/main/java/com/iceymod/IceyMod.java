@@ -74,6 +74,7 @@ public class IceyMod implements ClientModInitializer {
         // No Icey logo over other players' heads or in front of their names:
         // it floated far from the player and too large (removed in v1.87.10).
         try { com.iceymod.hud.SocialNoticeHud.register(); } catch (Throwable t) { System.out.println("[IceyMod] SocialNoticeHud.register failed: " + t); }
+        try { com.iceymod.screen.FirstHints.register(); } catch (Throwable t) { System.out.println("[IceyMod] FirstHints.register failed: " + t); }
         try { WaypointManager.init(); }        catch (Throwable t) { System.out.println("[IceyMod] WaypointManager.init failed: " + t); }
         try { WaypointBeamRenderer.register(); } catch (Throwable t) { System.out.println("[IceyMod] WaypointBeamRenderer failed: " + t); }
         try { HitboxRenderer.register(); }     catch (Throwable t) { System.out.println("[IceyMod] HitboxRenderer failed: " + t); }
@@ -133,6 +134,7 @@ public class IceyMod implements ClientModInitializer {
                 enterWasDown = enter;
             } catch (Throwable ignored) {}
             while (wasPressed(menuKey)) {
+                com.iceymod.screen.FirstHints.menuOpened();
                 if (com.iceymod.compat.MC.screen(client) == null) {
                     // The first time: a notice that some modules are not allowed on some servers.
                     com.iceymod.compat.IceyScreen menu = com.iceymod.screen.CardMenuScreen.current();

@@ -3,41 +3,31 @@ package com.iceymod.screen;
 import com.iceymod.Branding;
 import com.iceymod.MenuPrefs;
 import com.iceymod.compat.Gfx;
-import com.iceymod.compat.IceyScreen;
 import com.iceymod.compat.MC;
 import com.iceymod.hud.HudManager;
 import com.iceymod.hud.HudModule;
+import com.iceymod.hud.ModuleInfo;
 import com.iceymod.hud.settings.BoolSetting;
 import com.iceymod.hud.settings.ColorSetting;
 import com.iceymod.hud.settings.DoubleSetting;
 import com.iceymod.hud.settings.EnumSetting;
 import com.iceymod.hud.settings.IntSetting;
 import com.iceymod.hud.settings.Setting;
-import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import com.iceymod.compat.Input;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * The Y menu in its "Panels" style: one glass column per group, modules
- * as rows (click to toggle), settings unfolding in place on right-click.
- *
- * The whole menu is drawn on its own canvas, at least 640 wide, whatever
- * the GUI scale is set to, so five columns fit on every window size. The
- * canvas scale is always a whole number of screen pixels per font pixel,
- * which keeps the text sharp.
- *
- * Mouse buttons are polled (see HudEditScreen for why): the click
- * callbacks changed signature between Minecraft versions.
+ * The Y menu in its "Panels" style: one glass column per group, with the
+ * modules as rows (click to switch) and their settings unfolding in place
+ * on a right click or a click on the arrow.
  */
-public class PanelMenuScreen extends IceyScreen {
+public class PanelMenuScreen extends ModulesScreen {
 
     enum Group {
         HUD("HUD"), COMBAT("Combat"), WORLD("World"), PLAYER("Player"), PERFORMANCE("Performance");
@@ -56,192 +46,19 @@ public class PanelMenuScreen extends IceyScreen {
             "zoom", "perspective", "freelook", "freecam", "fullbright", "autosprint", "autorespawn",
             "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "parkour", "automaceswap", "autototem", "autodrop", "autobreak");
 
-    private static final int GROUPS = Group.values().length;
-    private static final int MIN_CANVAS_W = 640;
-    private static final int PANEL_W = 116;
-    private static final int GAP = 8;
-    private static final int HEADER_H = 24;
-    private static final int PAD = 5;
-    private static final int ROW_H = 16;
-    private static final int ROW_GAP = 2;
-    private static final int RADIUS = 5;
-    private static final int TOP_BAR_MID = 20;
-    private static final int SEARCH_W = 200;
-    private static final int SEARCH_Y = 10;
-    private static final int SEARCH_H = 20;
-
-    private static final int PANEL_BG = 0x990A0E1A;
-    private static final int HAIRLINE = 0x3CFFFFFF;
-    private static final int TEXT = 0xFFC9D1DE;
-    private static final int TEXT_BRIGHT = 0xFFFFFFFF;
-    private static final int MUTED = 0xFF7F8AA0;
+    private static final Group[] GROUPS = Group.values();
+    private static final int GAP = 8, HEAD_H = 34, PAD = 6, ROW_H = 23, ROW_GAP = 3, TOP = 58;
 
     // Kept between openings so the menu comes back the way it was left.
-    private static final int[] scroll = new int[GROUPS];
+    private static final float[] scrollTo = new float[GROUPS.length];
     private static final Set<String> expanded = new HashSet<>();
-    private static String searchQuery = "";
-    private static final ItemStack[] icons = new ItemStack[GROUPS];
 
-    private EditBox searchField;
-
-    // Canvas
-    private float scale = 1f;
-    private int vw, vh;
-    // Mouse, in canvas coordinates
-    private int mx, my;
-    private boolean leftDown, leftPressed, rightPressed;
-    private boolean prevLeft = true, prevRight = true;
+    private final float[] scroll = scrollTo.clone(), maxScroll = new float[GROUPS.length], panelH = new float[GROUPS.length];
+    private float panelX, panelW = 116;
     private Setting<?> dragging;
-    private int dragX, dragW;
-    private String tooltip;
+    private float dragX, dragW;
 
-    // Panel rectangles from the last frame, for the scroll wheel.
-    private final int[] panelX = new int[GROUPS];
-    private final int[] panelY = new int[GROUPS];
-    private final int[] panelH = new int[GROUPS];
-    private final int[] maxScroll = new int[GROUPS];
-    private int panelW = PANEL_W;
-
-    public PanelMenuScreen() {
-        super(Component.literal(Branding.name()));
-    }
-
-    @Override
-    protected void init() {
-        // A click that opened or returned to this screen must not count as a click in it.
-        prevLeft = true;
-        prevRight = true;
-        dragging = null;
-
-        // The field lives on the canvas like everything else, so it is laid
-        // out in canvas coordinates and drawn inside the canvas transform.
-        computeCanvas();
-        searchField = new EditBox(this.font, vw / 2 - SEARCH_W / 2 + 10, SEARCH_Y + 6,
-                SEARCH_W - 20, 12, Component.literal(""));
-        searchField.setBordered(false);
-        searchField.setMaxLength(32);
-        searchField.setHint(Component.literal("§7Search modules…"));
-        searchField.setValue(searchQuery);
-        searchField.setResponder(s -> {
-            if (!s.equals(searchQuery)) {
-                searchQuery = s;
-                java.util.Arrays.fill(scroll, 0);
-            }
-        });
-        addRenderableWidget(searchField);
-    }
-
-    // ── Frame ────────────────────────────────────────────────────────────
-
-    @Override
-    protected void renderScreenBackground(Gfx g, int mouseX, int mouseY, float delta) {
-        // Own veil instead of the vanilla blur (double-blur issues on recent versions).
-        Glass.veil(g, this.width, this.height);
-    }
-
-    @Override
-    protected void renderScreen(Gfx g, int mouseX, int mouseY, float delta) {
-        computeCanvas();
-        try { pollMouse(mouseX, mouseY); } catch (Throwable ignored) {}
-        tooltip = null;
-        int accent = MenuPrefs.accent();
-
-        g.pose().pushMatrix();
-        g.pose().scale(scale, scale);
-        try {
-            drawSearch(g, accent, delta);
-            drawTopBar(g, accent);
-            drawPanels(g, accent);
-            drawFooter(g, accent);
-            drawTooltip(g);
-        } finally {
-            g.pose().popMatrix();
-        }
-
-        if (!leftDown && dragging != null) {
-            dragging = null;
-            HudManager.save();
-        }
-    }
-
-    private void computeCanvas() {
-        int fbW = Math.max(1, minecraft.getWindow().getWidth());
-        double guiScale = fbW / (double) Math.max(1, this.width);
-        int pixelsPerPoint = Math.max(1, Math.min((int) Math.round(guiScale), fbW / MIN_CANVAS_W));
-        scale = (float) Math.min(1.0, pixelsPerPoint / guiScale);
-        vw = (int) Math.ceil(this.width / scale);
-        vh = (int) Math.ceil(this.height / scale);
-    }
-
-    private void pollMouse(int mouseX, int mouseY) {
-        leftDown = Input.mouseDown(InputConstants.MOUSE_BUTTON_LEFT);
-        boolean rightDown = Input.mouseDown(InputConstants.MOUSE_BUTTON_RIGHT);
-        leftPressed = leftDown && !prevLeft;
-        rightPressed = rightDown && !prevRight;
-        prevLeft = leftDown;
-        prevRight = rightDown;
-        mx = (int) (mouseX / scale);
-        my = (int) (mouseY / scale);
-    }
-
-    private boolean over(int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    // ── Top bar: name on the left, search, colour on the right ───────────
-
-    private void drawSearch(Gfx g, int accent, float delta) {
-        int x = vw / 2 - SEARCH_W / 2;
-        boolean hover = over(x, SEARCH_Y, SEARCH_W, SEARCH_H);
-        // The field's own click area is in GUI coordinates, which the canvas
-        // transform doesn't move; focus follows where it is drawn instead.
-        if (leftPressed && searchField != null) {
-            searchField.setFocused(hover);
-            setFocused(hover ? searchField : null);
-            if (hover) leftPressed = false;
-        }
-        boolean focused = searchField != null && searchField.isFocused();
-        Glass.pane(g, x, SEARCH_Y, SEARCH_W, SEARCH_H, RADIUS, 0x8C0A0E1A,
-                focused ? Glass.alpha(accent, 0xD0) : hover ? 0x60FFFFFF : HAIRLINE);
-        superRender(g, mx, my, delta);
-    }
-
-    private void drawTopBar(Gfx g, int accent) {
-        int midY = TOP_BAR_MID;
-
-        List<HudModule> all = HudManager.getModules();
-        int on = 0;
-        for (HudModule m : all) if (m.isEnabled()) on++;
-        String name = Branding.name().toUpperCase();
-        g.drawString(font, name, 14, midY - 9, Glass.lighten(accent, 0.2f), false);
-        g.drawString(font, all.size() + " modules · " + on + " on", 14, midY + 2, MUTED, false);
-
-        int size = 10, gap = 5;
-        int rowW = MenuPrefs.ACCENTS.length * size + (MenuPrefs.ACCENTS.length - 1) * gap;
-        int x = vw - 14 - rowW;
-        int y = midY - size / 2;
-        for (int i = 0; i < MenuPrefs.ACCENTS.length; i++) {
-            int c = MenuPrefs.ACCENTS[i];
-            int cx = x + i * (size + gap);
-            boolean selected = (c & 0xFFFFFF) == (accent & 0xFFFFFF);
-            boolean hover = over(cx - 2, y - 2, size + 4, size + 4);
-            if (selected || hover) {
-                Glass.outline(g, cx - 2, y - 2, size + 4, size + 4, 5, selected ? 0xFFFFFFFF : 0x80FFFFFF);
-            }
-            Glass.fill(g, cx, y, size, size, 4, c);
-            if (hover) {
-                tooltip = MenuPrefs.ACCENT_NAMES[i];
-                if (leftPressed) {
-                    leftPressed = false;
-                    MenuPrefs.setAccent(c);
-                }
-            }
-        }
-        String label = "Colour";
-        g.drawString(font, label, x - font.width(label) - 8, midY - 4, MUTED, false);
-    }
-
-    // ── Panels ───────────────────────────────────────────────────────────
+    public PanelMenuScreen() { super(Component.literal(Branding.name())); }
 
     static Group groupOf(HudModule m) {
         if (m.getCategory() == HudModule.Category.OPTIMIZATION) return Group.PERFORMANCE;
@@ -257,383 +74,255 @@ public class PanelMenuScreen extends IceyScreen {
         return n;
     }
 
-    static ItemStack iconOf(Group group) {
-        int i = group.ordinal();
-        if (icons[i] == null) {
-            try {
-                icons[i] = new ItemStack(switch (group) {
-                    case HUD -> Items.CLOCK;
-                    case COMBAT -> Items.DIAMOND_SWORD;
-                    case WORLD -> Items.COMPASS;
-                    case PLAYER -> Items.FEATHER;
-                    case PERFORMANCE -> Items.REDSTONE;
-                });
-            } catch (Throwable t) {
-                icons[i] = ItemStack.EMPTY;
-            }
-        }
-        return icons[i];
+    @Override
+    protected void searched() { Arrays.fill(scrollTo, 0); }
+
+    private void go(Screen next) {
+        HudManager.save();
+        MC.setScreen(minecraft, next);
     }
 
-    private void drawPanels(Gfx g, int accent) {
-        panelW = Math.max(60, Math.min(PANEL_W, (vw - 20 - (GROUPS - 1) * GAP) / GROUPS));
-        int totalW = GROUPS * panelW + (GROUPS - 1) * GAP;
-        int startX = (vw - totalW) / 2;
-        int top = SEARCH_Y + SEARCH_H + 14;
-        int maxH = Math.max(HEADER_H + 2 * PAD + ROW_H, vh - top - 44);
+    @Override
+    protected void draw(Gfx g, int accent, float t, float delta) {
+        float in = outCubic(span(t, 0f, 0.22f));
+        topBar(g, accent, in, delta);
+        panels(g, accent, t);
+        footer(g, accent, in);
+        if (!down && dragging != null) { dragging = null; HudManager.save(); }
+        if (dragging != null) tooltip = null;
+    }
+
+    private void topBar(Gfx g, int accent, float in, float delta) {
+        float end = logo(g, 16, 14, in);
+        float cx = VW - 16 - 28;
+        if (closeButton(g, cx, 14, 28, in)) { onClose(); return; }
+        float dots = cx - 14 - colourDotsW();
+        colourDots(g, dots, 21, accent, in);
+        float room = dots - 16 - (end + 16), sw = Math.min(230, room);
+        if (sw >= 80) searchField(g, Math.max(end + 16, Math.min((VW - sw) / 2f, dots - 16 - sw)), 14, sw, 28, accent, in, delta);
+    }
+
+    // ── Columns ──────────────────────────────────────────────────────────
+
+    private void panels(Gfx g, int accent, float t) {
+        int n = GROUPS.length;
+        panelW = Math.min(196, (float) Math.floor((VW - 32 - (n - 1) * GAP) / (float) n));
+        panelX = Math.round((VW - n * panelW - (n - 1) * GAP) / 2f);
+        float room = VH - TOP - 54;
 
         String q = searchQuery == null ? "" : searchQuery.toLowerCase().trim();
         List<List<HudModule>> lists = new ArrayList<>();
-        int[] total = new int[GROUPS];
-        int[] enabled = new int[GROUPS];
-        for (int i = 0; i < GROUPS; i++) lists.add(new ArrayList<>());
+        int[] all = new int[n], on = new int[n];
+        for (int i = 0; i < n; i++) lists.add(new ArrayList<>());
         for (HudModule m : HudManager.getModules()) {
             int i = groupOf(m).ordinal();
-            total[i]++;
-            if (m.isEnabled()) enabled[i]++;
+            all[i]++;
+            if (m.isEnabled()) on[i]++;
             if (q.isEmpty() || m.getName().toLowerCase().contains(q)) lists.get(i).add(m);
         }
-
-        for (Group group : Group.values()) {
-            int i = group.ordinal();
-            drawPanel(g, group, lists.get(i), enabled[i], total[i],
-                    startX + i * (panelW + GAP), top, maxH, accent);
+        for (int i = 0; i < n; i++) {
+            float in = outCubic(span(t, 0.02f + i * 0.035f, 0.26f + i * 0.035f));
+            if (in > 0.01f) panel(g, i, lists.get(i), on[i], all[i], panelX + i * (panelW + GAP), TOP + (1f - in) * 12f, room, accent, in);
         }
     }
 
-    private void drawPanel(Gfx g, Group group, List<HudModule> modules, int enabled, int total,
-                           int x, int top, int maxH, int accent) {
-        int i = group.ordinal();
-        int contentH = 0;
-        for (HudModule m : modules) {
-            contentH += ROW_H + ROW_GAP;
-            if (isExpanded(m)) contentH += settingsHeight(m) + ROW_GAP;
-        }
+    private void panel(Gfx g, int i, List<HudModule> modules, int on, int all, float x, float top, float room, int accent, float in) {
+        float contentH = 0;
+        for (HudModule m : modules) contentH += ROW_H + ROW_GAP + (expanded.contains(m.getId()) ? settingsH(m) + ROW_GAP : 0);
         contentH = modules.isEmpty() ? ROW_H : contentH - ROW_GAP;
-        int viewH = Math.min(contentH, maxH - HEADER_H - 2 * PAD);
-        int h = HEADER_H + PAD + viewH + PAD;
-
-        panelX[i] = x;
-        panelY[i] = top;
+        float viewH = Math.min(contentH, Math.max(ROW_H, room - HEAD_H - PAD));
+        float h = HEAD_H + viewH + PAD;
         panelH[i] = h;
         maxScroll[i] = Math.max(0, contentH - viewH);
-        scroll[i] = Math.max(0, Math.min(scroll[i], maxScroll[i]));
+        scrollTo[i] = Math.max(0, Math.min(scrollTo[i], maxScroll[i]));
+        scroll[i] += (scrollTo[i] - scroll[i]) * (1f - (float) Math.exp(-dt * 18f));
+        if (Math.abs(scrollTo[i] - scroll[i]) < 0.3f) scroll[i] = scrollTo[i];
 
-        Glass.fill(g, x, top, panelW, h, RADIUS, PANEL_BG);
-        Glass.fillTop(g, x, top, panelW, HEADER_H, RADIUS, 0x12FFFFFF);
-        g.fill(x + RADIUS, top + 1, x + panelW - RADIUS, top + 2, 0x26FFFFFF);
-        g.fill(x + 1, top + HEADER_H - 1, x + panelW - 1, top + HEADER_H, Glass.alpha(accent, 0x66));
-        Glass.outline(g, x, top, panelW, h, RADIUS, HAIRLINE);
+        rect(g, x, top, panelW, h, 10, a(0x66070D1C, in));
+        rect(g, x, top, panelW, h, 10, a(0x12FFFFFF, in));
+        icon(g, CardMenuScreen.GROUP_ICONS[i], x + 18, top + HEAD_H / 2f, 14, a(Glass.lighten(accent, 0.25f), in));
+        float tx = x + (iconsUsable() ? 31 : 12);
+        String title = fit("§l" + GROUPS[i].title, panelW - (tx - x) - 10, 1f), count = on + "/" + all;
+        text(g, title, tx, top + HEAD_H / 2f - 4, 1f, a(0xFFFFFFFF, in));
+        if (tx + textW(title, 1f) + textW(count, 1f) + 18 < x + panelW) textR(g, count, x + panelW - 12, top + HEAD_H / 2f - 4, 1f, a(MUTED, in));
 
-        try { g.renderItem(iconOf(group), x + 5, top + 4); } catch (Throwable ignored) {}
-        g.drawString(font, group.title, x + 25, top + 8, TEXT_BRIGHT, false);
-        String count = enabled + "/" + total;
-        int countX = x + panelW - 7 - font.width(count);
-        if (countX > x + 27 + font.width(group.title)) {
-            g.drawString(font, count, countX, top + 8, MUTED, false);
-        }
-
-        int cx = x + PAD;
-        int cw = panelW - 2 * PAD;
-        int cy = top + HEADER_H + PAD;
-        if (modules.isEmpty()) {
-            g.drawCenteredString(font, "§8No matches", x + panelW / 2, cy + 4, 0xFFFFFFFF);
-            return;
-        }
-
+        float cx = x + PAD, cw = panelW - 2 * PAD, cy = top + HEAD_H;
+        if (modules.isEmpty()) { textC(g, "Nothing here", x + panelW / 2f, cy + 7, 1f, a(MUTED, in)); return; }
         boolean inView = over(cx, cy, cw, viewH);
-        g.enableScissor(cx, cy, cx + cw, cy + viewH);
+        g.enableScissor(Math.round(cx), Math.round(cy), Math.round(cx + cw), Math.round(cy + viewH));
         try {
-            int y = cy - scroll[i];
+            float y = cy - scroll[i];
             for (HudModule m : modules) {
-                boolean visible = y + ROW_H > cy && y < cy + viewH;
-                if (visible) drawRow(g, m, group, cx, y, cw, inView, accent);
+                if (y + ROW_H > cy && y < cy + viewH) row(g, m, GROUPS[i], cx, y, cw, inView, accent, in);
                 y += ROW_H + ROW_GAP;
-                if (isExpanded(m)) {
-                    int sh = settingsHeight(m);
-                    if (y + sh > cy && y < cy + viewH) drawSettings(g, m, cx, y, cw, inView, accent);
-                    y += sh + ROW_GAP;
-                }
+                if (!expanded.contains(m.getId())) continue;
+                float sh = settingsH(m);
+                if (y + sh > cy && y < cy + viewH) settings(g, m, cx, y, cw, inView, accent, in);
+                y += sh + ROW_GAP;
             }
         } finally {
             g.disableScissor();
         }
-
         if (maxScroll[i] > 0) {
-            int trackX = x + panelW - 3;
-            int thumbH = Math.max(12, viewH * viewH / contentH);
-            int thumbY = cy + (viewH - thumbH) * scroll[i] / maxScroll[i];
-            g.fill(trackX, cy, trackX + 1, cy + viewH, 0x18FFFFFF);
-            g.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, Glass.alpha(accent, 0xC0));
+            float bar = Math.max(18, viewH * viewH / contentH);
+            rect(g, x + panelW - 4, cy + (viewH - bar) * scroll[i] / maxScroll[i], 2, bar, 1, a(0x73FFFFFF, in));
         }
     }
 
-    private static boolean isExpanded(HudModule m) {
-        return expanded.contains(m.getId());
-    }
+    private void row(Gfx g, HudModule m, Group group, float x, float y, float w, boolean inView, int accent, float in) {
+        boolean hover = inView && over(x, y, w, ROW_H), open = expanded.contains(m.getId());
+        float hv = ease("row" + m.getId(), hover, 16f), k = ease("on" + m.getId(), m.isEnabled(), 14f);
+        rect(g, x, y, w, ROW_H, 7, a(0xFFFFFFFF, (0.05f + 0.08f * hv) * in));
+        if (k > 0.02f) rect(g, x, y, w, ROW_H, 7, a(0xFF000000 | accent, 0.20f * k * in));
 
-    private void drawRow(Gfx g, HudModule m, Group group, int x, int y, int w, boolean inView, int accent) {
-        boolean on = m.isEnabled();
-        boolean hasSettings = !m.getSettings().isEmpty();
-        boolean hover = inView && over(x, y, w, ROW_H);
-
-        int bg = on ? Glass.alpha(accent, hover ? 0x40 : 0x26) : (hover ? 0x24FFFFFF : 0x0EFFFFFF);
-        Glass.fill(g, x, y, w, ROW_H, 3, bg);
-        if (on) g.fill(x, y + 4, x + 2, y + ROW_H - 4, accent);
-
-        int right = x + w - 6;
-        Glass.fill(g, right - 4, y + 6, 4, 4, 2, on ? accent : 0x50FFFFFF);
-        right -= 9;
-        if (hasSettings) {
-            String mark = isExpanded(m) ? "-" : "+";
-            g.drawString(font, mark, right - font.width(mark), y + 4, hover ? TEXT : MUTED, false);
-            right -= 9;
+        float left = x + 9, right = x + w - 7 - 22, mid = y + ROW_H / 2f;
+        knob(g, right, mid - 6, 22, 12, k, accent, in);
+        // The arrow to the settings takes its room only while it shows.
+        boolean arrow = false;
+        if (hover || open) {
+            right -= 17;
+            arrow = hover && over(right, y, 16, ROW_H);
+            icon(g, open ? Icons.CHEVRON_DOWN : Icons.CHEVRON, right + 7, mid, 12, a(arrow ? 0xFFFFFFFF : MUTED, in));
         }
-
-        String label = labelOf(m, group);
-        int room = right - (x + 7);
-        String shown = fit(label, room);
-        int color = on ? Glass.lighten(accent, 0.3f) : (hover ? TEXT_BRIGHT : TEXT);
-        g.drawString(font, shown, x + 7, y + 4, color, false);
+        if (w > 135 && iconsUsable()) {
+            icon(g, Icons.of(m.getId()), left + 6, mid, 12, a(mix(mix(MUTED, 0xFFFFFFFF, hv), Glass.lighten(accent, 0.45f), k), in));
+            left += 18;
+        }
+        String label = labelOf(m, group), shown = fit(label, right - 4 - left, 1f);
+        text(g, shown, left, mid - 4, 1f, a(mix(mix(0xFFC3CDDD, 0xFFFFFFFF, hv), 0xFFFFFFFF, k), in));
 
         if (!hover) return;
-        String what = com.iceymod.hud.ModuleInfo.of(m.getId());
-        if (what != null) tooltip = shown.equals(m.getName()) ? what : m.getName() + ": " + what;
-        else if (!shown.equals(m.getName())) tooltip = m.getName();
-        if (leftPressed) {
-            leftPressed = false;
+        String what = ModuleInfo.of(m.getId());
+        tooltip = arrow ? "Settings" : what == null ? (shown.equals(m.getName()) ? null : m.getName()) : shown.equals(m.getName()) ? what : m.getName() + ": " + what;
+        if (rightClicked || (clicked && arrow)) {
+            if (clicked) swallowClick();
+            rightClicked = false;
+            click();
+            if (!expanded.remove(m.getId())) expanded.add(m.getId());
+        } else if (clicked) {
+            click(); swallowClick();
             m.toggle();
             HudManager.save();
-        } else if (rightPressed) {
-            // Modules without options unfold too, to say so.
-            rightPressed = false;
-            if (!expanded.remove(m.getId())) expanded.add(m.getId());
         }
     }
 
     // ── Settings, unfolded under a row ───────────────────────────────────
 
-    private static boolean isSlider(Setting<?> s) {
-        return s instanceof IntSetting || s instanceof DoubleSetting;
-    }
+    private static boolean slides(Setting<?> st) { return st instanceof IntSetting || st instanceof DoubleSetting; }
 
-    private static int settingsHeight(HudModule m) {
-        int h = 6 + 13;   // the toggle key row, which every module has
-        for (Setting<?> s : m.getSettings()) h += isSlider(s) ? 21 : 13;
+    private static int settingsH(HudModule m) {
+        int h = 8 + 17;   // the toggle key, which every module has
+        for (Setting<?> st : m.getSettings()) h += slides(st) ? 28 : 17;
         return h;
     }
 
-    private void drawSettings(Gfx g, HudModule m, int x, int y, int w, boolean inView, int accent) {
-        int sh = settingsHeight(m);
-        Glass.fill(g, x + 3, y, w - 3, sh, 3, 0x55000000);
-        g.fill(x + 3, y + 3, x + 4, y + sh - 3, Glass.alpha(accent, 0x90));
+    private void settings(Gfx g, HudModule m, float x, float y, float w, boolean inView, int accent, float in) {
+        rect(g, x, y, w, settingsH(m), 7, a(0x4D000000, in));
+        float left = x + 10, right = x + w - 8, sy = y + 4;
+        int value = Glass.lighten(accent, 0.35f);
 
-        int left = x + 9;
-        int right = x + w - 6;
-        int sy = y + 3;
-        {   // Toggle key: chosen in the module's settings panel.
-            boolean hover = inView && over(x + 3, sy, w - 3, 13);
-            String value = fit(com.iceymod.hud.ToggleKeys.label(m.getToggleKey()), (right - left) / 2);
-            int vx = right - font.width(value);
-            g.drawString(font, value, vx, sy + 2, Glass.lighten(accent, 0.3f), false);
-            g.drawString(font, fit("Toggle key", vx - 4 - left), left, sy + 2, hover ? TEXT_BRIGHT : TEXT, false);
-            if (hover && leftPressed) {
-                leftPressed = false;
-                HudManager.save();
-                MC.setScreen(minecraft, new HudEditScreen(this, m));
-            }
-            sy += 13;
-        }
-        for (Setting<?> s : m.getSettings()) {
-            int rowH = isSlider(s) ? 21 : 13;
-            boolean hover = inView && over(x + 3, sy, w - 3, rowH);
-            int labelColor = hover ? TEXT_BRIGHT : TEXT;
+        boolean hov = inView && over(x, sy, w, 17);
+        String key = fit(com.iceymod.hud.ToggleKeys.label(m.getToggleKey()), (right - left) / 2, 1f);
+        textR(g, key, right, sy + 5, 1f, a(value, in));
+        name(g, "Toggle key", left, right - textW(key, 1f), sy, hov, in);
+        if (hov && clicked) { click(); swallowClick(); go(new HudEditScreen(this, m)); return; }
+        sy += 17;
 
-            if (s instanceof BoolSetting bs) {
-                int tw = 14, th = 8;
-                int tx = right - tw, ty = sy + 2;
-                Glass.fill(g, tx, ty, tw, th, 4, bs.get() ? accent : 0x40FFFFFF);
-                Glass.fill(g, bs.get() ? tx + tw - 7 : tx + 1, ty + 1, 6, 6, 3, 0xFFFFFFFF);
-                g.drawString(font, fit(s.label, tx - 4 - left), left, sy + 2, labelColor, false);
-                if (hover && leftPressed) {
-                    leftPressed = false;
-                    bs.set(!bs.get());
-                    HudManager.save();
-                }
-            } else if (s instanceof EnumSetting es) {
-                String value = fit(es.getCurrentOption(), (right - left) / 2);
-                int vx = right - font.width(value);
-                g.drawString(font, value, vx, sy + 2, Glass.lighten(accent, 0.3f), false);
-                g.drawString(font, fit(s.label, vx - 4 - left), left, sy + 2, labelColor, false);
-                if (hover && leftPressed) {
-                    leftPressed = false;
-                    es.cycle();
-                    HudManager.save();
-                }
-            } else if (s instanceof ColorSetting cs) {
-                int sw = 14, swh = 8;
-                int swx = right - sw;
-                Glass.fill(g, swx, sy + 2, sw, swh, 2, 0xFF000000 | cs.get());
-                Glass.outline(g, swx, sy + 2, sw, swh, 2, hover ? 0xFFFFFFFF : 0x80FFFFFF);
-                g.drawString(font, fit(s.label, swx - 4 - left), left, sy + 2, labelColor, false);
-                if (hover && leftPressed) {
-                    leftPressed = false;
-                    MC.setScreen(minecraft, new ColorPickerScreen(cs, this));
-                }
-            } else if (isSlider(s)) {
-                drawSlider(g, s, left, right, sy, hover, labelColor, accent);
+        for (Setting<?> st : m.getSettings()) {
+            float rh = slides(st) ? 28 : 17;
+            hov = inView && over(x, sy, w, rh);
+            boolean hit = hov && clicked;
+            if (st instanceof BoolSetting bs) {
+                knob(g, right - 20, sy + 3, 20, 11, ease("b" + m.getId() + st.label, bs.get(), 14f), accent, in);
+                name(g, st.label, left, right - 20, sy, hov, in);
+                if (hit) { click(); swallowClick(); bs.set(!bs.get()); HudManager.save(); }
+            } else if (st instanceof EnumSetting es) {
+                String v = fit(es.getCurrentOption(), (right - left) / 2, 1f);
+                textR(g, v, right, sy + 5, 1f, a(value, in));
+                name(g, st.label, left, right - textW(v, 1f), sy, hov, in);
+                if (hit) { click(); swallowClick(); es.cycle(); HudManager.save(); }
+            } else if (st instanceof ColorSetting cs) {
+                Glass.round(g, right - 21, sy + 2, 22, 13, a(hov ? 0xFFFFFFFF : 0xFF6B778E, in));
+                Glass.round(g, right - 20, sy + 3, 20, 11, a(0xFF000000 | cs.get(), in));
+                name(g, st.label, left, right - 20, sy, hov, in);
+                if (hit) { click(); swallowClick(); MC.setScreen(minecraft, new ColorPickerScreen(cs, this)); return; }
+            } else if (slides(st)) {
+                slider(g, st, left, right, sy, hov, value, accent, in);
             }
-            sy += rowH;
+            sy += rh;
         }
     }
 
-    private void drawSlider(Gfx g, Setting<?> s, int left, int right, int sy, boolean hover, int labelColor, int accent) {
-        double min, max, step, value;
-        String text;
-        if (s instanceof IntSetting is) {
-            min = is.min; max = is.max; step = is.step; value = is.get();
-            text = String.valueOf(is.get());
-        } else {
-            DoubleSetting ds = (DoubleSetting) s;
-            min = ds.min; max = ds.max; step = ds.step; value = ds.get();
-            text = String.format("%.2f", ds.get());
-        }
+    private void name(Gfx g, String label, float left, float until, float sy, boolean hov, float in) {
+        text(g, fit(label, until - 6 - left, 1f), left, sy + 5, 1f, a(hov ? 0xFFFFFFFF : 0xFFC3CDDD, in));
+    }
 
-        int trackW = right - left;
-        if (hover && leftPressed && my >= sy + 10) {
-            leftPressed = false;
-            dragging = s;
-            dragX = left;
-            dragW = trackW;
-        }
-        if (dragging == s && leftDown && dragW > 0 && max > min) {
-            double t = Math.max(0, Math.min(1, (mx - dragX) / (double) dragW));
-            double v = min + t * (max - min);
+    private void slider(Gfx g, Setting<?> st, float left, float right, float sy, boolean hov, int ink, int accent, float in) {
+        float w = right - left;
+        if (hov && clicked && my >= sy + 14) { swallowClick(); dragging = st; dragX = left; dragW = w; }
+        double min, max, step;
+        if (st instanceof IntSetting is) { min = is.min; max = is.max; step = is.step; }
+        else { DoubleSetting ds = (DoubleSetting) st; min = ds.min; max = ds.max; step = ds.step; }
+        if (dragging == st && down && dragW > 0 && max > min) {
+            double v = min + clamp01((mx - dragX) / dragW) * (max - min);
             if (step > 0) v = min + Math.round((v - min) / step) * step;
-            if (s instanceof IntSetting is) {
-                is.set((int) Math.round(v));
-                value = is.get();
-                text = String.valueOf(is.get());
-            } else {
-                DoubleSetting ds = (DoubleSetting) s;
-                ds.set(v);
-                value = ds.get();
-                text = String.format("%.2f", ds.get());
-            }
+            if (st instanceof IntSetting is) is.set((int) Math.round(v)); else ((DoubleSetting) st).set(v);
         }
-
-        int vx = right - font.width(text);
-        g.drawString(font, text, vx, sy + 2, Glass.lighten(accent, 0.3f), false);
-        g.drawString(font, fit(s.label, vx - 4 - left), left, sy + 2, labelColor, false);
-
-        double t = max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
-        int ty = sy + 14;
-        int knob = left + (int) Math.round(t * (trackW - 4));
-        g.fill(left, ty + 1, right, ty + 3, 0x38FFFFFF);
-        g.fill(left, ty + 1, knob + 2, ty + 3, accent);
-        Glass.fill(g, knob, ty - 1, 4, 6, 2, dragging == s || hover ? 0xFFFFFFFF : Glass.lighten(accent, 0.5f));
+        double now = st instanceof IntSetting is ? is.get() : ((DoubleSetting) st).get();
+        String v = st instanceof IntSetting ? String.valueOf((int) now) : String.format("%.2f", now);
+        textR(g, v, right, sy + 5, 1f, a(ink, in));
+        name(g, st.label, left, right - textW(v, 1f), sy, hov, in);
+        float k = max > min ? clamp01((float) ((now - min) / (max - min))) : 0, ty = sy + 20;
+        Glass.round(g, left, ty, w, 4, a(0x33FFFFFF, in));
+        if (k > 0.03f) Glass.round(g, left, ty, Math.max(4, w * k), 4, a(0xFF000000 | accent, in));
+        Glass.round(g, left + k * (w - 8), ty - 2, 8, 8, a(0xFFFFFFFF, in));
     }
 
-    // ── Footer ───────────────────────────────────────────────────────────
+    // ── The other pages, and the looks ───────────────────────────────────
 
-    private void drawFooter(Gfx g, int accent) {
-        String[] labels = { "Edit HUD Layout", "Cosmetics", "Card Menu", "Classic Menu", "Done" };
-        int[] widths = new int[labels.length];
-        int gap = 8, totalW = 0;
+    private void footer(Gfx g, int accent, float in) {
+        String[] labels = { "Edit HUD", "Cosmetics", "Installed mods", "Cards", "Panels", "Classic" };
+        char[] ic = { Icons.HUD, Icons.COSMETICS, Icons.PACKS, Icons.CARDS, Icons.PANELS, Icons.CLASSIC };
+        float[] w = new float[labels.length];
+        float total = 6 + 13;
+        for (int i = 0; i < labels.length; i++) { w[i] = textW((i == 4 ? "§l" : "") + labels[i], 1f) + (iconsUsable() ? 38 : 22); total += w[i]; }
+        float x = (VW - total) / 2f, y = VH - 44 + (1f - in) * 10f, h = 32;
+        rect(g, x, y, total, h, 10, a(0x66070D1C, in));
+        rect(g, x, y, total, h, 10, a(0x12FFFFFF, in));
+        x += 3;
         for (int i = 0; i < labels.length; i++) {
-            widths[i] = font.width(labels[i]) + 26;
-            totalW += widths[i];
-        }
-        totalW += gap * (labels.length - 1);
-
-        int h = 20;
-        int y = vh - 32;
-        int x = (vw - totalW) / 2;
-
-        if (x > 150) {
-            g.drawString(font, "Left click", 14, y + 1, TEXT, false);
-            g.drawString(font, "toggle", 14 + font.width("Left click "), y + 1, MUTED, false);
-            g.drawString(font, "Right click", 14, y + 11, TEXT, false);
-            g.drawString(font, "settings", 14 + font.width("Right click "), y + 11, MUTED, false);
-        }
-
-        for (int i = 0; i < labels.length; i++) {
-            boolean primary = i == labels.length - 1;
-            boolean hover = over(x, y, widths[i], h);
-            if (primary) {
-                Glass.fill(g, x, y, widths[i], h, RADIUS, hover ? Glass.lighten(accent, 0.2f) : accent);
-                g.drawString(font, labels[i], x + 13, y + 6, 0xFF06121D, false);
-            } else {
-                Glass.fill(g, x, y, widths[i], h, RADIUS, hover ? 0xE6141A2C : PANEL_BG);
-                Glass.outline(g, x, y, widths[i], h, RADIUS, hover ? Glass.alpha(accent, 0xC0) : HAIRLINE);
-                g.drawString(font, labels[i], x + 13, y + 6, hover ? TEXT_BRIGHT : TEXT, false);
-            }
-            if (hover && leftPressed) {
-                leftPressed = false;
-                if (i == 0) {
-                    MC.setScreen(minecraft, new HudEditScreen(this));
-                } else if (i == 1) {
-                    HudManager.save();
-                    MC.setScreen(minecraft, new CosmeticsScreen(this));
-                } else if (i == 2) {
-                    HudManager.save();
-                    MenuPrefs.setStyle(MenuPrefs.STYLE_CARDS);
-                    MC.setScreen(minecraft, new CardMenuScreen());
-                } else if (i == 3) {
-                    HudManager.save();
-                    MenuPrefs.setStyle(MenuPrefs.STYLE_GRID);
-                    MC.setScreen(minecraft, new IceyModScreen());
-                } else {
-                    onClose();
+            if (i == 3) { g.fill(Math.round(x + 6), Math.round(y + 9), Math.round(x + 7), Math.round(y + h - 9), a(0x33FFFFFF, in)); x += 13; }
+            boolean here = i == 4, hov = over(x, y + 3, w[i], h - 6);
+            float hv = ease("foot" + i, hov, 16f);
+            if (here) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFF000000 | accent, in));
+            else if (hv > 0.02f) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFFFFFFFF, 0.12f * hv * in));
+            int ink = here ? onInk(accent) : mix(TEXT, 0xFFFFFFFF, hv);
+            icon(g, ic[i], x + 17, y + h / 2f, 13, a(ink, in));
+            text(g, (here ? "§l" : "") + labels[i], x + (iconsUsable() ? 28 : 11), y + h / 2f - 4, 1f, a(ink, in));
+            if (hov && clicked && !here) {
+                click(); swallowClick();
+                switch (i) {
+                    case 0 -> go(new HudEditScreen(this));
+                    case 1 -> go(new CosmeticsScreen(this));
+                    case 2 -> go(new ModListScreen(this));
+                    case 3 -> { MenuPrefs.setStyle(MenuPrefs.STYLE_CARDS); go(new CardMenuScreen()); }
+                    default -> { MenuPrefs.setStyle(MenuPrefs.STYLE_GRID); go(new IceyModScreen()); }
                 }
+                return;
             }
-            x += widths[i] + gap;
+            x += w[i];
         }
-    }
-
-    // ── Bits ─────────────────────────────────────────────────────────────
-
-    private void drawTooltip(Gfx g) {
-        if (tooltip == null || dragging != null) return;
-        int w = font.width(tooltip) + 12;
-        int h = 16;
-        int x = Math.max(4, Math.min(mx + 10, vw - w - 4));
-        int y = my - h - 4;
-        if (y < 4) y = my + 14;
-        Glass.fill(g, x, y, w, h, 4, 0xF20A0E1A);
-        Glass.outline(g, x, y, w, h, 4, 0x40FFFFFF);
-        g.drawString(font, tooltip, x + 6, y + 4, TEXT_BRIGHT, false);
-    }
-
-    /** Cut {@code s} to {@code room} pixels, ending in an ellipsis when it doesn't fit. */
-    private String fit(String s, int room) {
-        if (room <= 0) return "";
-        if (font.width(s) <= room) return s;
-        String dots = "…";
-        return font.plainSubstrByWidth(s, Math.max(0, room - font.width(dots))).trim() + dots;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int cx = (int) (mouseX / scale);
-        int cy = (int) (mouseY / scale);
-        for (int i = 0; i < GROUPS; i++) {
-            if (cx >= panelX[i] && cx < panelX[i] + panelW && cy >= panelY[i] && cy < panelY[i] + panelH[i]) {
-                scroll[i] = Math.max(0, Math.min(maxScroll[i], scroll[i] - (int) Math.round(verticalAmount * 18)));
-                return true;
-            }
+        float cx = (float) mouseX / s, cy = (float) mouseY / s;
+        for (int i = 0; i < GROUPS.length; i++) {
+            float x = panelX + i * (panelW + GAP);
+            if (cx < x || cx >= x + panelW || cy < TOP || cy >= TOP + panelH[i]) continue;
+            scrollTo[i] = Math.max(0, Math.min(maxScroll[i], scrollTo[i] - (float) verticalAmount * 40f));
+            return true;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-    }
-
-    @Override
-    public void onClose() {
-        HudManager.save();
-        super.onClose();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }
