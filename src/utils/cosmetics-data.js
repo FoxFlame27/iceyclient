@@ -1142,8 +1142,8 @@
     },
   );
 
-  // ── The pets ── all in one hand: more head than body, big shiny eyes, pink cheeks, drawn at about twice
-  // the size and shrunk, so there is room for detail. Kept as they were: the allay (the game's own), the baby blaze, and the
+  // ── The pets ── the animals have more head than body, big shiny eyes and pink cheeks; monsters and made-up ones look plain. Drawn at about
+  // twice the size and shrunk, so there is room for detail. Kept as they were: the allay (the game's own), the baby blaze, and the
   // wolf pup, red panda, raccoon and lamb, which this look comes from.
   {
   const INK = { k: '#2a1a1c', g: '#ffffff', n: '#7a4a3c', p: '#ff9fae' };
@@ -1172,6 +1172,19 @@
   const arms = (y, z, h, c, tip, out, fwd) => both(s => [P([A(-1.1, -h, -1.1, 2.2, h, 2.2, c), A(-1.2, -h - 0.4, -1.2, 2.4, 1.6, 2.4, tip)], { pivot: [s * 3.9, y, z], rot: [-fwd, 0, s * out], anim: [swing('x', 0.1, 2.2, s)] })]);
   const beat = (s, amp, speed, lag) => swing('z', amp, speed, (s > 0 ? 0 : Math.PI) - (lag || 0));
 
+  // The ones that are no pets by nature have plain faces and a mottled skin: `speck` scatters a skin's colours over a side.
+  const speck = (w, h, seed, keys, draw) => { const g = grid(w, h, (x, y) => keys[Math.floor(Math.abs(Math.sin(x * 12.9898 + y * 78.233 + seed * 3.717) * 43758.5453) % 1 * keys.length)]).map(r => [...r]);
+    for (const [x, y, s] of draw || []) [...s].forEach((q, i) => { if (q !== ' ' && g[y] && x + i < w) g[y][x + i] = q; }); return g.map(r => r.join('')); };
+  const sk = (x, y, z, w, h, d, seed, [keys, pal], face) => { const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h)), D = Math.max(1, Math.round(d)); return B(x, y, z, w, h, d, pal.a, 'plain', { pal, f: speck(W, H, seed, keys, face), k: speck(W, H, seed + 3, keys), s: speck(D, H, seed + 5, keys), t: speck(W, D, seed + 7, keys), b: speck(W, D, seed + 9, keys) }); };
+  const DRAKE = ['aaaabbbccd', { a: '#24222b', b: '#2e2b37', c: '#1a1820', d: '#454152' }];
+  const GHAST = ['aaaaabbbcd', { a: '#f1f1f4', b: '#e6e6eb', c: '#d9d9e0', d: '#fbfbfd', k: '#3c3c44', n: '#6d6d78', t: '#b4b9c6' }];
+  const CRUST = ['aaaabbbcco', { a: '#4a170e', b: '#3a110a', c: '#5e2013', o: '#a8421a', x: '#2a0b06', y: '#ffc83a', r: '#e0461a' }];
+  const BONE = ['aaaabbbccd', { a: '#232226', b: '#2d2b2f', c: '#19181b', d: '#474038', w: '#f2f6fa', g: '#a9b4c0', k: '#0c0b0d' }];
+  const GOURD = ['aabbaacaab', { a: '#dd8420', b: '#cc7318', c: '#ea9a38', x: '#2a1608', z: '#6b3a10' }];
+  const NIGHT = ['aaaabbbccd', { a: '#46569c', b: '#3c4a8a', c: '#526299', d: '#6b7cc0' }];
+  const SQUID = ['aaaabbbcco', { a: '#1f8078', b: '#1a6e68', c: '#28978d', o: '#8ffbe0', d: '#125a55', k: '#0a2426', w: '#e8fff8' }];
+  const SAUR = ['aaaabbbccd', { a: '#3f8f5a', b: '#357d4e', c: '#4ca268', d: '#6fb87e', x: '#1d4a2e' }];
+  const SHEET = ['aaaaaabbbc', { a: '#eceef8', b: '#dfe2f0', c: '#d0d4e6', k: '#23232f', v: '#55566e' }];
   // Two boxes with a surface in the same place would flicker: the later one grows by a hair.
   const steady = (p) => {
     p.boxes.forEach((b, j) => { for (let n = 0; n < 5 && p.boxes.slice(0, j).some(o => [0, 1, 2].some(i => Math.abs(o[i] - b[i]) < 0.02 || Math.abs(o[i] + o[i + 3] - b[i] - b[i + 3]) < 0.02)); n++) for (let i = 0; i < 3; i++) { b[i] -= 0.03; b[i + 3] += 0.06; } });
@@ -1180,13 +1193,15 @@
   const pets = [
     {
       id: 'mini_dragon', name: 'Mini Dragon', desc: 'The Ender Dragon, pocket size. Still thinks it owns the End.', mount: 'float', scale: 0.44, offset: [16, 7, -1],
-      parts: [P([...blob(-4.2, -3, -5.6, 8.4, 7.4, 10, '#2c2a36', 'plain'), flat(-2.8, -2.4, 3.9, 5.6, 5.4, 0.8, '#6a5a86', [[0, 1, 'dddddd'], [0, 3, 'dddddd']], { d: '#58497a' }), ...paws(1.4, [0.6, -5], 2.6, 3, '#2c2a36', '#8d8a9c').map(b => [b[0], b[1] - 5, ...b.slice(2)]), ...[-4, -0.8].map(z => A(-0.7, 4, z, 1.4, 1.8, 2, '#9b6bd6'))], { anim: [bob(0.8, 1.7)], kids: [
-        P([...head(10, 8.6, 7.4, '#33303f', [...eyes(1, 7, 3), [0, 6, 'pp'], [8, 6, 'pp'], [2, 0, 'l'], [6, 1, 'l']], { k: '#7a1fd0', n: '#e9a0ff', p: '#c46ad6', l: '#454154' }), flat(-2.4, -0.8, 5.8, 4.8, 3.2, 2.2, '#454154', [[1, 0, 'k'], [4, 0, 'k'], [2, 2, 'x']], { k: '#17151d', x: '#2a2733' }), A(-0.7, 7.6, 3.4, 1.4, 1.6, 1.8, '#9b6bd6'), A(-0.7, 7.6, 0.4, 1.4, 1.8, 1.8, '#9b6bd6')], nod([0, 3.6, 2.6],
-          both(s => [P([A(-0.9, 0, -0.9, 1.8, 2.6, 1.8, '#a9a6b8', 'horn'), A(-0.6, 2.4, -1.7, 1.2, 2, 1.4, '#cfcddb', 'horn')], { pivot: [s * 3.2, 7, 0.4], rot: [-0.5, 0, -s * 0.3] }), P([A(at2(s, 0, 2.8), -0.9, -0.4, 2.8, 1.8, 0.8, '#4a4460'), A(at2(s, 2.6, 1), -0.5, -0.3, 1, 1, 0.6, '#9b6bd6')], { pivot: [s * 5.2, 4, 1.4], rot: [0, 0, s * 0.35], anim: [swing('z', 0.15, 3, s)] })]))),
-        TAIL(4, (i) => [A(-1.7 + i * 0.3, -1.7 + i * 0.3, -3.4, 3.4 - i * 0.6, 3.4 - i * 0.6, 3.6, '#2c2a36'), i < 3 ? A(-0.5, 1.4 - i * 0.3, -2.6, 1, 1.3, 1.6, '#9b6bd6') : A(-2, -0.5, -5.2, 4, 1, 2.6, '#9b6bd6')], [0, 0.4, -5], 3.1, 0.22, 0.16),
-        ...both(s => [P([A(at2(s, 0, 8), -0.6, 0, 8, 1.3, 1.3, '#a9a6b8', 'horn'), A(at2(s, 0, 8), -0.3, -6.4, 8, 0.6, 6.6, '#7a4fb8', 'membrane')], { pivot: [s * 2.4, 3.6, 0.6], rot: [0, 0, s * 0.35], anim: [beat(s, 0.4, 5)], kids: [P([A(at2(s, 0, 8), -0.5, 0, 8, 1.1, 1.1, '#a9a6b8', 'horn'), A(at2(s, 0, 7), -0.25, -5.2, 7, 0.5, 5.4, '#9566d6', 'membrane'), A(at2(s, 0, 4), -0.25, -6.4, 4, 0.5, 1.4, '#9566d6', 'membrane')], { pivot: [s * 7.8, 0, 0], rot: [0, 0, -s * 0.3], anim: [beat(s, 0.45, 5, 0.9)] })] })]),
+      parts: [P([sk(-4, -3, -6, 8, 7, 11, 3, DRAKE), sk(-3, -3.6, -4.6, 6, 1, 9, 5, DRAKE), sk(-3, 3.6, -5, 6, 1, 9, 6, DRAKE), ...both(s => [2, -4.6].flatMap(z => [A(at2(s, 2, 2.6), -5.4, z, 2.6, 3.4, 2.8, '#24222b'), A(at2(s, 1.9, 2.8), -6, z + 0.4, 2.8, 1, 3, '#8b8894')])), ...[-4.6, -1.6, 1.4].map(z => A(-0.7, 4.4, z, 1.4, 1.8, 2, '#8b8894', 'horn'))], { anim: [bob(0.8, 1.7)], kids: [
+        P([sk(-2, -1.6, -2, 4, 4, 4, 8, DRAKE), sk(-3.5, -0.6, 1, 7, 6, 6, 9, DRAKE), sk(-2.5, -0.2, 6.6, 5, 2.6, 5, 10, DRAKE), sk(-2.4, -1.6, 5.4, 4.8, 1.2, 5.6, 12, DRAKE),
+          // Narrow eyes under a heavy brow.
+          ...both(s => [A(at2(s, 1.3, 2), 2.9, 6.5, 2, 1, 0.8, '#d45cff', 'glow'), A(at2(s, 1, 2.8), 3.9, 6.2, 2.8, 0.8, 1.5, '#1a1820'), A(at2(s, 0.8, 1.1), 2.2, 10, 1.1, 0.9, 1.4, '#3b3845'), ...[0, 1.7, 3.4].map(z => A(at2(s, 1.8, 0.5), -0.6, 6.8 + z, 0.5, 0.9, 0.6, '#e8e4dc'))]), ...[4, 1.6].map(z => A(-0.6, 5.2, z, 1.2, 1.5, 1.6, '#8b8894', 'horn'))], { pivot: [0, 2.6, 3.6], anim: [swing('y', 0.18, 0.7), swing('x', 0.06, 1.3)],
+          kids: both(s => [P([A(-0.8, 0, -0.8, 1.6, 2.6, 1.6, '#8b8894', 'horn'), A(-0.5, 2.3, -1.4, 1, 2.2, 1.2, '#b9b6c2', 'horn')], { pivot: [s * 2.5, 5, 1.8], rot: [-0.7, 0, -s * 0.2] })]) }),
+        TAIL(5, (i) => [sk(-1.7 + i * 0.28, -1.7 + i * 0.28, -3.2, 3.4 - i * 0.56, 3.4 - i * 0.56, 3.4, 20 + i, DRAKE), A(-0.5, 1.5 - i * 0.28, -2.6, 1, 1.2, 1.5, '#8b8894', 'horn')], [0, 0.4, -5.4], 2.9, 0.2, 0.12),
+        ...both(s => [P([A(at2(s, 0, 8), -0.6, 0, 8, 1.3, 1.3, '#8b8894', 'horn'), A(at2(s, 0, 8), -0.3, -6.4, 8, 0.6, 6.6, '#3a3448', 'membrane'), A(at2(s, 3.6, 0.7), -0.45, -6, 0.7, 0.9, 6.2, '#6d6a77', 'horn')], { pivot: [s * 2.4, 3.6, 0.6], rot: [0, 0, s * 0.35], anim: [beat(s, 0.4, 5)], kids: [P([A(at2(s, 0, 8), -0.5, 0, 8, 1.1, 1.1, '#8b8894', 'horn'), A(at2(s, 0, 7), -0.25, -5.2, 7, 0.5, 5.4, '#4a4260', 'membrane'), A(at2(s, 0, 4), -0.25, -6.4, 4, 0.5, 1.4, '#4a4260', 'membrane'), A(at2(s, 3.4, 0.6), -0.4, -5.4, 0.6, 0.8, 5.6, '#6d6a77', 'horn')], { pivot: [s * 7.8, 0, 0], rot: [0, 0, -s * 0.3], anim: [beat(s, 0.45, 5, 0.9)] })] })]),
       ] })],
-      particles: [{ type: 'dragon_breath', rate: 3, pts: [[0, 4, 12]] }],
+      particles: [{ type: 'dragon_breath', rate: 3, pts: [[0, 4, 16]] }],
     },
     {
       id: 'bee', name: 'Bee', desc: 'Circles your head. Has not found a flower yet.', mount: 'orbit', scale: 0.5, offset: [13.4, 13],
@@ -1203,29 +1218,26 @@
     },
     {
       id: 'mini_ghast', name: 'Mini Ghast', desc: 'Small, sad and floating. Do not reflect its fireballs.', mount: 'float', scale: 0.46, offset: [13, 8, 0],
-      parts: [P([flat(-6, -5, -5.5, 12, 11, 11, '#f7f6fa', [...eyes(2, 8, 4), [1, 7, 'pp'], [9, 7, 'pp'], [5, 7, 'xx'], [5, 8, 'xx'], [2, 1, 'ss'], [8, 2, 's']], { s: '#e6e3ee', x: '#8a5a6a', g: '#b4cdf0' }, { s: mug(11, 11, [[2, 2, 'ss'], [7, 5, 's'], [3, 8, 'ss']]), t: mug(12, 11, [[3, 3, 'ss'], [8, 6, 'ss']]) }), A(-5, 5.8, -4.5, 10, 0.9, 9, '#ffffff'), A(-6.5, -4, -4.5, 13, 9, 9, '#f7f6fa'), A(-5, -4, -6, 10, 9, 1, '#f7f6fa')], { anim: [bob(1, 1.4), swing('z', 0.06, 1.1)], kids: [
-        // A tiny crown of its own cloud.
-        P([...blob(-2.6, 0, -2, 5.2, 2, 4, '#ffffff'), A(-1.2, 1.6, -1, 2.6, 1.2, 2.2, '#ffffff')], { pivot: [0.6, 6.4, 0], anim: [bob(0.3, 2.4)] }),
-        ...[[-3.8, 3], [0, 3.4], [3.8, 3], [-3.8, -0.8], [3.8, -0.8], [-2, -3.6], [2, -3.6]].map(([x, z], i) => P([A(-1.1, -3.6, -1.1, 2.2, 4, 2.2, '#f1eff6')], { pivot: [x, -4.8, z], anim: [swing('x', 0.2, 2, i * 1.3)], kids: [P([A(-0.9, -3 - i % 3, -0.9, 1.8, 3.2 + i % 3, 1.8, '#e3dfee')], { pivot: [0, -3.4, 0], anim: [swing('x', 0.32, 2, i * 1.3 - 0.8)] })] })),
-      ] })],
+      parts: [P([sk(-6, -5, -5.5, 12, 11, 11, 31, GHAST, [[1, 4, 'k'], [2, 3, 'kkk'], [2, 4, 'nnn'], [7, 3, 'kkk'], [7, 4, 'nnn'], [10, 4, 'k'], [2, 5, 't'], [2, 6, 't'], [2, 7, 't'], [4, 5, 't'], [4, 6, 't'], [7, 5, 't'], [7, 6, 't'], [9, 5, 't'], [9, 6, 't'], [9, 7, 't'], [5, 7, 'kk'], [4, 8, 'knnk']]), sk(-5, 5.8, -4.5, 10, 0.9, 9, 32, GHAST), sk(-6.5, -4, -4.5, 13, 9, 9, 33, GHAST), sk(-5, -4, -6, 10, 9, 1, 34, GHAST)], { anim: [bob(1, 1.4), swing('z', 0.04, 1.1)], kids:
+        [[-3.8, 3], [0, 3.4], [3.8, 3], [-3.8, -0.4], [0, -0.2], [3.8, -0.4], [-2.4, -3.6], [2.4, -3.6]].map(([x, z], i) => P([sk(-1.1, -3.6, -1.1, 2.2, 4, 2.2, 40 + i, GHAST)], { pivot: [x, -4.8, z], anim: [swing('x', 0.2, 2, i * 1.3)], kids: [P([sk(-0.9, -3 - i % 3, -0.9, 1.8, 3.2 + i % 3, 1.8, 50 + i, GHAST)], { pivot: [0, -3.4, 0], anim: [swing('x', 0.32, 2, i * 1.3 - 0.8)] })] })),
+      })],
       particles: [{ type: 'cloud', rate: 1.2, pts: [[0, -16, 0], [4, -14, 3]] }],
     },
     {
       id: 'magma_cube', name: 'Magma Cube', desc: 'Hops beside you. Do not pet it.', mount: 'ground', scale: 0.52, hop: { h: 6, speed: 2.2 },
       parts: [
-        P([A(-5, 0.6, -5, 10, 11.4, 10, '#ff9a1f', 'lava')]),
-        P([A(-5.6, 0, -5.6, 11.2, 2, 11.2, '#5a1d12', 'magma')]),
-        P([flat(-6, 2.5, -6, 12, 7, 12, '#6b2416', [...eyes(1, 9, 1), [0, 4, 'pp'], [10, 4, 'pp'], [5, 3, 'x'], [6, 3, 'x'], [4, 2, ''], [3, 6, 'o'], [8, 0, 'o'], [5, 0, 'o']], { k: '#ff9a1f', g: '#fffbe0', n: '#ffd84a', p: '#e0583a', x: '#ffb93a', o: '#8c3218' }, { s: mug(12, 7, [[2, 1, 'oo'], [8, 3, 'o'], [4, 5, 'ooo']]), k: mug(12, 7, [[3, 2, 'oo'], [8, 5, 'oo']]) })], { anim: [{ t: 'hopstretch', amp: 0.6 }] }),
-        P([A(-5.6, 10, -5.6, 11.2, 2, 11.2, '#5a1d12', 'magma'), A(-4, 11.8, -4, 8, 1, 8, '#6b2416', 'magma')], { anim: [{ t: 'hopstretch', amp: 1.4 }], kids: [P([A(-1.6, 0, -1.6, 3.2, 1.6, 3.2, '#ff8a1f', 'glow'), A(-1, 1.4, -1, 2, 1.6, 2, '#ffd84a', 'glow')], { pivot: [0, 12.6, 0], anim: [{ t: 'pulse', amp: 0.12, speed: 7 }, swing('z', 0.18, 5)] })] }),
+        P([A(-5, 0.4, -5, 10, 11.4, 10, '#ff9a1f', 'lava')]),
+        // Plates of crust that come apart when it jumps.
+        ...[0, 1, 2, 3].map(i => P([sk(-6 + (i === 3 ? 0.4 : 0), i * 3.1, -6 + (i === 3 ? 0.4 : 0), i === 3 ? 11.2 : 12, 2.6, i === 3 ? 11.2 : 12, 60 + i, CRUST, i === 2 ? [[1, 1, 'yry'], [8, 1, 'yry'], [1, 0, 'xxx'], [8, 0, 'xxx']] : [])], { anim: [{ t: 'hopstretch', amp: 0.25 + i * 0.35 }] })),
       ],
-      particles: [{ type: 'flame', rate: 3, pts: [[0, 16, 0], [6, 6, 3], [-6, 6, -3]] }],
+      particles: [{ type: 'flame', rate: 3, pts: [[0, 14, 0], [6, 6, 3], [-6, 6, -3]] }],
     },
     {
       id: 'mini_wither', name: 'Mini Wither', desc: 'Three heads, one bad mood. Mostly harmless at this size.', mount: 'float', scale: 0.46, offset: [13.5, 4, 0],
-      parts: [P([A(-5.4, -2.4, -1.4, 10.8, 2.6, 2.8, '#2b2a30', 'witherbone'), A(-1.3, -10, -1.3, 2.6, 8, 2.6, '#2b2a30', 'witherbone'), ...[-5, -7.6].flatMap(y => [A(-4.2, y, -1.6, 8.4, 1.3, 3.2, '#3a3940', 'witherbone')])], { anim: [bob(0.8, 1.5)], kids: [
-        P([...head(10, 8.8, 7.6, '#302f37', [...cute(10, 3), [4, 6, 'xx'], [2, 0, 'l'], [6, 1, 'l']], { g: '#ffffff', k: '#d6f0ff', n: '#8cc7ea', p: '#8c6a9c', x: '#0f0e12', l: '#45444e' }), A(-1.2, 8.4, 2.4, 2.4, 1.2, 2.4, '#ffd23a', 'metal'), ...[-1.2, 0.6].map(x => A(x, 9.4, 3.4, 0.7, 0.9, 0.7, '#ffe98a', 'metal'))], nod([0, 0.8, -3])),
-        ...both(s => [P([flat(-3.2, 0, -2.6, 6.4, 6, 5.6, '#37363f', [[1, 1, 'g'], [1, 2, 'k'], [4, 1, 'g'], [4, 2, 'k'], [0, 3, 'p'], [5, 3, 'p'], [2, 4, 'xx']], { k: '#d6f0ff', p: '#8c6a9c', x: '#0f0e12' }), A(-2.4, 5.8, -1.8, 4.8, 0.7, 4, '#37363f')], { pivot: [s * 8.6, -1.6, 0], rot: [0, s * 0.2, -s * 0.12], anim: [swing('y', 0.22, 1.6, s), swing('x', 0.12, 2.1, s)] })]),
-        P([A(-1.1, -3.8, -1.1, 2.2, 4, 2.2, '#302f37', 'witherbone')], { pivot: [0, -9.8, 0], rot: [0.35, 0, 0], anim: [swing('x', 0.2, 2)], kids: [P([A(-0.7, -2.6, -0.7, 1.4, 2.8, 1.4, '#45444e', 'witherbone')], { pivot: [0, -3.6, 0], rot: [0.3, 0, 0], anim: [swing('x', 0.25, 2, -0.7)] })] }),
+      parts: [P([sk(-7, -2.4, -1.5, 14, 2.8, 3, 70, BONE), sk(-1.4, -10, -1.4, 2.8, 8, 2.8, 71, BONE), ...[-4.6, -6.7, -8.8].map((y, i) => sk(-4.4 + i * 0.3, y, -1.7, 8.8 - i * 0.6, 1.2, 3.4, 72 + i, BONE))], { anim: [bob(0.8, 1.5)], kids: [
+        P([sk(-4.5, 0, -1, 9, 8, 8, 76, BONE, [[1, 2, 'wwk'], [5, 2, 'kww'], [1, 3, 'gwk'], [5, 3, 'kwg'], [2, 5, 'kkkkk'], [1, 6, 'gwgwgwg']])], { pivot: [0, 0.6, -3], anim: [swing('y', 0.14, 0.7), swing('x', 0.05, 1.3)] }),
+        ...both(s => [P([sk(-3, 0, -2.6, 6, 6, 6, 78 + s, BONE, [[0, 1, 'ww'], [4, 1, 'ww'], [0, 2, 'gk'], [4, 2, 'kg'], [1, 4, 'gwwg']])], { pivot: [s * 8.4, -1.6, 0], rot: [0, s * 0.2, -s * 0.08], anim: [swing('y', 0.22, 1.6, s), swing('x', 0.12, 2.1, s)] })]),
+        P([sk(-1.2, -3.8, -1.2, 2.4, 4, 2.4, 82, BONE)], { pivot: [0, -9.8, 0], rot: [0.35, 0, 0], anim: [swing('x', 0.2, 2)], kids: [P([sk(-0.8, -3, -0.8, 1.6, 3.2, 1.6, 83, BONE)], { pivot: [0, -3.6, 0], rot: [0.3, 0, 0], anim: [swing('x', 0.25, 2, -0.7)] })] }),
       ] })],
       particles: [{ type: 'smoke', rate: 4, pts: [[0, -16, 0], [-9, 5, 0], [9, 5, 0]] }],
     },
@@ -1243,12 +1255,10 @@
     {
       id: 'snow_golem', name: 'Snow Golem', desc: 'Stands beside you and leaves snow wherever you stop.', mount: 'ground', scale: 0.56,
       parts: [
-        P(blob(-6, 0, -6, 12, 9.4, 12, '#f4fafc', 'snow')),
-        P([...blob(-4.8, 0, -4.8, 9.6, 7.4, 9.6, '#fafeff', 'snow'), A(-0.7, 4, 4.6, 1.4, 1.4, 0.8, '#3a3230'), A(-0.7, 1.4, 4.6, 1.4, 1.4, 0.8, '#3a3230'),
-          // A scarf against the cold it brings along.
-          A(-5, 6, -5, 10, 1.8, 10, '#e0405a', 'cloth'), A(1.6, 1.8, 4.8, 2.4, 4.6, 0.9, '#e0405a', 'cloth'), A(1.6, 1.2, 4.8, 2.4, 0.7, 0.8, '#ffd0d8', 'cloth')], { pivot: [0, 8.8, 0], anim: [swing('y', 0.1, 1.2)], kids: [
-          P([flat(-5.4, 0, -5, 10.8, 9, 10, '#f09a34', [...eyes(1, 8, 3), [0, 6, 'pp'], [9, 6, 'pp'], [4, 6, 'x x'], [5, 7, 'x'], [3, 0, 'd'], [7, 0, 'd'], [3, 8, 'd'], [7, 8, 'd'], [3, 1, 'd'], [7, 1, 'd']], { p: '#ff7a5a', x: '#7a3a14', d: '#d9801e' }, { s: ['-d--d--d--'], k: ['-d--d--d--'], t: ['--d----d--'] }), A(-4.4, 8.8, -4, 8.8, 0.9, 8, '#f7ab4c'), A(-1, 9.4, -1, 2, 2.2, 2, '#5d8a34', 'bark'), A(0.8, 10, -0.6, 2.8, 0.6, 1.8, '#74a844')], { pivot: [0, 7.6, 0], anim: [swing('y', 0.25, 1.2), swing('z', 0.05, 2)] }),
-          ...both(s => [P([A(at2(s, 0, 7), -0.6, -0.6, 7, 1.2, 1.2, '#7a5a38', 'bark'), A(at2(s, 6.4, 2.6), -1.3, -1.3, 2.6, 2.6, 2.6, '#e0405a', 'cloth'), A(at2(s, 6, 0.9), -1.5, -1.5, 0.9, 3, 3, '#ffd0d8', 'cloth')], { pivot: [s * 4, 4.6, 0], rot: [0, 0, s * 0.35], anim: [beat(s, 0.2, 2.6)] })]),
+        P(blob(-6, 0, -6, 12, 9.4, 12, '#f0f7fa', 'snow')),
+        P([...blob(-4.8, 0, -4.8, 9.6, 8, 9.6, '#f7fcfe', 'snow'), ...[5.2, 3, 0.8].map(y => A(-0.7, y, 4.6, 1.4, 1.3, 0.8, '#2e2826', 'stone'))], { pivot: [0, 8.8, 0], anim: [swing('y', 0.1, 1.2)], kids: [
+          P([sk(-5.5, 0, -5, 11, 9, 10, 90, GOURD, [[2, 1, 'x'], [8, 1, 'x'], [1, 2, 'xxx'], [7, 2, 'xxx'], [1, 3, 'xzx'], [7, 3, 'xzx'], [5, 4, 'x'], [1, 5, 'x'], [9, 5, 'x'], [1, 6, 'xxxxxxxxx'], [2, 7, 'zx xzx xz']]), sk(-4.5, 8.8, -4, 9, 0.9, 8, 91, GOURD), A(-1, 9.4, -1, 2, 2.2, 2, '#5d7a34', 'bark')], { pivot: [0, 7.8, 0], anim: [swing('y', 0.25, 1.2)] }),
+          ...both(s => [P([A(at2(s, 0, 8), -0.6, -0.6, 8, 1.2, 1.2, '#6b4d2e', 'bark'), A(at2(s, 5.2, 1), 0.4, -0.5, 1, 2.6, 1, '#7a5a38', 'bark'), A(at2(s, 7.2, 2), 0.2, -0.4, 2, 0.9, 0.9, '#7a5a38', 'bark'), A(at2(s, 7, 0.9), -0.5, 0.4, 0.9, 0.9, 1.8, '#7a5a38', 'bark')], { pivot: [s * 4, 5.4, 0], rot: [0, 0, s * 0.35], anim: [beat(s, 0.12, 2)] })]),
         ] }),
       ],
       particles: [{ type: 'snowflake', rate: 5, pts: [[0, 32, 0], [-7, 18, 3], [7, 18, -3]] }],
@@ -1299,12 +1309,10 @@
     },
     {
       id: 'phantom', name: 'Mini Phantom', desc: 'Go to sleep. It has been three days.', mount: 'orbit', scale: 0.42, offset: [15, 11],
-      parts: [P([...blob(-3, -2, -7, 6, 4.4, 8, '#5b70c4'), A(-1, 2, -6, 2, 0.8, 6, '#7f95e6')], { anim: [bob(1, 2), swing('x', 0.08, 2)], kids: [
-        P([...head(9, 7.4, 6.6, '#6c82d6', [...eyes(1, 6, 2), [0, 5, 'pp'], [7, 5, 'pp'], [4, 5, 'x']], { g: '#ffffff', k: '#5fd63f', n: '#d6ffbf', p: '#b48af0', x: '#2f3f86' }),
-          // It is the one who should be asleep.
-          A(-4.8, 5.8, -1.2, 9.6, 1.6, 6.6, '#fff6ff', 'cloth')], nod([0, -1.4, 0.6], [P([A(-3.6, 0, -2.8, 7.2, 2.2, 5.6, '#a56ae0', 'cloth')], { pivot: [0, 7.2, 2.2], rot: [0, 0, -0.12], kids: [P([A(-2.2, 0, -1.8, 4.4, 2, 3.6, '#b880ee', 'cloth')], { pivot: [-0.6, 2, 0], rot: [0, 0, 0.35], kids: [P([A(-1.2, 0, -1.1, 2.4, 2.4, 2.2, '#a56ae0', 'cloth'), A(-1.2, 2.2, -1.2, 2.4, 2.2, 2.4, '#fff6ff', 'cloth')], { pivot: [-0.6, 1.8, 0], rot: [0, 0, 0.7], anim: [swing('z', 0.2, 2.4)] })] })] })])),
-        ...both(s => [P([A(at2(s, 0, 6), -0.5, -6, 6, 1, 7, '#5468bc', 'membrane')], { pivot: [s * 2.6, 0.8, 0], rot: [0, 0, s * 0.12], anim: [beat(s, 0.4, 3.4)], kids: [P([A(at2(s, 0, 6.4), -0.4, -5.2, 6.4, 0.8, 6, '#7f95e6', 'membrane'), A(at2(s, 6, 1.8), -0.3, -4, 1.8, 0.6, 4, '#a9bbff', 'membrane')], { pivot: [s * 5.8, 0, 0], anim: [beat(s, 0.5, 3.4, 0.9)] })] })]),
-        TAIL(3, (i) => [A(-1.1 + i * 0.25, -0.9 + i * 0.2, -4, 2.2 - i * 0.5, 1.8 - i * 0.4, 4.2, i === 2 ? '#a9bbff' : '#5468bc')], [0, 0, -6.6], 3.8, 0.18, 0.08),
+      parts: [P([sk(-3, -2, -7, 6, 3.6, 9, 100, NIGHT), ...[-6, -4, -2, 0].map(z => A(-0.6, 1.4, z, 1.2, 0.9, 1.2, '#8f93b8', 'horn')), ...both(s => [-5.4, -3, -0.6].map(z => A(at2(s, 1.6, 1.6), -2.3, z, 1.6, 0.6, 1, '#8f93b8', 'horn')))], { anim: [bob(1, 2), swing('x', 0.08, 2)], kids: [
+        P([sk(-3.8, -1.4, -0.6, 7.6, 3.8, 6, 101, NIGHT), sk(-3, -2.2, 0.4, 6, 1, 4.8, 102, NIGHT), ...both(s => [A(at2(s, 1.2, 2.2), 0.1, 5, 2.2, 1, 0.8, '#7dff4a', 'glow'), A(at2(s, 1, 2.8), 1.1, 4.6, 2.8, 0.8, 1.2, '#2c376e')]), ...[-1.6, 0.8].map(x => A(x, -1.9, 5, 0.8, 0.9, 0.6, '#cfd3e6'))], { pivot: [0, -0.4, 2], anim: [swing('y', 0.14, 0.8), swing('x', 0.06, 2)] }),
+        ...both(s => [P([sk(at2(s, 0, 6), -0.5, -6, 6, 1, 7, 103, NIGHT), A(at2(s, 0, 6), -0.7, 0.4, 6, 1.3, 1, '#8f93b8', 'horn'), A(at2(s, 3, 0.7), -0.65, -5.6, 0.7, 1.3, 6, '#7a7fa6', 'horn')], { pivot: [s * 2.6, 0.8, 0], rot: [0, 0, s * 0.12], anim: [beat(s, 0.4, 3.4)], kids: [P([sk(at2(s, 0, 7.4), -0.4, -5.2, 7.4, 0.8, 6, 104, NIGHT), A(at2(s, 0, 7.4), -0.6, 0.2, 7.4, 1.1, 0.9, '#8f93b8', 'horn'), A(at2(s, 3.4, 0.7), -0.55, -5, 0.7, 1.1, 5.4, '#7a7fa6', 'horn')], { pivot: [s * 5.8, 0, 0], anim: [beat(s, 0.5, 3.4, 0.9)] })] })]),
+        TAIL(3, (i) => [sk(-1.1 + i * 0.25, -0.9 + i * 0.2, -4, 2.2 - i * 0.5, 1.8 - i * 0.4, 4.2, 105 + i, NIGHT)], [0, 0, -6.6], 3.8, 0.18, 0.08),
       ] })],
       particles: [{ type: 'smoke', rate: 2, pts: [[13, 0, -4], [-13, 0, -4]] }],
     },
@@ -1338,16 +1346,28 @@
       ] })],
     },
     {
-      id: 'copper_golem', name: 'Copper Golem', desc: 'Presses every button it can find. Please hide yours.', mount: 'ground', scale: 0.46,
-      parts: [P([...blob(-4.4, 3, -3, 8.8, 7, 6.2, '#d67c58'), flat(-1.4, 5, 3, 2.8, 2.8, 0.6, '#ffc9a0', [[0, 0, 'tt'], [1, 1, 'tt']], { t: '#6fcfae' }), A(-4.6, 3.8, -3.2, 9.2, 1.4, 6.6, '#b45f40'), ...both(s => [A(at2(s, 0.8, 3), 0.8, -1.6, 3, 2.8, 3.4, '#c46c49'), flat(at2(s, 0.6, 3.4), 0, -1.6, 3.4, 1.4, 4.2, '#a5553a')]), A(2.6, 8.4, -2, 2.1, 1.7, 3, '#6fcfae')], { kids: [
-        P([...head(12, 8.6, 8.4, '#e58c66', [...eyes(2, 8, 2), [0, 5, 'pp'], [10, 5, 'pp'], [0, 0, 'tt'], [0, 1, 't'], [10, 7, 'tt'], [4, 6, 'x  x'], [5, 7, 'xx']], { t: '#6fcfae', p: '#ff8a5e', k: '#1d3a3c', n: '#58c9b4', x: '#8a4028' }), A(-1, 2, 7, 2, 2.4, 1.4, '#d67c58'), ...both(s => [A(at2(s, 6.2, 1), 1.4, 1.4, 1, 3.4, 3.4, '#b45f40')])], nod([0, 10.6, -3], [P([A(-0.8, 0, -0.8, 1.6, 2.6, 1.6, '#b45f40')], { pivot: [0, 8.2, 3], anim: [swing('z', 0.14, 3.4)], kids: [P(blob(-1.9, 0, -1.9, 3.8, 3.6, 3.8, '#f2a27c'), { pivot: [0, 2.2, 0], anim: [{ t: 'pulse', amp: 0.05, speed: 3 }] })] })])),
-        ...arms(9.2, 0, 5.2, '#d67c58', '#6fcfae', 0.2, 0.1).map(p => ({ ...p, pivot: [Math.sign(p.pivot[0]) * 5.2, p.pivot[1], 0] })),
+      id: 'copper_golem', name: 'Copper Golem', desc: 'Presses every button it can find. Please hide yours.',
+      mount: 'ground', scale: 0.85,
+      parts: [P([
+        B(-3, 0, -1, 2, 2, 3, '#a5563c', 'plain'), B(1, 0, -1, 2, 2, 3, '#a5563c', 'plain'),
+        B(-3, 2, -2, 6, 4, 4, '#c56a4c', 'plain', { pal: { c: '#c56a4c', d: '#a5563c', l: '#e08c6a', g: '#5fae93' }, f: ['llllll', 'cccccc', 'cddddc', 'gccccd'], k: ['llllll', 'cddddc', 'cddddc', 'dccccg'] }),
+      ], { kids: [
+        P([
+          // Wide flat head: eyes far apart under a brow, a big nose, a patch of green where the rain sits.
+          B(-4, 0, -3, 8, 5, 6, '#cf7354', 'plain', { pal: { c: '#cf7354', l: '#ec9d7a', d: '#a5563c', k: '#2b1610', w: '#d8fff2', g: '#5fae93', G: '#7cc9ac' }, f: ['llllllll', 'cddccddc', 'ckwcckwc', 'ckkcckkc', 'cccccccc'], ...sides(['llllll', 'cccccc', 'cccccc', 'gccccc', 'Ggcccc']), k: ['llllllll', 'cccccccc', 'cccccccc', 'ccccccgc', 'cccccgGg'], t: ['llllllll', 'lccccccl', 'lccddccl', 'lccddccl', 'lGcccccl', 'gGllllll'] }),
+          B(-1, 0, 3, 2, 3, 1, '#e08c6a', 'plain'),
+          B(-0.5, 5, -0.5, 1, 2, 1, '#a5563c', 'plain'),
+        ], { pivot: [0, 6, 0], anim: [swing('y', 0.45, 1.1)], kids: [
+          P([B(-1.5, 0, -1.5, 3, 3, 3, '#e08c6a', 'plain', { pal: { c: '#e08c6a', l: '#ffc2a2', d: '#c56a4c' }, f: ['llc', 'lcc', 'ccd'], s: ['llc', 'lcc', 'ccd'], k: ['llc', 'lcc', 'ccd'], t: ['lll', 'llc', 'lcc'] })], { pivot: [0, 7, 0], anim: [swing('z', 0.12, 3)] }),
+        ] }),
+        // Long arms with green hands, held a little away from the body.
+        ...[1, -1].map(s => P([B(s > 0 ? 0 : -2, -5, -1, 2, 6, 2, '#b86046', 'plain', { pal: { l: '#e08c6a', c: '#b86046', g: '#5fae93', G: '#7cc9ac' }, s: ['ll', 'cc', 'cc', 'cc', 'Gg', 'gg'], f: ['ll', 'cc', 'cc', 'cc', 'gG', 'gg'], k: ['ll', 'cc', 'cc', 'cc', 'gG', 'gg'] })], { pivot: [s * 3, 5, 0], rot: [0, 0, s * 0.14], anim: [swing('x', 0.4, 3, s > 0 ? 0 : Math.PI)] })),
       ] })],
     },
     {
       id: 'glow_squid', name: 'Glow Squid', desc: 'Won one vote, never stopped shining about it.', mount: 'float', scale: 0.46, offset: [13.5, 6, 0],
-      parts: [P([flat(-5, -5, -4.8, 10, 11, 9.6, '#2fa79c', [...eyes(1, 7, 4), [0, 7, 'pp'], [8, 7, 'pp'], [4, 7, 'xx'], [2, 1, 'g'], [6, 2, 'o'], [8, 0, 'o'], [4, 0, 'o']], { p: '#ff9fc0', o: '#8ffbe0', x: '#125a55', k: '#0f3a3c', n: '#8ffbe0' }, { s: mug(10, 11, [[1, 2, 'o'], [6, 1, 'o'], [4, 5, 'oo'], [8, 7, 'o'], [2, 8, 'o']]), k: mug(10, 11, [[2, 2, 'o'], [7, 4, 'oo'], [4, 7, 'o']]), t: mug(10, 10, [[2, 3, 'oo'], [7, 6, 'o']]) }), A(-5.5, -4, -3.8, 11, 9, 7.6, '#2fa79c'), A(-4, 5.8, -3.8, 8, 1.4, 7.6, '#39bdb0'), A(-2.4, 7, -2.4, 4.8, 1, 4.8, '#48d1c3'), A(-4, -4, -5.4, 8, 9, 0.8, '#2fa79c')], { anim: [bob(1, 1.7), swing('z', 0.07, 1.2)], kids:
-        Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU; return P([A(-0.9, -4.4, -0.9, 1.8, 4.6, 1.8, '#268f86')], { pivot: [Math.sin(a) * 3.5, -4.8, Math.cos(a) * 3.4], rot: [Math.cos(a) * -0.18, 0, Math.sin(a) * 0.18], anim: [swing('x', 0.16, 2.6, i)], kids: [P([A(-0.8, -3, -0.8, 1.6, 3.2, 1.6, '#39bdb0'), A(-0.9, -4, -0.9, 1.8, 1.3, 1.8, '#a9ffe9', 'glow')], { pivot: [0, -4.2, 0], anim: [swing('x', 0.26, 2.6, i - 0.8)] })] }); }) })],
+      parts: [P([sk(-5, -5, -4.8, 10, 11, 9.6, 110, SQUID, [[1, 5, 'dddd'], [1, 6, 'dwkd'], [1, 7, 'dkkd'], [1, 8, 'dddd'], [5, 5, 'dddd'], [5, 6, 'dkwd'], [5, 7, 'dkkd'], [5, 8, 'dddd']]), sk(-5.5, -4, -3.8, 11, 9, 7.6, 111, SQUID), sk(-4, 5.8, -3.8, 8, 1.4, 7.6, 112, SQUID), sk(-2.4, 7, -2.4, 4.8, 1, 4.8, 113, SQUID), sk(-4, -4, -5.4, 8, 9, 0.8, 114, SQUID)], { anim: [bob(1, 1.7), swing('z', 0.05, 1.2)], kids:
+        Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU; return P([sk(-0.9, -4.4, -0.9, 1.8, 4.6, 1.8, 115 + i, SQUID)], { pivot: [Math.sin(a) * 3.5, -4.8, Math.cos(a) * 3.4], rot: [Math.cos(a) * -0.18, 0, Math.sin(a) * 0.18], anim: [swing('x', 0.16, 2.6, i)], kids: [P([sk(-0.8, -3, -0.8, 1.6, 3.2, 1.6, 125 + i, SQUID), A(-0.9, -4, -0.9, 1.8, 1.3, 1.8, '#a9ffe9', 'glow')], { pivot: [0, -4.2, 0], anim: [swing('x', 0.26, 2.6, i - 0.8)] })] }); }) })],
       particles: [{ type: 'end_rod', rate: 2.5, pts: [[7, 2, 6], [-7, 5, 6], [0, -14, 0]] }],
     },
     {
@@ -1467,26 +1487,24 @@
     },
     {
       id: 'tiny_dino', name: 'Tiny Dino', desc: 'Sixty five million years late and still hungry.', mount: 'ground', scale: 0.46,
-      parts: [P([...blob(-4, 2, -3.8, 8, 8, 7.4, '#5ccf92'), flat(-2.6, 2.4, 3.2, 5.2, 6.8, 0.6, '#fff3c0', [[0, 1, 'dddddd'], [0, 3, 'dddddd'], [0, 5, 'dddddd']], { d: '#f0dc98' }), ...both(s => [A(at2(s, 1.6, 3.2), 0, -2, 3.2, 3.4, 4.8, '#4fbf84'), flat(at2(s, 1.7, 3), 0, 2.6, 3, 1, 0.7, '#fff3c0', [[0, 0, '-d-']], { d: '#e0c47a' })]), ...[8, 4.6].map((y, i) => A(-0.7, y, -5 - i * 0.4, 1.4, 1.9, 1.8, '#ff9c4a'))], { kids: [
-        P([...head(11, 9.4, 8, '#6edda2', [...eyes(1, 8, 2), [0, 5, 'pp'], [9, 5, 'pp'], [7, 0, 'd'], [2, 0, 'd']], { d: '#4fbf84', k: '#1d3026', n: '#4a8a5e' }), flat(-4, -0.8, 6.4, 8, 3.8, 2, '#86e8b4', [[1, 0, 'x'], [6, 0, 'x'], [1, 2, 'x    x'], [2, 3, 'xxxx']], { x: '#2f7a56' }), ...[5, 2.2, -0.6].map((z, i) => A(-0.8, 8.8, z, 1.6, 2.2 - i * 0.2, 1.9, '#ff9c4a'))], nod([0, 9.6, -2.8])),
-        ...both(s => [P([A(-0.9, -2.8, -0.9, 1.8, 3, 1.8, '#5ccf92'), flat(-0.9, -3.2, -0.5, 1.8, 0.6, 1.6, '#fff3c0')], { pivot: [s * 3.8, 7.6, 2], rot: [-0.9, 0, s * 0.2], anim: [swing('x', 0.25, 4, s)] })]),
-        TAIL(4, (i) => [A(-2 + i * 0.4, -1.8 + i * 0.35, -3, 4 - i * 0.8, 3.6 - i * 0.7, 3.4, '#5ccf92'), A(-0.6, 1.6 - i * 0.35, -2.4, 1.2, 1.4 - i * 0.15, 1.6, '#ff9c4a')], [0, 3.6, -3.4], 2.9, 0.2, 0.1),
+      parts: [P([sk(-3.6, 2.6, -3.8, 7.2, 7.4, 7.4, 140, SAUR), flat(-2.4, 2.8, 3.2, 4.8, 6.4, 0.7, '#d9c98c', [[0, 1, 'dddddd'], [0, 3, 'dddddd'], [0, 5, 'dddddd']], { d: '#bfae72' }), ...both(s => [sk(at2(s, 1.6, 3.4), 0.6, -2.4, 3.4, 4.4, 4.4, 141, SAUR), sk(at2(s, 1.5, 3.4), 0, -1.6, 3.4, 1.4, 5.2, 142, SAUR), ...[0, 1.2, 2.4].map(x => A(at2(s, 1.6 + x, 0.7), 0, 3.4, 0.7, 0.8, 0.9, '#efe6cf'))]), ...[8, 4.8].map((y, i) => A(-0.7, y, -5 - i * 0.4, 1.4, 1.9, 1.8, '#c9682e', 'horn'))], { kids: [
+        P([sk(-4, 0.6, -1.4, 8, 6.6, 7, 143, SAUR), sk(-3.2, 1.8, 5.2, 6.4, 3, 5, 144, SAUR, [[1, 0, 'x'], [4, 0, 'x']]), sk(-3, -0.4, 2, 6, 1.6, 7.6, 145, SAUR), A(-2.8, 1, 4.8, 5.6, 1, 4.8, '#6e2a30'), ...both(s => [...[0, 1.5, 3].map(z => A(at2(s, 2.3, 0.7), 1, 6 + z, 0.7, 1, 0.7, '#f4eeda')), A(at2(s, 1.9, 1.7), 4.6, 4.9, 1.7, 1.5, 0.9, '#f0c23c', 'plain', { pal: { y: '#f0c23c', k: '#15100a' }, f: s > 0 ? ['ky', 'ky'] : ['yk', 'yk'] }), A(at2(s, 1.5, 2.6), 6, 4.2, 2.6, 0.9, 2, '#2c6a42')]), ...[4, 1.4, -1.2].map((z, i) => A(-0.8, 7, z, 1.6, 2 - i * 0.2, 1.8, '#c9682e', 'horn'))], { pivot: [0, 9.2, -2.2], anim: [swing('y', 0.16, 0.8), swing('x', 0.05, 1.6)] }),
+        ...both(s => [P([sk(-0.9, -2.8, -0.9, 1.8, 3, 1.8, 146, SAUR), ...[-0.7, 0.3].map(x => A(x, -3.4, -0.2, 0.5, 0.8, 0.8, '#efe6cf'))], { pivot: [s * 3.6, 7.2, 2.4], rot: [-0.9, 0, s * 0.15], anim: [swing('x', 0.2, 3, s)] })]),
+        TAIL(4, (i) => [sk(-2 + i * 0.4, -1.8 + i * 0.35, -3, 4 - i * 0.8, 3.6 - i * 0.7, 3.4, 150 + i, SAUR), A(-0.6, 1.6 - i * 0.35, -2.4, 1.2, 1.4 - i * 0.15, 1.6, '#c9682e', 'horn')], [0, 4, -3.4], 2.9, 0.2, 0.1),
       ] })],
     },
     {
       id: 'little_ghost', name: 'Little Ghost', desc: 'Says boo. Apologises straight after.', mount: 'float', scale: 0.46, offset: [13.5, 6, 0],
-      parts: [P([flat(-5, -5.4, -4.4, 10, 11.4, 8.8, '#f8f8ff', [...eyes(2, 6, 3), [1, 6, 'pp'], [7, 6, 'pp'], [4, 6, 'xx'], [4, 7, 'xx']], { k: '#33305a', g: '#b9c4ff', n: '#7a74c0', x: '#8a5a86' }), A(-5.5, -4.6, -3.4, 11, 9.4, 6.8, '#f8f8ff'), A(-4, 5.8, -3.4, 8, 1, 6.8, '#ffffff'), A(-4, -4.6, -5, 8, 9.4, 1, '#f8f8ff'),
-        // A bow, because even a ghost likes one.
-        ...both(s => [A(at2(s, 0.5, 2.4), 5.4, 3.6, 2.4, 2.6, 1.4, '#ff9ec4', 'cloth')]), A(-0.7, 6, 3.8, 1.4, 1.4, 1.6, '#ff6fa4', 'cloth')], { anim: [bob(1, 1.8), swing('z', 0.08, 1.3)], kids: [
-        ...[[-3.4, 2.6], [0, 2.9], [3.4, 2.6], [-3.4, -2.4], [0, -2.7], [3.4, -2.4]].map(([x, z], i) => P([A(-1.6, -2.4, -1.5, 3.2, 2.8, 3, '#eeeeff'), A(-1, -3.4, -1, 2, 1.2, 2, '#e0e0fb')], { pivot: [x, -5, z], anim: [swing('x', 0.2, 2.6, i * 1.1)] })),
-        ...both(s => [P([A(at2(s, 0, 3), -1.1, -1.1, 3, 2.2, 2.2, '#f8f8ff'), A(at2(s, 2.6, 1), -0.8, -0.8, 1, 1.6, 1.6, '#eeeeff')], { pivot: [s * 5, -0.6, 1.4], rot: [0, -s * 0.4, s * 0.35], anim: [beat(s, 0.35, 3)] })]),
+      parts: [P([sk(-5, -5.4, -4.4, 10, 11.4, 8.8, 160, SHEET, [[2, 3, 'kk'], [2, 4, 'kk'], [2, 5, 'kv'], [6, 3, 'kk'], [6, 4, 'kk'], [6, 5, 'vk'], [4, 7, 'kk'], [4, 8, 'kk'], [4, 9, 'vv']]), sk(-5.5, -4.6, -3.4, 11, 9.4, 6.8, 161, SHEET), sk(-4, 5.8, -3.4, 8, 1, 6.8, 162, SHEET), sk(-4, -4.6, -5, 8, 9.4, 1, 163, SHEET)], { anim: [bob(1, 1.8), swing('z', 0.05, 1.3)], kids: [
+        ...[[-3.4, 2.6], [0, 2.9], [3.4, 2.6], [-3.4, -2.4], [0, -2.7], [3.4, -2.4]].map(([x, z], i) => P([sk(-1.6, -2.4 - (i % 2) * 1.2, -1.5, 3.2, 2.8 + (i % 2) * 1.2, 3, 164 + i, SHEET), A(-1, -3.6 - (i % 2) * 1.4, -1, 2, 1.4, 2, '#c3c6de')], { pivot: [x, -5, z], anim: [swing('x', 0.2, 2.6, i * 1.1)] })),
+        ...both(s => [P([sk(at2(s, 0, 3), -1.1, -1.1, 3, 2.2, 2.2, 172, SHEET), A(at2(s, 2.6, 1), -0.8, -0.8, 1, 1.6, 1.6, '#d3d6ea')], { pivot: [s * 5, -0.6, 1.4], rot: [0, -s * 0.5, -s * 0.25], anim: [beat(s, 0.18, 2)] })]),
       ] })],
       particles: [{ type: 'end_rod', rate: 1, pts: [[0, -9, 0], [7, 4, 0]] }],
     },
     {
       id: 'helper_bot', name: 'Helper Bot', desc: 'Beeps with confidence. Helps with nothing.', mount: 'float', scale: 0.46, offset: [13.5, 5.5, 0],
-      parts: [P([...blob(-3.8, -8, -3, 7.6, 6.6, 6, '#e6ebf4'), flat(-2.4, -6.6, 2.8, 4.8, 3.8, 0.6, '#39405a', [[0, 0, ' h h '], [0, 1, 'hhhhh'], [0, 2, ' hhh '], [0, 3, '  h  ']], { h: '#ff7a9c' }), A(-2.4, -9.2, -1.8, 4.8, 1.4, 3.6, '#8d97b0')], { anim: [bob(0.9, 2)], kids: [
-        P([flat(-6, -1, -1, 12, 9, 8.4, '#f2f5fb', [[1, 1, 'ssssssssss'], [1, 2, 'ssssssssss'], [1, 3, 'ssssssssss'], [1, 4, 'ssssssssss'], [1, 5, 'ssssssssss'], [1, 6, 'ssssssssss'], [1, 7, 'ssssssssss'], [2, 2, 'ee'], [2, 3, 'ee'], [2, 4, 'ee'], [8, 2, 'ee'], [8, 3, 'ee'], [8, 4, 'ee'], [2, 2, 'g'], [8, 2, 'g'], [1, 6, 'pp'], [9, 6, 'pp'], [4, 5, 'e  e'], [5, 6, 'ee']], { s: '#232a42', e: '#5fe8ff', p: '#ff8fb4' }), A(-5, 7.8, 0, 10, 0.8, 6.4, '#ffffff'), A(-5, -0.2, -1.7, 10, 7.4, 1, '#cfd6e6'), ...both(s => [A(at2(s, 5.8, 1.4), 1.4, 1.2, 1.4, 4, 4, '#ffa64a'), A(at2(s, 7, 0.6), 2.4, 2.2, 0.6, 2, 2, '#ffd08a')])], nod([0, -1, -3.2], [P([A(-0.5, 0, -0.5, 1, 2.4, 1, '#8d97b0'), A(-1.2, 2.2, -1.2, 2.4, 2.4, 2.4, '#ff5a72', 'glow')], { pivot: [0, 8.4, 3.2], anim: [swing('z', 0.18, 3.6)] })])),
+      parts: [P([...blob(-3.8, -8, -3, 7.6, 6.6, 6, '#e6ebf4'), flat(-2.4, -6.6, 2.8, 4.8, 3.8, 0.6, '#39405a', [[0, 0, 'h h h'], [0, 1, 'h h h'], [0, 2, '  h h'], [0, 3, 'r   g']], { h: '#5fe8ff', r: '#ff5a5a', g: '#6fe08a' }), A(-2.4, -9.2, -1.8, 4.8, 1.4, 3.6, '#8d97b0')], { anim: [bob(0.9, 2)], kids: [
+        P([flat(-6, -1, -1, 12, 9, 8.4, '#f2f5fb', [[1, 1, 'ssssssssss'], [1, 2, 'ssssssssss'], [1, 3, 'ssssssssss'], [1, 4, 'ssssssssss'], [1, 5, 'ssssssssss'], [1, 6, 'ssssssssss'], [1, 7, 'ssssssssss'], [2, 3, 'eee'], [2, 4, 'eee'], [7, 3, 'eee'], [7, 4, 'eee'], [4, 6, 'eeee'], [1, 1, 'z'], [10, 7, 'z']], { s: '#232a42', e: '#5fe8ff', z: '#3a4568' }), A(-5, 7.8, 0, 10, 0.8, 6.4, '#ffffff'), A(-5, -0.2, -1.7, 10, 7.4, 1, '#cfd6e6'), ...both(s => [A(at2(s, 5.8, 1.4), 1.4, 1.2, 1.4, 4, 4, '#ffa64a'), A(at2(s, 7, 0.6), 2.4, 2.2, 0.6, 2, 2, '#ffd08a')])], nod([0, -1, -3.2], [P([A(-0.5, 0, -0.5, 1, 2.4, 1, '#8d97b0'), A(-1.2, 2.2, -1.2, 2.4, 2.4, 2.4, '#ff5a72', 'glow')], { pivot: [0, 8.4, 3.2], anim: [swing('z', 0.18, 3.6)] })])),
         ...both(s => [P([A(-1, -3, -1, 2, 3, 2, '#cfd6e6'), A(-1.3, -4.8, -1.3, 2.6, 2, 2.6, '#ffa64a')], { pivot: [s * 4.8, -3, 0], rot: [0, 0, s * (s > 0 ? 2.3 : 0.25)], anim: [swing('z', 0.3, s > 0 ? 6 : 2)] })]),
         P([A(-1.6, -2, -1.6, 3.2, 2, 3.2, '#aef4ff', 'glow'), A(-1, -3.8, -1, 2, 2, 2, '#5fe8ff', 'glow')], { pivot: [0, -9, 0], anim: [{ t: 'pulse', amp: 0.16, speed: 14 }] }),
       ] })],
@@ -1494,7 +1512,7 @@
     {
       id: 'cactus_buddy', name: 'Cactus Buddy', desc: 'Free hugs. Nobody has asked twice.', mount: 'ground', scale: 0.48,
       parts: [P([A(-4, 0, -4, 8, 3.6, 8, '#e88a5a'), A(-4.8, 3.4, -4.8, 9.6, 1.9, 9.6, '#f29a6a'), A(-3.9, 5, -3.9, 7.8, 0.6, 7.8, '#6b4a34'), flat(-3, 1, 3.8, 6, 1.6, 0.5, '#fff0d8', [[0, 0, '-t-t-t']], { t: '#5fc7c0' })]),
-        P([flat(-4.4, 0, -3.8, 8.8, 11, 7.6, '#63c25a', [[2, 0, 'l'], [6, 0, 'l'], ...eyes(1, 6, 3), [0, 6, 'pp'], [7, 6, 'pp'], [3, 6, 'x x'], [4, 7, 'x'], [2, 9, 'l'], [6, 8, 'l'], [4, 10, 'l']], { l: '#c9f0a8', x: '#256a2c', p: '#ff9fae' }, { s: mug(8, 11, [[1, 1, 'l'], [5, 3, 'l'], [2, 6, 'l'], [6, 8, 'l']]), k: mug(9, 11, [[1, 2, 'l'], [6, 4, 'l'], [3, 7, 'l']]) }), A(-3.6, 10.8, -3, 7.2, 0.9, 6, '#74d06a'), A(-4.9, 1, -2.8, 9.8, 9, 5.6, '#63c25a')], { pivot: [0, 5.4, 0], anim: [swing('z', 0.07, 1.8)], kids: [
+        P([flat(-4.4, 0, -3.8, 8.8, 11, 7.6, '#63c25a', [[2, 0, 'l'], [6, 0, 'l'], [1, 3, 'kk'], [1, 4, 'kk'], [6, 3, 'kk'], [6, 4, 'kk'], [3, 6, 'xxx'], [2, 9, 'l'], [6, 8, 'l'], [4, 10, 'l']], { l: '#c9f0a8', x: '#1d4a22', k: '#16240f' }, { s: mug(8, 11, [[1, 1, 'l'], [5, 3, 'l'], [2, 6, 'l'], [6, 8, 'l']]), k: mug(9, 11, [[1, 2, 'l'], [6, 4, 'l'], [3, 7, 'l']]) }), A(-3.6, 10.8, -3, 7.2, 0.9, 6, '#74d06a'), A(-4.9, 1, -2.8, 9.8, 9, 5.6, '#63c25a')], { pivot: [0, 5.4, 0], anim: [swing('z', 0.07, 1.8)], kids: [
           ...both(s => [P([A(at2(s, 0, 3), -1.2, -1.2, 3, 2.4, 2.4, '#63c25a'), A(at2(s, 1.6, 2.4), 0.8, -1.2, 2.4, 3.4, 2.4, '#74d06a'), flat(at2(s, 2, 1.6), 4, -0.8, 1.6, 0.8, 1.6, '#ffd0e0')], { pivot: [s * 4.6, s > 0 ? 5 : 3.6, 0], anim: [beat(s, 0.16, 2.6)] })]),
           P([...Array.from({ length: 5 }, (_, i) => { const a = i / 5 * TAU; return flat(Math.sin(a) * 1.7 - 0.9, 0.3, Math.cos(a) * 1.7 - 0.9, 1.8, 1.2, 1.8, '#ff8ab8'); }), flat(-0.9, 0.6, -0.9, 1.8, 1.5, 1.8, '#ffd84a')], { pivot: [1, 11.4, 0], rot: [0, 0, -0.15], anim: [swing('y', 0.3, 1.2)] }),
         ] })],
@@ -1503,7 +1521,7 @@
       id: 'snow_sprite', name: 'Snow Sprite', desc: 'The flake that refused to land.', mount: 'float', scale: 0.48, offset: [13.5, 6, 0],
       parts: [
         P([], { anim: [bob(0.9, 1.6)], kids: [
-          P([flat(-4.6, -4.2, -3.4, 9.2, 8.6, 7.4, '#e6f7ff', [...eyes(1, 6, 2), [0, 5, 'pp'], [7, 5, 'pp'], [3, 5, 'x x'], [4, 6, 'x']], { k: '#1f4a7a', n: '#6fc4f2', p: '#ffb0cc', x: '#6a9cc4' }), A(-5.1, -3.2, -2.4, 10.2, 6.6, 5.4, '#e6f7ff'), A(-3.6, 4.2, -2.4, 7.2, 0.8, 5.4, '#ffffff'), A(-3.6, -5, -2.4, 7.2, 1, 5.4, '#d3eefb'), A(-1.6, 4.8, -1, 3.2, 1.4, 2.4, '#ffffff')], { anim: [swing('z', 0.1, 1.4)] }),
+          P([flat(-4.6, -4.2, -3.4, 9.2, 8.6, 7.4, '#e6f7ff', [[2, 3, 'k'], [2, 4, 'k'], [6, 3, 'k'], [6, 4, 'k'], [1, 1, 'n'], [7, 6, 'n'], [3, 7, 'n']], { k: '#1f4a7a', n: '#bfe6fa' }), A(-5.1, -3.2, -2.4, 10.2, 6.6, 5.4, '#e6f7ff'), A(-3.6, 4.2, -2.4, 7.2, 0.8, 5.4, '#ffffff'), A(-3.6, -5, -2.4, 7.2, 1, 5.4, '#d3eefb'), A(-1.6, 4.8, -1, 3.2, 1.4, 2.4, '#ffffff')], { anim: [swing('z', 0.1, 1.4)] }),
           // The crystal turns behind the face.
           P([], { pivot: [0, 0, -1.4], anim: [spin(0.5, 'z')], kids: Array.from({ length: 6 }, (_, i) => P([A(-0.9, 4.4, -0.8, 1.8, 7, 1.6, '#9fdcff', 'crystal'), A(-2.8, 7.4, -0.6, 5.6, 1.4, 1.2, '#c9efff', 'crystal'), A(-1.8, 9.6, -0.6, 3.6, 1.2, 1.2, '#c9efff', 'crystal'), A(-0.6, 11.2, -0.6, 1.2, 1.2, 1.2, '#ffffff', 'crystal')], { rot: [0, 0, i / 6 * TAU] })) }),
         ] }),
@@ -1513,7 +1531,7 @@
     {
       id: 'star_friend', name: 'Star Friend', desc: 'Wished on once. Decided to stay and check.', mount: 'orbit', scale: 0.46, offset: [15, 13],
       parts: [P([], { rot: [0, Math.PI / 2, 0], anim: [bob(0.8, 2)], kids: [P([
-        ...((f) => [flat(-4, -3.8, -1.8, 8, 7.6, 3.6, '#ffdc5a', f, { p: '#ff9a7a', x: '#b5702a' }, { k: mug(8, 8, f) })])([...eyes(1, 5, 2), [0, 5, 'pp'], [6, 5, 'pp'], [3, 5, 'xx']]),
+        ...((f) => [flat(-4, -3.8, -1.8, 8, 7.6, 3.6, '#ffdc5a', f, { x: '#5a3510', h: '#fff0a0', d: '#eebf3a' }, { k: mug(8, 8, f) })])([[2, 3, 'x'], [2, 4, 'x'], [5, 3, 'x'], [5, 4, 'x'], [1, 1, 'h'], [6, 6, 'd'], [0, 6, 'd'], [4, 0, 'h']]),
       ], { anim: [swing('z', 0.22, 1.6)], kids: [
         ...Array.from({ length: 5 }, (_, i) => P([A(-2.4, 2.4, -1.5, 4.8, 2.6, 3, '#ffdc5a'), A(-1.6, 4.8, -1.3, 3.2, 1.6, 2.6, '#ffe57e'), A(-0.8, 6.2, -1, 1.6, 1.4, 2, '#fff3b8', 'glow')], { rot: [0, 0, i / 5 * TAU] })),
       ] })] })],
