@@ -69,18 +69,19 @@ const iconDir = path.join(texDir, 'icon'), capeDir = path.join(texDir, 'cape');
 fs.mkdirSync(iconDir, { recursive: true }); fs.mkdirSync(capeDir, { recursive: true });
 for (const i of window.COSMETICS.items) if (i.slot !== 'cape') fs.writeFileSync(path.join(iconDir, i.id + '.png'), png(SZ, SZ, picture(i)));
 
-// ── Capes ── the same 128x64 sheet the launcher hands to the game
+// ── Capes ── the same sheet the launcher hands to the game: 128x64, twice that for an `hd` one
 // (capeCanvas in src/utils/cosmetics.js, which has to stay the same).
 for (const it of window.COSMETICS.items.filter(i => i.slot === 'cape')) {
-  const px = [], C = new Uint8Array(128 * 64 * 4), [ax, ay] = it.at || [0, 0];
-  for (let y = 0; y < 32; y++) px.push(Array.from({ length: 20 }, (_, x) => it.bg(x, y)));
-  it.art.forEach((line, j) => { for (let i = 0; i < line.length; i++) { const c = it.pal[line[i]]; if (c && px[ay + j] && ax + i < 20) px[ay + j][ax + i] = c; } });
-  const put = (x, y, h, k, w = 1, hh = 1) => { for (let v = 0; v < hh; v++) for (let u = 0; u < w; u++) { const o = ((y + v) * 128 + x + u) * 4; for (let c = 0; c < 3; c++) C[o + c] = Math.round(parseInt(h.slice(1 + c * 2, 3 + c * 2), 16) * k); C[o + 3] = 255; } };
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) put(x, y, it.bg(x % 20, y % 32), 0.82);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 20; x++) { put(2 + x, 2 + y, px[y][x], 1); put(24 + x, 2 + y, it.bg(x, y), 0.6); }
-  for (let y = 0; y < 32; y++) { put(0, 2 + y, px[y][0], 0.8, 2); put(22, 2 + y, px[y][19], 0.8, 2); }
-  for (let x = 0; x < 20; x++) { put(2 + x, 0, px[0][x], 0.9, 1, 2); put(22 + x, 0, px[31][x], 0.7, 1, 2); }
-  fs.writeFileSync(path.join(capeDir, it.id + '.png'), png(128, 64, C));
+  const k = it.hd ? 2 : 1, W = 20 * k, H = 32 * k, E = 2 * k, SW = 128 * k, SH = 64 * k;
+  const px = [], C = new Uint8Array(SW * SH * 4), [ax, ay] = it.at || [0, 0];
+  for (let y = 0; y < H; y++) px.push(Array.from({ length: W }, (_, x) => it.bg(x, y)));
+  it.art.forEach((line, j) => { for (let i = 0; i < line.length; i++) { const c = it.pal[line[i]]; if (c && px[ay + j] && ax + i < W) px[ay + j][ax + i] = c; } });
+  const put = (x, y, h, m, w = 1, hh = 1) => { for (let v = 0; v < hh; v++) for (let u = 0; u < w; u++) { const o = ((y + v) * SW + x + u) * 4; for (let c = 0; c < 3; c++) C[o + c] = Math.round(parseInt(h.slice(1 + c * 2, 3 + c * 2), 16) * m); C[o + 3] = 255; } };
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) put(x, y, it.bg(x % W, y % H), 0.82);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { put(E + x, E + y, px[y][x], 1); put(W + E * 2 + x, E + y, it.bg(x, y), 0.6); }
+  for (let y = 0; y < H; y++) { put(0, E + y, px[y][0], 0.8, E); put(W + E, E + y, px[y][W - 1], 0.8, E); }
+  for (let x = 0; x < W; x++) { put(E + x, 0, px[0][x], 0.9, 1, E); put(W + E + x, 0, px[H - 1][x], 0.7, 1, E); }
+  fs.writeFileSync(path.join(capeDir, it.id + '.png'), png(SW, SH, C));
 }
 // Pictures of things that are gone.
 const ids = new Set(window.COSMETICS.items.map(i => i.id + '.png'));

@@ -362,31 +362,31 @@ const Cosmetics = {
   },
 
   // ── Capes ──
-  // The 20x32 drawing of a cape, one fillStyle per pixel.
+  // The 20x32 drawing of a cape (40x64 for an `hd` one), one fillStyle per pixel.
   capePixels(item) {
-    const px = [];
-    for (let y = 0; y < 32; y++) { const row = []; for (let x = 0; x < 20; x++) row.push(item.bg(x, y)); px.push(row); }
+    const px = [], k = item.hd ? 2 : 1;
+    for (let y = 0; y < 32 * k; y++) { const row = []; for (let x = 0; x < 20 * k; x++) row.push(item.bg(x, y)); px.push(row); }
     const [ax, ay] = item.at || [0, 0];
     (item.art || []).forEach((line, j) => { for (let i = 0; i < line.length; i++) { const c = item.pal[line[i]]; if (c && px[ay + j] && ax + i < 20) px[ay + j][ax + i] = c; } });
     return px;
   },
 
-  // The cape as the game wants it: 128x64, twice the classic layout.
+  // The cape as the game wants it: 128x64, twice the classic layout, and twice that again for an `hd` one.
   capeCanvas(item) {
     if (item.__canvas) return item.__canvas;
-    const px = this.capePixels(item);
+    const px = this.capePixels(item), k = item.hd ? 2 : 1, W = 20 * k, H = 32 * k, E = 2 * k;
     const c = document.createElement('canvas');
-    c.width = 128; c.height = 64;
+    c.width = 128 * k; c.height = 64 * k;
     const g = c.getContext('2d');
-    const dark = (hex, k) => { const [r, gg, b] = this._rgb(hex); return `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`; };
+    const dark = (hex, m) => { const [r, gg, b] = this._rgb(hex); return `rgb(${Math.round(r * m)},${Math.round(gg * m)},${Math.round(b * m)})`; };
     // Cloth everywhere first (the elytra part of the sheet uses it too).
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { g.fillStyle = dark(item.bg(x % 20, y % 32), 0.82); g.fillRect(x, y, 1, 1); }
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 20; x++) {
-      g.fillStyle = px[y][x]; g.fillRect(2 + x, 2 + y, 1, 1);                               // outside
-      g.fillStyle = dark(item.bg(x, y), 0.6); g.fillRect(24 + x, 2 + y, 1, 1);              // lining
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { g.fillStyle = dark(item.bg(x % W, y % H), 0.82); g.fillRect(x, y, 1, 1); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      g.fillStyle = px[y][x]; g.fillRect(E + x, E + y, 1, 1);                               // outside
+      g.fillStyle = dark(item.bg(x, y), 0.6); g.fillRect(W + E * 2 + x, E + y, 1, 1);       // lining
     }
-    for (let y = 0; y < 32; y++) { g.fillStyle = dark(px[y][0], 0.8); g.fillRect(0, 2 + y, 2, 1); g.fillStyle = dark(px[y][19], 0.8); g.fillRect(22, 2 + y, 2, 1); }
-    for (let x = 0; x < 20; x++) { g.fillStyle = dark(px[0][x], 0.9); g.fillRect(2 + x, 0, 1, 2); g.fillStyle = dark(px[31][x], 0.7); g.fillRect(22 + x, 0, 1, 2); }
+    for (let y = 0; y < H; y++) { g.fillStyle = dark(px[y][0], 0.8); g.fillRect(0, E + y, E, 1); g.fillStyle = dark(px[y][W - 1], 0.8); g.fillRect(W + E, E + y, E, 1); }
+    for (let x = 0; x < W; x++) { g.fillStyle = dark(px[0][x], 0.9); g.fillRect(E + x, 0, 1, E); g.fillStyle = dark(px[H - 1][x], 0.7); g.fillRect(W + E + x, 0, 1, E); }
     return (item.__canvas = c);
   },
 
@@ -405,9 +405,9 @@ const Cosmetics = {
     g.imageSmoothingEnabled = false;
     if (item.slot === 'cape') {
       const px = this.capePixels(item);
-      const s = Math.floor(Math.min(W / 20, H / 32));
-      const ox = Math.round((W - 20 * s) / 2), oy = Math.round((H - 32 * s) / 2);
-      for (let y = 0; y < 32; y++) for (let x = 0; x < 20; x++) { g.fillStyle = px[y][x]; g.fillRect(ox + x * s, oy + y * s, s, s); }
+      const w = px[0].length, h = px.length, s = Math.floor(Math.min(W / 20, H / 32)) * 20 / w;
+      const ox = Math.round((W - w * s) / 2), oy = Math.round((H - h * s) / 2), at = (v) => Math.round(v * s);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { g.fillStyle = px[y][x]; g.fillRect(ox + at(x), oy + at(y), at(x + 1) - at(x), at(y + 1) - at(y)); }
       return;
     }
     const url = this._pics.get(item.id);

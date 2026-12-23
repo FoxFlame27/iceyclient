@@ -264,6 +264,20 @@ public abstract class AbstractClientPlayerEntityMixin {
             return customCape;
         }
 
+        // A built-in skin (Steve, Ari, ...) carries an id and the file it belongs to. From an id
+        // alone the game makes up "textures/<id>.png", which is no texture of ours: say both.
+        for (Constructor<?> ctor : runtimeType.getDeclaredConstructors()) {
+            Class<?>[] params = ctor.getParameterTypes();
+            if (params.length == 2 && isIdentifierType(params[0]) && isIdentifierType(params[1])) {
+                try {
+                    ctor.setAccessible(true);
+                    return ctor.newInstance(customCape, customCape);
+                } catch (Throwable t) {
+                    if (dbg != null) dbg.append("    -> ctor(Identifier, Identifier) failed: ").append(t).append('\n');
+                }
+            }
+        }
+
         // Strategy 2: ctor(Identifier).
         for (Constructor<?> ctor : runtimeType.getDeclaredConstructors()) {
             Class<?>[] params = ctor.getParameterTypes();

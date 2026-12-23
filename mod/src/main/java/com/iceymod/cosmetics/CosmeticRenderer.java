@@ -67,7 +67,7 @@ public final class CosmeticRenderer {
             winged = true;
             float fold = fold(p);
             // A backpack stays where it is; a sword slung over it leans (Part.lean).
-            Matrix4f base = wings.still ? place(wings, t) : lean(fold).mul(place(wings, t));
+            Matrix4f base = wings.still ? place(wings, t) : lean(fold, 5f).mul(place(wings, t));
             anchor.at('b', () -> model(wings, base, t, light, sink, fold));
         }
         CosmeticModels.Model pet = CosmeticModels.get(w.pet);
@@ -92,7 +92,7 @@ public final class CosmeticRenderer {
     }
 
     /** Back and away from the arms and legs. */
-    private static Matrix4f lean(float fold) { return new Matrix4f().translate(0f, -2f, -2f - fold * 5f).rotateX(fold * 0.7f).translate(0f, 2f, 2f); }
+    private static Matrix4f lean(float fold, float back) { return new Matrix4f().translate(0f, -2f, -2f - fold * back).rotateX(fold * 0.7f).translate(0f, 2f, 2f); }
 
     /** Where a pet is, measured from the neck in skin pixels. */
     public static Matrix4f place(CosmeticModels.Model m, float t) {
@@ -127,7 +127,8 @@ public final class CosmeticRenderer {
     public static Matrix4f[] pose(CosmeticModels.Model m, Matrix4f base, float t, float fold) {
         Matrix4f[] out = new Matrix4f[m.parts.length];
         float[] r = new float[3];
-        Matrix4f leaned = m.still && fold > 0f ? lean(fold).mul(base) : base;
+        // Swords lie close to the back, so they swing out further than wings.
+        Matrix4f leaned = m.still && fold > 0f ? lean(fold, 8f).mul(base) : base;
         if (m.still) fold = 0f;
         for (int i = 0; i < out.length; i++) {
             CosmeticModels.Part p = m.parts[i];

@@ -687,12 +687,11 @@ body::after {
   box-shadow: var(--glass-shine), var(--glass-shadow-sm);
 }
 .home-inst-card:hover {
-  border-color: var(--glass-line-strong);
-  box-shadow: var(--glass-shine), 0 14px 36px rgba(0,0,0,0.45);
+  border-color: rgba(var(--accent-rgb),0.55);
 }
 .home-inst-card.selected {
-  border-color: rgba(var(--accent-rgb),0.7);
-  box-shadow: var(--glass-shine), 0 0 0 1px rgba(var(--accent-rgb),0.35), 0 14px 36px rgba(0,0,0,0.45);
+  border-color: rgba(var(--accent-rgb),0.85);
+  box-shadow: var(--glass-shine), inset 0 0 0 1px rgba(var(--accent-rgb),0.35);
 }
 
 /* ── Cards on every page ── */

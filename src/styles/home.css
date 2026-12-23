@@ -178,9 +178,10 @@
 }
 .home-inst-card:hover {
   border-color: rgba(91,200,245,0.25);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 12px var(--accent-glow);
-  transform: translateY(-3px);
 }
+/* The row clips what sticks out, so a card stays where it is and only lights up. */
+.home-inst-card-img { transition: filter 0.2s ease; }
+.home-inst-card:hover .home-inst-card-img { filter: brightness(1.1) saturate(1.06); }
 .home-inst-card.selected {
   border-color: var(--accent);
   box-shadow: 0 0 20px rgba(91,200,245,0.15);
