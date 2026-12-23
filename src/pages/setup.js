@@ -107,7 +107,7 @@ function _setupStepHtml(id) {
     const layout = ['liquid', 'frost'].includes(s.layoutTheme) ? s.layoutTheme : 'classic';
     return `
       <div class="setup-picks setup-picks-3">
-        ${_setupPick('layout', 'classic', layout === 'classic', 'classic.jpg', 'Classic', 'Side bar, your skin in the middle')}
+        ${_setupPick('layout', 'classic', layout === 'classic', 'classic.jpg', 'Classic', 'Side bar, your skin on the right')}
         ${_setupPick('layout', 'liquid', layout === 'liquid', 'liquid.jpg', 'Liquid', 'Bottom bar, big menu buttons')}
         ${_setupPick('layout', 'frost', layout === 'frost', 'frost.jpg', 'Frost', 'Your skin in the scene, cards to scroll')}
       </div>

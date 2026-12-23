@@ -74,7 +74,9 @@ module.exports = function createClientImporter(deps) {
       if (!mcVersion && (!loader || loader === g.loader)) mcVersion = g.mcVersion;
     }
     let servers = 0;
-    try { servers = deps.readServers(path.join(gameDir, 'servers.dat')).length; } catch (_) {}
+    // Some clients keep servers and settings in a folder several versions share.
+    const sharedDir = (info && info.sharedDir) || null;
+    try { servers = deps.readServers(path.join(sharedDir || gameDir, 'servers.dat')).length; } catch (_) {}
     if (!mods && !servers) return null;
     // A snapshot, pre-release or release candidate is never imported: its
     // mods have no stable builds and it would become an installation that
@@ -84,7 +86,7 @@ module.exports = function createClientImporter(deps) {
       if (!servers) return null;
       return {
         id: idOf(gameDir), client, name: String(name || client), path: gameDir,
-        loader: null, mcVersion: null, mods: 0, servers, modsUsable: false, modsNote: null,
+        loader: null, mcVersion: null, mods: 0, servers, modsUsable: false, modsNote: null, sharedDir,
         lastUsed: (info && info.lastUsed) || 0,
       };
     }
@@ -102,7 +104,7 @@ module.exports = function createClientImporter(deps) {
     return {
       id: idOf(gameDir), client, name: String(name || client), path: gameDir,
       loader: loader || null, mcVersion: mcVersion || null,
-      mods, servers, modsUsable: mods > 0 && !modsNote, modsNote, convert,
+      mods, servers, modsUsable: mods > 0 && !modsNote, modsNote, convert, sharedDir,
       lastUsed: (info && info.lastUsed) || 0,
     };
   }
@@ -260,6 +262,67 @@ module.exports = function createClientImporter(deps) {
     }
   }
 
+  // OneClient (Polyfrost's launcher, also called OneLauncher): each version is
+  // a "cluster", clusters/<folder>/ with .instance.json and its own mods. The
+  // rest (servers, options, packs) is in one folder they all share, unless
+  // the cluster is marked as having its own.
+  function oneClientRoots() {
+    const home = os.homedir();
+    const roots = [];
+    for (const app of ['OneClient', 'OneLauncher']) {
+      const own = dataBases().map(b => path.join(b, 'Polyfrost', app));
+      // Where versions before the move to the shared Polyfrost folder kept it.
+      if (process.platform === 'win32') own.push(path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Polyfrost', app, 'data'));
+      else if (process.platform === 'darwin') own.push(path.join(home, 'Library', 'Application Support', 'org.Polyfrost.' + app));
+      else for (const b of dataBases()) own.push(path.join(b, app.toLowerCase()));
+      for (const root of own) {
+        roots.push(root);
+        const st = readJson(path.join(root, 'settings.json'));
+        if (st && typeof st.data_dir === 'string' && st.data_dir) roots.push(st.data_dir);
+      }
+    }
+    return realDirs(roots);
+  }
+
+  function scanOneClient(out) { for (const root of oneClientRoots()) scanOneClientRoot(root, out); }
+  function scanOneClientRoot(root, out) {
+    const clusters = path.join(root, 'clusters');
+    const taken = new Set();
+    for (const entry of listDir(clusters)) {
+      const dir = path.join(clusters, entry);
+      if (/^\./.test(entry) || !isDir(dir)) continue;
+      const meta = readJson(path.join(dir, '.instance.json')) || {};
+      const named = /(?:^|[^\d.])(\d+\.\d+(?:\.\d+)?)(?![\d.])/.exec(entry);
+      const loader = String(meta.mc_loader || '').toLowerCase();
+      const info = {
+        mcVersion: meta.mc_version || (named && named[1]) || null,
+        loader: loader === 'minecraft' ? 'vanilla' : loader || ((/neoforge|forge|quilt|fabric/i.exec(entry) || [''])[0].toLowerCase() || null),
+      };
+      let shared = null;
+      const alone = ['vanilla', 'modded'].includes(meta.kind) || isFile(path.join(dir, '.dedicated_directory'));
+      if (!alone && !isFile(path.join(dir, 'options.txt'))) {
+        let group = '';
+        try { group = fs.readFileSync(path.join(dir, '.shared_group'), 'utf-8').trim(); } catch (_) {}
+        shared = group && !/[\\/]|^\.\.?$/.test(group) ? path.join(root, 'shared', group) : path.join(root, '.minecraft');
+        // Without mods there is nothing of its own to bring over.
+        if (!isDir(shared)) shared = null;
+        else if (!countMods(dir)) continue;
+      }
+      const s = makeSource('OneClient', meta.name || entry, dir, { ...info, sharedDir: shared });
+      if (s) { out.push(s); if (shared) taken.add(shared); }
+    }
+    // Servers saved there by versions that have no mods.
+    const common = path.join(root, '.minecraft');
+    if (isDir(common) && !taken.has(common)) {
+      let servers = 0;
+      try { servers = deps.readServers(path.join(common, 'servers.dat')).length; } catch (_) {}
+      if (servers) out.push({
+        id: idOf(common), client: 'OneClient', name: 'OneClient', path: common,
+        loader: null, mcVersion: null, mods: 0, servers, modsUsable: false, modsNote: null, lastUsed: 0,
+      });
+    }
+  }
+
   // A folder the player points at: the game folder itself, or an instance
   // folder with the game folder inside it.
   function scanFolder(dir) {
@@ -275,9 +338,15 @@ module.exports = function createClientImporter(deps) {
   // Several game folders under the one the player pointed at: the CurseForge
   // or Modrinth folder itself, or its list of instances.
   function scanFolderAll(dir) {
+    const out = [];
+    // OneClient's folder has a servers.dat further in, so it is asked first.
+    for (const root of [dir, path.dirname(dir)]) {
+      if (out.length || !isDir(path.join(root, 'clusters')) || (root !== dir && path.basename(dir) !== 'clusters')) continue;
+      scanOneClientRoot(root, out);
+    }
+    if (out.length) return out;
     const one = scanFolder(dir);
     if (one) return [one];
-    const out = [];
     for (const inst of realDirs([dir, ...['Instances', 'instances', 'profiles', path.join('minecraft', 'Instances')].map(n => path.join(dir, n))])) {
       if (listDir(inst).some(n => isFile(path.join(inst, n, 'minecraftinstance.json')))) scanCurseForgeInstances(inst, out);
       else for (const n of listDir(inst)) { if (/^[._]/.test(n)) continue; const s = scanFolder(path.join(inst, n)); if (s) out.push(s); }
@@ -288,7 +357,7 @@ module.exports = function createClientImporter(deps) {
 
   function scan() {
     const out = [];
-    for (const fn of [scanOfficial, scanMmcFamily, scanModrinth, scanCurseForge]) {
+    for (const fn of [scanOfficial, scanMmcFamily, scanModrinth, scanCurseForge, scanOneClient]) {
       try { fn(out); } catch (e) { log('warn', '[IMPORT] ' + fn.name + ': ' + e.message); }
     }
     const seen = new Set();
@@ -340,6 +409,7 @@ module.exports = function createClientImporter(deps) {
           };
           send({ index: i, total: wanted.length, name: s.name, step: 'settings' });
           await copyExtras(s.path, target);
+          if (s.sharedDir) await copyExtras(s.sharedDir, target);
         } catch (e) {
           res.error = (e && e.message) || String(e);
           log('warn', '[IMPORT] ' + s.name + ': ' + res.error);
@@ -349,7 +419,7 @@ module.exports = function createClientImporter(deps) {
       // one that is selected, so they still show up on Home.
       try {
         const dst = target || deps.defaultGameDir();
-        if (dst && s.servers) res.servers = deps.mergeServers(path.join(s.path, 'servers.dat'), path.join(dst, 'servers.dat'));
+        if (dst && s.servers) res.servers = deps.mergeServers(path.join(s.sharedDir || s.path, 'servers.dat'), path.join(dst, 'servers.dat'));
       } catch (e) { log('warn', '[IMPORT] servers of ' + s.name + ': ' + e.message); }
       results.push(res);
     }

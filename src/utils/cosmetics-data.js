@@ -1161,17 +1161,41 @@
     },
     {
       id: 'red_panda', name: 'Red Panda', desc: 'Stands up to look scary. Fails adorably.', mount: 'ground', scale: 0.85,
-      parts: [beast({ w: 4.4, h: 4, len: 7, leg: 1.8, c: '#b8502a', lc: '#3a221a', lw: 1.5, head: [
-        B(-2.7, -1.4, 0, 5.4, 4.4, 4, '#c85c30', 'fur', face({ ...E2, c: '#fbeede', d: '#8a3418' }, ['c---c', 'ckdkc', 'cdcdc', '-ccc-'])), B(-1.1, -1.2, 3.9, 2.2, 1.5, 1, '#fbeede', 'fur', face(E2, ['-k-', '---'])),
-        ...both(s => [B(at2(s, 1.2, 1.8), 2.6, 0.8, 1.8, 1.8, 0.9, '#fbeede', 'fur', { pal: { d: '#8a3418' }, f: ['--', 'd-'] })])],
-        kids: [TAIL(3, (i) => [B(-1.2, -1.2, -2.6, 2.4, 2.4, 1.4, '#8a3418', 'fur'), B(-1.25, -1.25, -1.3, 2.5, 2.5, 1.4, '#d8784a', 'fur')], [0, 5, -3.4], 2.5, 0.22, 0.2)] })],
+      parts: [P([
+        // Up on its back legs, arms in the air: rust back, dark belly and legs.
+        B(-2.7, 0.6, -2.2, 5.4, 6, 4.4, '#b9532a', 'plain', { pal: { r: '#b9532a', d: '#3a2019', e: '#472820' }, f: ['rddddr', 'rdeddr', 'dddedd', 'dddddd', 'dedded', 'dddddd'] }),
+        ...[1, -1].flatMap(s => [B(s > 0 ? 0.5 : -2.9, 0, -1.8, 2.4, 2.2, 3.4, '#3a2019', 'plain'), B(s > 0 ? 0.6 : -2.8, 0, 1.2, 2.2, 1.2, 1.6, '#2c1712', 'plain')]),
+      ], { kids: [
+        P([
+          B(-4, 0, -2.6, 8, 6, 5.4, '#c8602f', 'plain', { pal: { r: '#c8602f', o: '#d8743c', w: '#fff3e2', t: '#9c3f1c', k: '#1c1110', g: '#ffffff' },
+            f: ['rroooorr', 'rwwrrwwr', 'rgkrrgkr', 'wkkrrkkw', 'wttwwttw', 'wwtwwtww'], ...sides(['rrrrr', 'rrrrr', 'rrrrr', 'rrrrw', 'rrrww', 'rrrww']), t: ['rroooorr', 'rroooorr', 'rrroorrr', 'rrrrrrrr', 'rrrrrrrr'] }),
+          B(-1.6, 0.2, 2.7, 3.2, 2.1, 1.3, '#fff3e2', 'plain'), B(-0.8, 1.5, 3.5, 1.6, 1, 0.8, '#1c1110', 'plain'),
+          ...[1, -1].map(s => B(s > 0 ? 3.7 : -4.7, 0.3, -0.2, 1, 2.4, 2, '#fff3e2', 'plain')),
+        ], { pivot: [0, 6.3, 0.2], anim: [swing('z', 0.12, 1.5), swing('y', 0.14, 0.8)], kids:
+          [1, -1].map(s => P([B(-1.3, 0, -0.5, 2.6, 2.4, 1, '#fff3e2', 'plain', { pal: { w: '#fff3e2', t: '#9c3f1c' }, f: ['www', 'wtw', 'ttt'] }), B(-0.7, 2.3, -0.5, 1.4, 0.8, 1, '#fff3e2', 'plain')], { pivot: [s * 2.9, 5.5, -0.2], rot: [0, 0, -s * 0.3], anim: [swing('z', 0.08, 2.6, s)] })) }),
+        // Arms up, paws open.
+        ...[1, -1].map(s => P([B(-0.9, 0, -0.9, 1.8, 3.4, 1.8, '#3a2019', 'plain'), B(-1, 2.8, -1, 2, 1.6, 2, '#2c1712', 'plain', { pal: { d: '#2c1712', p: '#c98a7c' }, f: ['pp', 'dp'] })], { pivot: [s * 2.6, 4.4, 0.8], rot: [0.3, 0, -s * 1.05], anim: [swing('z', 0.18, 3, s > 0 ? 0 : Math.PI)] })),
+        P([], { pivot: [0, 1.6, -1.6], rot: [0, -1.2, 0], kids: [TAIL(4, (i) => [B(-1.6, -1.5, -1.5, 3.2, 3.2, 1.6, i === 3 ? '#8c3a1a' : '#e09a5c', 'plain'), B(-1.65, -1.55, -3, 3.3, 3.3, 1.6, i === 3 ? '#4a2318' : '#a8451f', 'plain')], [0, 0, 0], 2.9, 0.16, 0.16)] }),
+      ] })],
     },
     {
       id: 'raccoon', name: 'Raccoon', desc: 'It is not stealing if the chest was open.', mount: 'ground', scale: 0.85,
-      parts: [beast({ w: 4.6, h: 4.2, len: 6.8, leg: 1.8, c: '#8a8d94', lc: '#33353c', lw: 1.5, head: [
-        B(-2.7, -1.4, 0, 5.4, 4.4, 4, '#9a9da4', 'fur', face({ ...E2, c: '#f2f3f5', d: '#26272d' }, ['--d--', 'ccdcc', 'dwdwd', 'cc-cc'])), B(-1, -1.2, 3.9, 2, 1.5, 1.2, '#f2f3f5', 'fur', face(E2, ['-k-', '---'])),
-        ...both(s => [B(at2(s, 1.3, 1.6), 2.8, 0.8, 1.6, 1.5, 0.9, '#f2f3f5', 'fur', { pal: { d: '#33353c' }, f: ['dd', 'd-'] })])],
-        kids: [TAIL(3, (i) => [B(-1.1, -1.1, -2.6, 2.2, 2.2, 1.4, '#26272d', 'fur'), B(-1.15, -1.15, -1.3, 2.3, 2.3, 1.4, '#a5a8b0', 'fur')], [0, 5, -3.2], 2.5, 0.22, 0.2)] })],
+      parts: [P([
+        // Sitting, with something round and shiny in its paws.
+        B(-3, 0, -3, 6, 5.6, 5.2, '#868a93', 'plain', { pal: { g: '#868a93', h: '#969aa3', b: '#c9ccd2' }, f: ['gbbbbg', 'gbbbbg', 'hbbbbh', 'gbbbbg', 'gbbbbg', 'ggbbgg'], k: ['gghhgg', 'gghhgg', 'gghhgg', 'gghhgg', 'gghhgg', 'gggggg'] }),
+        ...[1, -1].flatMap(s => [B(s > 0 ? 1.5 : -3.7, 0, -1.2, 2.2, 2.2, 3.4, '#7a7e87', 'plain'), B(s > 0 ? 1.4 : -3.4, 0, 1.8, 2, 1.2, 1.9, '#2b2c33', 'plain')]),
+        B(-0.9, 2.3, 3.4, 1.8, 1.8, 0.7, '#ffd24a', 'metal'),
+      ], { kids: [
+        ...[1, -1].map(s => P([B(-0.7, -2.8, -0.7, 1.4, 3, 1.4, '#868a93', 'plain'), B(-0.75, -3.7, -0.75, 1.5, 1.3, 1.5, '#2b2c33', 'plain')], { pivot: [s * 2.5, 4.9, 1.4], rot: [-0.8, 0, -s * 0.45], anim: [swing('x', 0.1, 3, s)] })),
+        P([
+          B(-4, 0, -2.6, 8, 6, 5.4, '#8f939c', 'plain', { pal: { g: '#8f939c', d: '#41444f', w: '#f7f8fa', k: '#08080a', e: '#ffffff', h: '#7d818a' },
+            f: ['gghddhgg', 'wwwddwww', 'dddddddd', 'dekddekd', 'dkkwwkkd', 'gwwwwwwg'], ...sides(['ggggg', 'ggggw', 'ggddd', 'gdddd', 'ggddd', 'ggggw']), t: ['gghddhgg', 'gghddhgg', 'ggghhggg', 'gggggggg', 'gggggggg'] }),
+          B(-1.6, 0.1, 2.7, 3.2, 2, 1.7, '#f7f8fa', 'plain'), B(-0.8, 1.4, 3.9, 1.6, 1, 0.8, '#15151a', 'plain'),
+          ...[1, -1].map(s => B(s > 0 ? 3.7 : -4.8, 0.2, -0.4, 1.1, 2, 2, '#e7e9ed', 'plain')),
+        ], { pivot: [0, 5.3, 0.2], anim: [swing('z', 0.12, 1.3), swing('y', 0.2, 0.7)], kids:
+          [1, -1].map(s => P([B(-1.2, 0, -0.5, 2.4, 1.8, 1, '#7d818a', 'plain', { pal: { w: '#f7f8fa', d: '#30323a' }, f: ['ddd', 'ddd'] }), B(-0.9, 1.6, -0.6, 1.8, 0.8, 1.2, '#f7f8fa', 'plain')], { pivot: [s * 2.7, 5.6, -0.2], rot: [0, 0, -s * 0.2], anim: [swing('z', 0.1, 3.1, s)] })) }),
+        P([], { pivot: [0, 1.6, -2.4], rot: [0, -1.2, 0], kids: [TAIL(4, (i) => [B(-1.6, -1.5, -1.5, 3.2, 3.2, 1.6, '#a9adb6', 'plain'), B(-1.65, -1.55, -3, 3.3, 3.3, 1.6, '#2b2c33', 'plain')], [0, 0, 0], 2.9, 0.16, 0.16)] }),
+      ] })],
     },
     {
       id: 'koala', name: 'Koala', desc: 'Asleep. This is the awake version.', mount: 'shoulder', scale: 0.8,
