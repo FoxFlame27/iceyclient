@@ -229,17 +229,18 @@
       mount: 'float', scale: 1, offset: [11, 4.5, 0.5],
       parts: [
         P([
-          // A narrow chest, and a robe that gets wider and paler towards the hem.
-          B(-1.5, -3, -1, 3, 3, 2, '#4cc0ec', 'plain'), B(-1.75, -5, -1.25, 3.5, 2, 2.5, '#74d6f6', 'plain'), B(-2, -6.5, -1.5, 4, 1.5, 3, '#a6ebfd', 'plain'),
+          // The game's own proportions: a tiny chest with a torn hem, two short arms at its sides.
+          B(-1.5, -4, -1, 3, 4, 2, '#3487c0', 'glow', { pal: { a: '#28b3e8', b: '#1ea7db', c: '#3487c0', d: '#4a9fdc' }, f: ['aba', 'bab', 'cac', 'd.c'], k: ['cbc', 'bab', 'cbd', '.d.'], s: ['cb', 'dc', 'cd', 'd.'], t: ['aba', 'aba'], b: ['...', '...'] }),
         ], { anim: [bob(0.6, 2.4)], kids: [
-          P([B(-2.5, 0, -2.5, 5, 5, 5, '#5ccdf4', 'plain', { pal: { a: '#5ccdf4', b: '#86e0fb', c: '#3fb0e0', k: '#12406e', w: '#f4fdff' },
-            f: ['bbbbb', 'abbba', 'wkakw', 'wkakw', 'aaaaa'], ...sides(['bbbbb', 'abbbb', 'aaaaa', 'caaaa', 'ccaaa']), k: ['bbbbb', 'abbba', 'aaaaa', 'caaac', 'ccccc'], t: ['bbbbb', 'bbbbb', 'bbbbb', 'bbbbb', 'bbbbb'], b: ['ccccc', 'ccccc', 'ccccc', 'ccccc', 'ccccc'] })], { anim: [swing('z', 0.14, 2.4)] }),
-          // Both hands hold the shard out in front.
-          ...[1, -1].map(s => P([B(-0.5, -4, -0.5, 1, 4, 1, '#4cc0ec', 'plain'), B(-0.5, -4.6, -0.5, 1, 0.8, 1, '#a6ebfd', 'plain')], { pivot: [s * 1.9, -0.6, 0.2], rot: [-1.15, -s * 0.42, 0], anim: [swing('x', 0.1, 2.4)] })),
-          P([B(-0.75, -1, -0.75, 1.5, 2.2, 1.5, '#a678f0', 'crystal'), B(-0.4, 1.2, -0.4, 0.8, 1, 0.8, '#e3ccff', 'crystal')], { pivot: [0, -2, 4.3], rot: [0, 0.6, 0.25], anim: [bob(0.25, 2.4)] }),
-          // One rounded wing a side, up and away from the back.
-          ...[1, -1].map(s => P([B(s > 0 ? 0 : -6, -3, 0, 6, 7, 0.05, '#c5f3ff', 'plain', { pal: { a: '#bff0ff', b: '#f0fdff', c: '#7fd6f3' }, f: (s > 0 ? r => r : r => r.map(q => q.split('').reverse().join('')))(['...ccc', '.ccbac', 'cbbaac', 'abbaac', 'cabac.', '.caac.', '..cc..']), k: null })],
-            { pivot: [s * 0.8, -1.2, -1.35], rot: [0, s * 0.75, s * 0.25], anim: [swing('y', 0.3, 9, s > 0 ? 0 : Math.PI)] })),
+          // The see-through robe under it, longer and just as torn.
+          P([B(-1.3, -5.2, -0.8, 2.6, 5, 1.6, '#2983d1', 'glow', { pal: { a: '#2983d1', b: '#388cd9' }, f: ['aaa', 'aaa', 'aaa', 'bab', 'a.b'], k: ['aaa', 'aaa', 'aaa', 'aba', '.b.'], s: ['aa', 'aa', 'aa', 'ab', 'b.'], t: ['...', '...'], b: ['...', '...'] })], { alpha: 0.6 }),
+          // The head: plain light blue, paler at the brow, two small white eyes.
+          P([B(-2.5, 0, -2.5, 5, 5, 5, '#3de0f7', 'glow', { pal: { a: '#3de0f7', b: '#80fcff', c: '#1fc4f2', d: '#28b3e8', p: '#4ce9ff', w: '#ffffff' },
+            f: ['pbbbp', 'baaab', 'awawa', 'pwpwp', 'caaac'], ...sides(['ppppp', 'dcapp', 'cddcp', 'dcccp', 'cdccc']), k: ['ppppp', 'pacap', 'acdca', 'cdddc', 'cdcdc'], t: ['papap', 'abbba', 'pbbbp', 'abbba', 'pbbbp'], b: ['ddddd', 'dcccd', 'dcccd', 'dcccd', 'ddddd'] })], { anim: [swing('z', 0.14, 2.4)] }),
+          ...[1, -1].map(s => P([B(-0.5, -3.5, -1, 1, 4, 2, '#1fc4f2', 'glow', { pal: { a: '#1fc4f2', b: '#28c7ff', c: '#10c1ff', d: '#50d9ff' }, s: ['bd', 'cb', 'ac', 'ba'], f: ['d', 'b', 'c', 'a'], k: ['a', 'c', 'b', 'c'] })], { pivot: [s * 2.05, -0.5, 0], rot: [-0.3, 0, s * 0.08], anim: [swing('x', 0.12, 2.4)] })),
+          // Ribbon wings: a thin arm out from the back with torn ends hanging off it.
+          ...[1, -1].map(s => P([B(s > 0 ? 0 : -8, -5, 0, 8, 5, 0.05, '#22cfff', 'glow', { pal: { a: '#4ce9ff', b: '#22cfff', c: '#419cda', d: '#28b3e8' }, f: (s > 0 ? r => r : r => r.map(q => q.split('').reverse().join('')))(['bba.....', '.bbabaaa', '.cb.db..', '..c..db.', '...c....']), k: null })],
+            { pivot: [s * 0.5, -0.6, -1.05], rot: [0, s * 0.6, s * 0.12], anim: [swing('y', 0.3, 9, s > 0 ? 0 : Math.PI)] })),
         ] }),
       ],
       particles: [{ type: 'note', rate: 1.2, pts: [[0, 6, 0]] }],
