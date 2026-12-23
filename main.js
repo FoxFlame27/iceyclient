@@ -3560,6 +3560,22 @@ function _applyCosmetics(wear, capeBuf, capeChanged) {
   })();
   return { success: true, installCount: count };
 }
+// A cape set before there was a Cosmetics page: it becomes "Your own cape",
+// so putting on a hat does not take it off.
+function _adoptOldCape() {
+  const settings = readSettings();
+  if (settings.cosmetics) return;
+  for (const inst of readInstallations()) {
+    try {
+      const dir = path.join(INSTALLATIONS_DIR, inst.id, 'game', 'config', 'iceyclient');
+      if (fs.existsSync(path.join(dir, 'cosmetics.json'))) continue;
+      const buf = fs.readFileSync(path.join(dir, 'cape.png'));
+      if (buf.length < 8 || buf.length > 512 * 1024 || buf.readUInt32BE(0) !== 0x89504e47) continue;
+      writeSettings({ ...settings, cosmetics: { cape: 'custom', hat: null, wings: null, pet: null, customCape: 'data:image/png;base64,' + buf.toString('base64') } });
+      return;
+    } catch (_) {}
+  }
+}
 // Changed inside the game: keep it, so the Cosmetics page shows the same.
 function _cosmeticsFromGame(configDir, req) {
   if (Number(req.id || 0) < _cosmeticsAt) return;            // changed here since
@@ -6225,6 +6241,7 @@ app.whenReady().then(() => {
   // Pick up the account(s) from the official Minecraft Launcher so a fresh
   // install is signed in without a separate Microsoft login.
   try { importOfficialLauncherAccounts(); } catch (e) { log('warn', 'launcher import: ' + e.message); }
+  try { _adoptOldCape(); } catch (e) { log('warn', 'old cape: ' + e.message); }
   if (restored.length) {
     log('warn', 'Data folder was empty — restored from backup: ' + restored.join(', '));
     setTimeout(() => _mcToast('Your login, installations and settings were restored from backup. Mods will re-download on next launch.', 'info'), 4000);
