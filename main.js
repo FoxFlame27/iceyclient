@@ -6528,16 +6528,18 @@ app.whenReady().then(() => {
   ipcMain.handle('get-installations', () => readInstallations());
 
   const _versionArt = require('./version-art')({
-    dir: path.join(DATA_DIR, 'version-art'),
+    dir: path.join(DATA_DIR, 'update-art'),
     fetch: (url, opts) => require('electron').net.fetch(url, opts),
-    shrink: (buf) => {
+    jpeg: (buf, width) => {
       let img = require('electron').nativeImage.createFromBuffer(buf);
       if (img.isEmpty()) return null;
-      if (img.getSize().width > 1920) img = img.resize({ width: 1920, quality: 'best' });
-      return img.toJPEG(90);
+      if (img.getSize().width > width) img = img.resize({ width, quality: 'best' });
+      return img.toJPEG(92);
     },
     log,
   });
+  // The screenshots an earlier version kept.
+  fs.rm(path.join(DATA_DIR, 'version-art'), { recursive: true, force: true }, () => {});
   ipcMain.handle('version-art', (_, version) => _versionArt(version));
   ipcMain.handle('save-installation', (_, data) => {
     const isNew = data && data.id && !readInstallations().some(i => i.id === data.id);
