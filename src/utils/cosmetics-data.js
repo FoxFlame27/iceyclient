@@ -1322,9 +1322,34 @@
         ...both(s => [B(at2(s, 2.4, 1.8), 1.8, 1, 1.8, 1.2, 0.8, '#5a3b2a', 'soft'), B(at2(s, 1.2, 0.8), 3.5, 1.2, 0.8, 1, 0.8, '#e9dcc4', 'horn')])], kids: [wag([B(-0.4, -3.4, -0.6, 0.8, 3.6, 0.8, '#f3efe8', 'soft'), B(-0.6, -4.4, -0.8, 1.2, 1.4, 1.2, '#5a3b2a', 'fur')], [0, 6.4, -3.6], [0.2, 0, 0], 0.3, 3)] })],
     },
     {
-      id: 'lamb', name: 'Lamb', desc: 'Softer than wool. Is wool.', mount: 'ground', scale: 0.88,
-      parts: [beast({ w: 5.6, h: 5, len: 7, leg: 2.2, c: '#f7f5f0', m: 'snow', lc: '#4a413c', more: [B(-2.2, 6.8, -2.8, 4.4, 1, 5.6, '#ffffff', 'snow')], head: [
-        B(-2, -1.6, 0, 4, 4.4, 3.6, '#4a413c', 'soft', face(E2, ['----', 'wkkw', '----', '-pp-'].map(r => r.replace(/wkkw/, 'wk-w').replace('p', '-')))), B(-2.3, 2, -0.3, 4.6, 1.8, 3, '#ffffff', 'snow'), ...both(s => [B(at2(s, 1.9, 1.8), 0.8, 0.8, 1.8, 1, 0.8, '#5c514a', 'soft')])], kids: [wag([B(-0.8, -0.8, -1.4, 1.6, 1.8, 1.6, '#ffffff', 'snow')], [0, 5.4, -3.4], [0, 0, 0], 0.5, 9)] })],
+      // A baby one: more head than body, drawn at twice the detail.
+      id: 'lamb', name: 'Lamb', desc: 'Softer than wool. Is wool.', mount: 'ground', scale: 0.44, hop: { speed: 2.6, h: 1.8 },
+      parts: (() => {
+        const W = { w: '#fffaf3', s: '#f1e7dd', h: '#ffffff', c: '#fde3d3', p: '#ff9fae', k: '#2a1a1c', g: '#ffffff', n: '#7a4a3c' };
+        // Little curls, every second row moved over.
+        const curl = (w, h) => grid(w, h, (x, y) => { const a = (x + (Math.floor(y / 3) % 2) * 2) % 4, b = y % 3; return (b === 2 && (a === 1 || a === 2)) || (b === 1 && a === 0) ? 's' : b === 0 && a === 1 ? 'h' : 'w'; });
+        const wool = (x, y, z, w, h, d) => { const n = Math.ceil(w), m = Math.ceil(h), e = Math.ceil(d); return B(x, y, z, w, h, d, W.w, 'plain', { pal: W, f: curl(n, m), k: curl(n, m), s: curl(e, m), t: curl(n, e), b: ['s'] }); };
+        const cheek = ['wwwwwww', 'wwwwwww', 'wwwwwcc', 'wwwwccc', 'wwwcccc', 'wwwcccc', 'wwwcccp', 'wwwwccc', 'wwwwccc'];
+        return [P([
+          wool(-5, 3.6, -6, 10, 8, 10.6), wool(-5.8, 4.8, -4.8, 11.6, 5.4, 8.2), wool(-3.8, 4.6, -6.9, 7.6, 5.8, 12.6), wool(-4, 11, -4.8, 8, 1.2, 7.6), wool(-3.6, 2.8, -4.6, 7.2, 1, 7.8),
+          ...[[1, 1.6], [1, -5], [-1, 1.6], [-1, -5]].flatMap(([s, z]) => [B(at2(s, 1.3, 3), 1, z, 3, 3, 3, W.c, 'plain', { pal: W, s: ['c'], f: ['c'], k: ['c'] }), B(at2(s, 1.2, 3.2), 0, z - 0.1, 3.2, 1.2, 3.2, '#8f6555', 'plain')]),
+        ], { kids: [
+          P([
+            B(-5, -1, -1, 10, 9, 7, W.c, 'plain', { pal: W, f: ['wwwwwwwwww', 'wwcwwwwcww', 'cccccccccc', 'cgkccccgkc', 'ckkcccckkc', 'cknccccknc', 'ppccccccpp', 'cccccccccc', 'cccccccccc'], k: curl(10, 9), ...sides(cheek), t: ['w'] }),
+            // Muzzle: a pink nose and a small smile.
+            B(-2, -0.7, 5.6, 4, 3, 1.5, '#fff1e8', 'plain', { pal: { m: '#fff1e8', p: '#f5798d', x: '#e0a09c' }, f: ['mmmm', 'mxxm', 'mmmm'] }), B(-1, 1.3, 6.7, 2, 1.1, 0.7, '#f5798d', 'plain', { pal: { p: '#f5798d' }, s: ['p'], f: ['p'], t: ['p'], b: ['p'] }),
+            wool(-5.5, 6.6, -1.7, 11, 2.6, 7.2), wool(-4, 9, -0.9, 8, 1.4, 5.4), wool(-1.8, 7, 5.1, 3.6, 2.6, 1.2), wool(-3.8, 8, 4.4, 2.6, 1.8, 1.6), wool(-0.2, 8.6, 4.2, 2.6, 1.4, 1.4), wool(-1.2, 10.2, 0.8, 2.6, 1.1, 2.4),
+            // A ribbon with a bell.
+            B(-3.4, -2, 0.4, 6.8, 1.2, 5, '#ff6f8e', 'plain'), B(-1.1, -3.7, 4.2, 2.2, 2.2, 2.2, '#ffd23a', 'plain', { pal: { y: '#ffd23a', h: '#fff2a8', d: '#a8761a' }, f: ['hy', 'yd'] }),
+            // And a daisy behind one ear.
+            ...[[0, 1.1], [0, -1.1], [1.1, 0], [-1.1, 0]].map(([x, y]) => B(3.3 + x, 7 + y, 5.6, 1.2, 1.2, 0.6, '#ffc2d6', 'plain')), B(3.3, 7, 5.7, 1.2, 1.2, 0.8, '#ffc93a', 'plain'),
+          ], { pivot: [0, 10.4, 3.2], anim: [swing('z', 0.11, 1.3), swing('y', 0.16, 0.7)], kids: both(s => [
+            P([B(at2(s, 0, 4.6), -1.7, -0.6, 4.6, 2.8, 1.2, W.c, 'plain', { pal: W, f: s > 0 ? ['ccccc', 'cpppc', 'ccccc'] : ['ccccc', 'cpppc', 'ccccc'], k: ['c'], t: ['c'], b: ['c'], s: ['c'] }), B(at2(s, 4.4, 1), -1.2, -0.5, 1, 1.8, 1, W.c, 'plain', { pal: W, s: ['c'], f: ['c'], k: ['c'], t: ['c'], b: ['c'] })], { pivot: [s * 4.8, 5.4, 1.6], rot: [0, -s * 0.25, -s * 0.5], anim: [swing('z', 0.16, 5.2, s > 0 ? 0 : Math.PI)] }),
+          ]) }),
+          P([wool(-1.5, -2.2, -2.2, 3, 3.6, 2.6), wool(-1, -3, -1.9, 2, 1, 1.8)], { pivot: [0, 9.6, -6.8], rot: [0.3, 0, 0], anim: [swing('y', 0.55, 10)] }),
+        ] })];
+      })(),
+      particles: [{ type: 'heart', rate: 0.35, pts: [[0, 11, 1]] }],
     },
     {
       id: 'bunny', name: 'Bunny', desc: 'Ate your carrots. Regrets nothing.', mount: 'ground', scale: 0.85, hop: { speed: 3.2, h: 3 },
