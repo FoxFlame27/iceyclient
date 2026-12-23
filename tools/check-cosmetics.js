@@ -21,7 +21,7 @@ const things = [HEAD, BODY(), ...C.items.filter(i => i.slot === 'hat' || i.slot 
 const GAITS = [['standing', 0.08, 0], ['walking', 0.7, 0.5], ['sprinting', 1.0, 0.62]];
 let bad = 0;
 for (const w of C.items.filter(i => i.slot === 'wings')) { const bk = C.bake(w), hit = {}; let n = 0;
-  for (const [gait, swing, fold] of GAITS) for (let q = 0; q < 14; q++) { const t = q * 0.61, m = pose(w, t, fold), pts = [];
+  for (const [gait, swing, fold] of GAITS) for (let q = 0; q < 14; q++) { const t = q * 0.61, m = pose(w, t, w.still ? 0 : fold), pts = [];
     // (The joint in the middle is meant to go into the back.)
     bk.parts.forEach((p, i) => (p.parent < 0 && !p.pivot[0] ? [] : p.boxes).forEach(b => b.uv.forEach((uv, f) => { if (!uv) return; for (let y = 0; y < uv[3]; y++) for (let x = 0; x < uv[2]; x++) if (bk.px[((uv[1] + y) * bk.w + uv[0] + x) * 4 + 3]) { const a = (x + 0.5) / uv[2], c = 1 - (y + 0.5) / uv[3];
       const k = [[1, c, 1 - a], [0, c, a], [a, 1, 1 - c], [a, 0, c], [a, c, 1], [1 - a, c, 0]][f]; pts.push(at(m[i], [0, 1, 2].map(j => b.p[j] + k[j] * b.p[3 + j]))); } })));

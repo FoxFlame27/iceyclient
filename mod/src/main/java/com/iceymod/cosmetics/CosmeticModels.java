@@ -38,6 +38,8 @@ public final class CosmeticModels {
         public float scale = 1f, hopH, hopSpeed;
         public int tw, th;
         public boolean seeThrough;
+        /** Worn on the back, but not wings: does not fold while the player runs. */
+        public boolean still;
         public Identifier texture;
         public Part[] parts;
         public Emitter[] emitters;
@@ -95,6 +97,7 @@ public final class CosmeticModels {
         m.id = o.get("id").getAsString();
         m.slot = o.get("slot").getAsString();
         m.mount = o.get("mount").getAsString();
+        m.still = o.has("still") && o.get("still").getAsBoolean();
         m.texture = Identifier.fromNamespaceAndPath("iceymod", "textures/cosmetics/" + m.id + ".png");
         if (o.has("offset")) m.offset = vec(o.get("offset"));
         m.scale = f(o, "scale", 1f);

@@ -226,7 +226,7 @@
     },
     {
       id: 'allay', name: 'Allay', desc: 'Brings you things. Mostly it just wants to dance.',
-      mount: 'float', scale: 1, offset: [11.6, 4.7, 0.7],
+      mount: 'float', scale: 1, offset: [12.2, 4.9, 1],
       parts: [
         P([
           // The game's own proportions: a tiny chest with a torn hem, two short arms at its sides.
@@ -904,6 +904,376 @@
         around(8, -3, (i) => [B(-0.7, -6, 2, 1.4, 6, 1.4, i % 2 ? '#2aa898' : '#1f8f86', 'soft'), B(-0.5, -7.4, 2.2, 1, 1.6, 1, '#8ff5d6', 'glow')], { part: i => ({ anim: [swing('x', 0.16, 2.6, i * 0.8)] }) }) })],
       particles: [{ type: 'end_rod', rate: 3, pts: [[4, 2, 4], [-4, 4, 4], [0, -8, 0]] }],
     },
+  );
+
+
+  // ── The third batch ──
+  const LIGHTS = ['#ff4d4d', '#ffd23a', '#4db8ff', '#5ce05c', '#ff7ad1'];
+  const both = (fn) => [1, -1].flatMap(fn);
+  const at2 = (s, x, w) => (s > 0 ? x : -x - w);                       // the same box on the other side
+  HATS.push(
+    {
+      id: 'pirate_hat', name: 'Pirate Hat', desc: 'The map was a lie. The hat was worth it.',
+      parts: [P([
+        B(-5.5, 7.6, -5.5, 11, 1, 11, '#1d1b22', 'cloth'), B(-4.2, 8.6, -4.2, 8.4, 3, 8.4, '#24222b', 'cloth'),
+        B(-6.5, 8.4, 4.4, 13, 5, 1.2, '#1d1b22', 'cloth', { pal: { y: '#e5b83a', w: '#f4efe4', k: '#0c0b10' }, f: ['..kyyyyyyyk..', '.kykwwwwwkyk.', 'kykkwkwkwkkyk', 'ykkkkwwwkkkky', 'yyyykwkwkyyyy'], k: ['..kkkkkkkkk..', '.kkkkkkkkkkk.', 'kkkkkkkkkkkkk', 'kkkkkkkkkkkkk', 'kkkkkkkkkkkkk'], t: ['.............'], s: ['.', '.', 'k', 'k', 'y'] }),
+        B(-6.2, 8.4, -5.8, 1.2, 3, 10.2, '#1d1b22', 'cloth'), B(5, 8.4, -5.8, 1.2, 3, 10.2, '#1d1b22', 'cloth'), B(-5, 8.4, -5.8, 10, 3, 1.2, '#1d1b22', 'cloth'),
+      ], { kids: [P([B(-0.5, 0, -1, 1, 5, 2, '#d8402f', 'fur'), B(-0.5, 4, -2.4, 1, 2, 2.4, '#ef6a4a', 'fur')], { pivot: [5, 11, -2], rot: [-0.3, 0, -0.35], anim: [swing('x', 0.12, 2)] })] })],
+    },
+    {
+      id: 'cowboy_hat', name: 'Cowboy Hat', desc: 'This server is big enough for the both of us.',
+      parts: [P([
+        B(-4.4, 8, -4.8, 8.8, 0.9, 9.6, '#8a5a30', 'soft'), B(-4.2, 8.8, -4.2, 8.4, 1.4, 8.4, '#3b2414', 'cloth'), B(-4, 10.2, -4, 8, 2.6, 8, '#9a673a', 'soft'),
+        B(-4, 12.8, -4, 2.8, 1.2, 8, '#a87344', 'soft'), B(1.2, 12.8, -4, 2.8, 1.2, 8, '#a87344', 'soft'), B(-1, 8.7, 4.1, 2, 1.7, 0.6, '#f0c23c', 'metal'),
+      ], { kids: both(s => [P([B(s > 0 ? 0 : -3.4, 0, -4.4, 3.4, 0.9, 8.8, '#94623a', 'soft')], { pivot: [s * 4.3, 8, 0], rot: [0, 0, s * 0.5] })]) })],
+    },
+    {
+      id: 'ice_crown', name: 'Ice Crown', desc: 'It does not melt. It does drip a little on purpose.',
+      parts: [
+        P([...square(7.4, 2, 5, 1, '#8fdcff', 'crystal'), B(-1, 7.2, 4.6, 2, 2.4, 1, '#2f7fe0', 'gem')]),
+        ...around(8, 9, (i) => [B(-1, 0, 4, 2, i % 2 ? 3 : i ? 4.4 : 6.4, 1, i % 2 ? '#c5f1ff' : '#6fcdf7', 'crystal'), B(-0.5, i % 2 ? 3 : i ? 4.4 : 6.4, 4.2, 1, 1.2, 0.6, '#ffffff', 'crystal')]),
+      ],
+      particles: [{ type: 'snowflake', rate: 6, pts: [[-5, 13, 4], [5, 13, 4], [0, 15, 5], [0, 13, -5]] }],
+    },
+    {
+      id: 'bunny_ears', name: 'Bunny Ears', desc: 'One ear is always listening. The other one gave up.',
+      parts: [P([B(-4.6, 7.4, -0.8, 9.2, 1.2, 1.6, '#f4f1ee', 'fur'), B(-4.7, 3.5, -0.8, 0.8, 4.2, 1.6, '#f4f1ee', 'fur'), B(3.9, 3.5, -0.8, 0.8, 4.2, 1.6, '#f4f1ee', 'fur')]),
+        ...[1, -1].map(s => P([B(-1.5, 0, -0.6, 3, 5, 1.2, '#f7f4f1', 'fur', { pal: { p: '#f3a9b8' }, f: ['.', '.', '.'].map(() => '-p-') })], { pivot: [s * 2.4, 8.4, 0], rot: [0, 0, -s * 0.16], anim: [swing('z', 0.06, 2.2, s)], kids: [
+          P([B(-1.5, 0, -0.6, 3, 4.5, 1.2, '#f7f4f1', 'fur', { pal: { p: '#f3a9b8' }, f: ['---', '-p-', '-p-', '-p-'] })], { pivot: [0, 4.8, 0], rot: s > 0 ? [1.5, 0, 0] : [0.1, 0, 0], anim: [swing('x', 0.1, 2.2, s)] })] }))],
+    },
+    {
+      id: 'cat_ears', name: 'Cat Ears', desc: 'With bells, so the birds know.',
+      parts: [P([B(-4.6, 7.6, -0.7, 9.2, 1, 1.4, '#2a2730', 'plain'), B(-4.7, 3.5, -0.7, 0.8, 4.4, 1.4, '#2a2730', 'plain'), B(3.9, 3.5, -0.7, 0.8, 4.4, 1.4, '#2a2730', 'plain')]),
+        ...[1, -1].map(s => P([B(-2, 0, -0.7, 4, 4, 1.4, '#2f2b36', 'fur', { pal: { p: '#f08aa6' }, f: ['.--.', '.pp-', '-pp-', '-pp-'], k: ['.--.', '.---', '----', '----'], s: ['.', '-', '-', '-'], t: ['....'] }), B(-0.7, -0.4, 0.8, 1.4, 1.4, 1.2, '#ffd24a', 'metal')], { pivot: [s * 2.8, 8.4, 0], rot: [0, 0, -s * 0.18], anim: [swing('z', 0.08, 4, s)] }))],
+    },
+    {
+      id: 'reindeer_antlers', name: 'Reindeer', desc: 'The nose is a navigation light. It is the law.',
+      parts: [P([B(-4.6, 7.6, -0.8, 9.2, 1, 1.6, '#b3202c', 'cloth')]),
+        ...[1, -1].map(s => P([B(-0.7, 0, -0.7, 1.4, 6, 1.4, '#8a5f3a', 'horn'), B(at2(s, 0.5, 3), 2, -0.6, 3, 1.2, 1.2, '#8a5f3a', 'horn'), B(at2(s, 2.6, 1.2), 3, -0.6, 1.2, 3, 1.2, '#a5774c', 'horn')], { pivot: [s * 2.6, 8.4, 0], rot: [0, 0, -s * 0.35], anim: [swing('z', 0.04, 2, s)], kids: [
+          P([B(-0.6, 0, -0.6, 1.2, 4, 1.2, '#a5774c', 'horn'), B(at2(s, 0.4, 2), 1.6, -0.5, 2, 1, 1, '#a5774c', 'horn')], { pivot: [0, 5.6, 0], rot: [0, 0, s * 0.5] })] })),
+        P([B(-1.2, -1.2, -0.4, 2.4, 2.4, 2, '#ff2e2e', 'glow')], { pivot: [0, 2.6, 4.6], anim: [{ t: 'pulse', amp: 0.1, speed: 3 }] })],
+    },
+    {
+      id: 'tree_hat', name: 'Christmas Tree', desc: 'Up since October. Staying up until March.',
+      parts: [P([B(-1.5, 8, -1.5, 3, 2, 3, '#6b4a2c', 'bark'), ...[[5, 10], [4, 12.5], [2.8, 15], [1.5, 17.5]].flatMap(([r, y], i) => [B(-r, y, -r, r * 2, 2.5, r * 2, i % 2 ? '#2f7d3b' : '#256b32', 'fur'), B(-r - 0.15, y, -r - 0.15, r * 2 + 0.3, 0.6, r * 2 + 0.3, '#e9f7ff', 'snow')])]),
+        ...[[4.6, 11.4, 5], [-3, 11.4, 5], [1, 13.8, 4], [-2.6, 13.8, 4], [1.6, 16.2, 2.8], [5, 11.4, -2], [-5, 11.6, 1], [-4, 13.8, -1], [4, 14, 1.4], [2, 11.4, -5], [-1.6, 13.8, -4]].map(([x, y, z], i) => P([B(x - 0.6, y - 0.6, z - 0.6, 1.2, 1.2, 1.2, LIGHTS[i % 5], 'glow')], { anim: [{ t: 'blink', on: 0.9, period: 1.3, phase: i * 0.37 }] })),
+        P([B(-0.6, -2, -0.6, 1.2, 4, 1.2, '#ffe04a', 'glow'), B(-2, -0.6, -0.6, 4, 1.2, 1.2, '#ffe04a', 'glow')], { pivot: [0, 21.6, 0], anim: [spin(1.2)] })],
+      particles: [{ type: 'snowflake', rate: 4, pts: [[-6, 16, 3], [6, 17, 0], [0, 21, -4]] }],
+    },
+    {
+      id: 'gift_hat', name: 'Gift Box', desc: 'To: you. From: you. Do not shake.',
+      parts: [P([B(-4.5, 8, -4.5, 9, 6, 9, '#2c6fd1', 'cloth'), B(-1, 7.9, -4.65, 2, 6.1, 9.3, '#ffd84a', 'soft'), B(-4.65, 7.9, -1, 9.3, 6.1, 2, '#ffd84a', 'soft')]),
+        P([B(-5, 0, 0, 10, 1.8, 10, '#3a80e6', 'cloth'), B(-1, 0, -0.15, 2, 1.95, 10.3, '#ffe27a', 'soft'), B(-5.15, 0, 4, 10.3, 1.95, 2, '#ffe27a', 'soft')], { pivot: [0, 14, -5], anim: [swing('x', -0.06, 5)], kids: [1, -1].map(s => P([B(at2(s, 0, 3.4), 0, -1, 3.4, 2, 2, '#ffd84a', 'soft')], { pivot: [0, 1.8, 5], rot: [0, 0.3, s * 0.45] })) })],
+      particles: [{ type: 'end_rod', rate: 1.5, pts: [[0, 16, 5], [4, 15, 4], [-4, 15, 4]] }],
+    },
+    {
+      id: 'golden_halo', name: 'Halo', desc: 'Earned, bought or stolen. Nobody checks.',
+      parts: [P([...square(0, 1, 4, 1.2, '#ffe884', 'glow')], { pivot: [0, 12.5, 0], rot: [0.12, 0, 0], anim: [bob(0.5, 1.8), spin(0.4)] })],
+      particles: [{ type: 'end_rod', rate: 1.5, pts: [[4, 13, 0], [-4, 13, 0]] }],
+    },
+    {
+      id: 'devil_horns', name: 'Devil Horns', desc: 'For people who place lava at spawn.',
+      parts: [...[1, -1].map(s => P([B(-1.2, 0, -1.2, 2.4, 3, 2.4, '#8f1420', 'horn')], { pivot: [s * 3, 7.4, 1.6], rot: [0, 0, -s * 0.5], kids: [P([B(-0.9, 0, -0.9, 1.8, 2.6, 1.8, '#c02030', 'horn')], { pivot: [0, 2.8, 0], rot: [0, 0, s * 0.5], kids: [P([B(-0.5, 0, -0.5, 1, 2.2, 1, '#ff5a3c', 'glow')], { pivot: [0, 2.4, 0], rot: [0, 0, s * 0.35] })] })] }))],
+      particles: [{ type: 'flame', rate: 2, pts: [[4.4, 14, 1.6], [-4.4, 14, 1.6]] }],
+    },
+    {
+      id: 'shell_hat', name: 'Shell Hat', desc: 'Slow and steady wins. Have you tried sprinting?',
+      parts: [P([B(-5, 6.6, -5.4, 10, 1.4, 10.8, '#d9c88a', 'soft'), B(-4.8, 8, -5, 9.6, 2, 10, '#4d8a3a', 'scale', { pal: { a: '#4d8a3a', b: '#6fae52', d: '#35662a' }, s: ['abbdabbdab', 'dabbdabbda'], t: grid(10, 10, (x, y) => x % 4 === 3 || y % 4 === 3 ? 'd' : (x + y) % 3 ? 'a' : 'b') }), B(-3.4, 10, -3.6, 6.8, 1.6, 7.2, '#5c9c46', 'scale', { pal: { a: '#5c9c46', b: '#82c264', d: '#3c7030' }, t: ['adadada', 'dbbdbbd', 'abbdbba', 'ddddddd', 'abbdbba', 'dbbdbbd', 'adadada'] })])],
+    },
+    {
+      id: 'graduation_cap', name: 'Graduation Cap', desc: 'Majored in redstone. Minored in excuses.',
+      parts: [P([B(-4.4, 6.6, -4.4, 8.8, 2.4, 8.8, '#1f2436', 'cloth')]), P([B(-6, 9, -6, 12, 0.9, 12, '#272d44', 'cloth'), B(-0.7, 9.9, -0.7, 1.4, 0.6, 1.4, '#ffd24a', 'metal'), B(0, 9.95, -0.3, 6.2, 0.4, 0.6, '#ffd24a', 'cloth')], { rot: [0, 0.4, 0], kids: [P([B(-0.3, -4, -0.3, 0.6, 4, 0.6, '#ffd24a', 'cloth'), B(-0.7, -6, -0.7, 1.4, 2.2, 1.4, '#f2b632', 'fur')], { pivot: [6.3, 10.2, 0], anim: [swing('x', 0.2, 2.6), swing('z', 0.1, 1.9)] })] })],
+    },
+    {
+      id: 'party_hat', name: 'Party Hat', desc: 'Somebody has to be the fun one.',
+      parts: [P([[3.4, 8, 2.4], [2.6, 10.4, 2.4], [1.8, 12.8, 2.4], [1, 15.2, 2.2]].map(([r, y, h], i) => B(-r, y, -r, r * 2, h, r * 2, ['#ff5aa0', '#ffd23a', '#4db8ff', '#8f6bff'][i], 'cloth')), { rot: [0, 0, -0.1], kids: [P([B(-1.4, -0.6, -1.4, 2.8, 2.8, 2.8, '#ffffff', 'snow')], { pivot: [0, 17.6, 0], anim: [{ t: 'pulse', amp: 0.08, speed: 5 }] })] })],
+      particles: [{ type: 'note', rate: 1.2, pts: [[0, 20, 0], [4, 16, 0], [-4, 16, 0]] }],
+    },
+    {
+      id: 'samurai_helmet', name: 'Samurai Helmet', desc: 'The crescent is real gold. The honour is negotiable.',
+      parts: [P([
+        B(-4.6, 6, -4.6, 9.2, 4, 9.2, '#7a1622', 'metal'), B(-3.6, 10, -3.6, 7.2, 1.6, 7.2, '#8f1c2a', 'metal'), B(-1, 11.6, -1, 2, 1, 2, '#f0c23c', 'metal'), B(-5, 6, 4.4, 10, 1, 1.8, '#24222b', 'metal'),
+        B(-4.9, 5.4, -4.9, 9.8, 0.8, 9.4, '#f0c23c', 'metal'), B(-1, 8, 4.5, 2, 2, 0.8, '#f0c23c', 'metal'),
+        ...both(s => [B(at2(s, 1, 2.4), 9, 4.7, 2.4, 1.3, 0.6, '#ffd84a', 'metal'), B(at2(s, 3, 1.4), 10, 4.7, 1.4, 3, 0.6, '#ffd84a', 'metal'), B(at2(s, 4, 1), 12.4, 4.7, 1, 2.4, 0.6, '#ffe98a', 'metal')]),
+      ], { kids: [...[1, -1].map(s => P([B(at2(s, 0, 1), -4, -4.6, 1, 4.4, 7, '#7a1622', 'scale')], { pivot: [s * 4.6, 5.6, 0], rot: [0, 0, s * 0.35] })), P([B(-4.6, -4, -1, 9.2, 4.4, 1, '#7a1622', 'scale')], { pivot: [0, 5.6, -4.6], rot: [0.35, 0, 0] })] })],
+    },
+    {
+      id: 'fishbowl', name: 'Fish Bowl', desc: 'He thinks you are the pet.',
+      parts: [
+        P([B(-4, 8, -4, 8, 1.2, 8, '#e3cf94', 'snow'), B(-3, 9.2, -2.6, 0.8, 3.4, 0.8, '#3fae5a', 'soft'), B(2.2, 9.2, 1.4, 0.8, 2.6, 0.8, '#58c874', 'soft')]),
+        P([B(-1.4, -1.1, 2, 2.8, 2.2, 1.4, '#ff8a2a', 'soft'), B(-0.4, -1.4, 3.2, 0.8, 2.8, 1.6, '#ff8a2a', 'soft'), B(-1.7, -0.2, 2.2, 0.4, 0.8, 0.6, '#15120f', 'plain')].map(b => b), { pivot: [0, 12.4, 0], anim: [spin(-0.9), bob(0.6, 1.7)] }),
+        P([B(-4.5, 7.9, -4.5, 9, 6.6, 9, '#7fd0f5', 'glass')], { alpha: 0.35 }),
+        P([...square(14.5, 1, 4.6, 1, '#dff6ff', 'glass')], { alpha: 0.7 }),
+      ],
+      particles: [{ type: 'bubble_pop', rate: 2, pts: [[2, 15.4, 0], [-2, 15.4, 1]] }],
+    },
+    {
+      id: 'rubber_duck', name: 'Rubber Duck', desc: 'Explain your bug to it. It has heard worse.',
+      parts: [P([B(-3, 0, -3.6, 6, 3.6, 7.4, '#ffd42e', 'soft'), B(-1.6, 2.6, -5.2, 3.2, 2, 2, '#ffd42e', 'soft'), B(-3.7, 1, -2, 0.8, 2, 4, '#f2bd1c', 'soft'), B(2.9, 1, -2, 0.8, 2, 4, '#f2bd1c', 'soft')], { pivot: [0, 8, 0], anim: [swing('z', 0.07, 2.4)], kids: [
+        P([B(-2.2, 0, -2, 4.4, 4.2, 4.2, '#ffdc4a', 'soft', { pal: { k: '#15120f', w: '#ffffff' }, f: ['----', 'k--k', '----', '----'], ...sides(['----', '---k', '----', '----']) }), B(-1.5, 0.8, 2.1, 3, 1.1, 1.8, '#ff8a1e', 'soft')], { pivot: [0, 3.4, 1.8], anim: [swing('y', 0.2, 1.1)] })] })],
+    },
+    {
+      id: 'mushroom_hat', name: 'Mushroom Hat', desc: 'Grew overnight. You should wash your hair.',
+      parts: [P([B(-4.4, 7.6, -4.4, 8.8, 1.2, 8.8, '#f1e4cc', 'soft'), B(-6, 8.6, -6, 12, 3, 12, '#d9692c', 'soft', { pal: { w: '#fff3dc' }, s: ['---ww------w', 'w--ww--ww---', '-------ww--w'], t: grid(12, 12, (x, y) => ((x - 3) ** 2 + (y - 4) ** 2 < 3 || (x - 9) ** 2 + (y - 8) ** 2 < 3) ? 'w' : '-') }), B(-4.4, 11.6, -4.4, 8.8, 2, 8.8, '#e8803a', 'soft', { pal: { w: '#fff3dc' }, t: grid(9, 9, (x, y) => ((x - 5) ** 2 + (y - 3) ** 2 < 4 || (x === 1 && y === 7)) ? 'w' : '-') })]),
+        P([B(-0.6, 0, -0.6, 1.2, 2, 1.2, '#f1e4cc', 'soft'), B(-1.5, 2, -1.5, 3, 1.4, 3, '#ffb060', 'glow')], { pivot: [3, 13.4, -2], rot: [0, 0, -0.2], anim: [{ t: 'pulse', amp: 0.06, speed: 2 }] })],
+    },
+    {
+      id: 'ski_goggles', name: 'Ski Goggles', desc: 'Fog proof. Mostly. In summer.',
+      parts: [P([B(-4.6, 6.2, -4.6, 9.2, 2.6, 9.2, '#2456a8', 'cloth'), B(-4.7, 5.4, -4.7, 9.4, 1.4, 9.4, '#f2f6fa', 'fur'), B(-4.5, 2.9, -4.5, 9, 1.6, 9, '#2a2d38', 'cloth'), B(-4.2, 2.2, 4.1, 8.4, 3, 1.3, '#ff8a1e', 'glow', { pal: { k: '#23252e', a: '#ff8a1e', b: '#ffd23a', p: '#e0457e' }, f: ['kkkkkkkk', 'kbbaaapk', 'kbaaappk'], k: ['kkkkkkkk'], s: ['k'], t: ['kkkkkkkk'], b: ['kkkkkkkk'] })]), P([B(-1.5, 0, -1.5, 3, 2.8, 3, '#f2f6fa', 'fur')], { pivot: [0, 8.6, 0], anim: [swing('z', 0.12, 3)] })],
+    },
+    {
+      id: 'winter_hat', name: 'Ear Flap Hat', desc: 'Warm to minus forty. Loud to plus ten.',
+      parts: [P([B(-4.7, 6.2, -4.7, 9.4, 3.8, 9.4, '#7a5a40', 'cloth'), B(-3.2, 5.8, 4.5, 6.4, 3.2, 1.2, '#d9c4a4', 'fur'), B(-4.9, 5.8, -5.4, 9.8, 2.4, 1.2, '#d9c4a4', 'fur')], { kids: [1, -1].map(s => P([B(at2(s, 0, 1), -5, -2.4, 1, 5.4, 4.8, '#d9c4a4', 'fur'), B(at2(s, 0.2, 0.5), -7, -0.3, 0.5, 2, 0.6, '#4a3222', 'cloth')], { pivot: [s * 4.6, 6.4, 0], rot: [0, 0, s * 0.12], anim: [swing('z', 0.08, 2.4, s)] })) })],
+    },
+    {
+      id: 'planet_ring', name: 'Tiny Solar System', desc: 'You are finally the centre of it.',
+      parts: [P([B(-1.8, -1.8, -1.8, 3.6, 3.6, 3.6, '#ffc02e', 'lava')], { pivot: [0, 13.5, 0], anim: [spin(0.6)] }),
+        ...[[4.4, 1.4, '#c98a5a', 1.9], [6.6, 2, '#3f8fe0', 1.2], [9, 2.4, '#e0a86a', 0.7]].map(([r, d, c, v], i) => P([B(r - d / 2, -d / 2, -d / 2, d, d, d, c, 'soft'), ...(i === 2 ? [B(r - 2.2, -0.2, -2.2, 4.4, 0.4, 4.4, '#f0d6a8', 'soft')] : [])], { pivot: [0, 13.5, 0], rot: [0.1 * i, i * 2, 0], anim: [spin(v)] }))],
+      particles: [{ type: 'end_rod', rate: 1.5, pts: [[0, 16, 0], [6, 14, 0], [-6, 13, 0]] }],
+    },
+  );
+
+  // Leather wing with a scalloped lower edge between its fingers.
+  const DEMON = grid(21, 19, (x, y) => { const top = x < 7 ? 6 - x : Math.round((x - 7) * 0.45), seg = (x % 5) / 5, len = 17 - Math.round(4 * Math.sin(seg * Math.PI)) - Math.round(x * 0.3); if (y < top || y > len) return '.'; return y < top + 2 || x % 5 === 0 ? 'h' : (x * 3 + y) % 8 === 0 ? 'n' : 'm'; });
+  const LEAFY = grid(19, 20, (x, y) => { let d = 9; for (const [a, b, r] of [[4, 6, 5], [10, 5, 5], [15, 4, 3.6], [6, 12, 4.6], [11, 11, 4], [5, 17, 2.8]]) d = Math.min(d, Math.hypot(x - a, y - b) / r); if (d > 1) return '.'; return d > 0.86 ? 'd' : (x * 7 + y * 5) % 19 === 0 ? 'p' : (x + y * 2) % 5 === 0 ? 'l' : 'g'; });
+  const RAIN = grid(19, 21, (x, y) => { const c = FEATHER[y] && FEATHER[y][x]; return !c || c === '.' ? '.' : 'abcdefg'[Math.min(6, Math.floor(Math.max(0, y - Math.round(Math.abs(x - 11) * 0.45)) / 2.9))]; });
+  const STARRY = grid(20, 20, (x, y) => { const top = Math.round(Math.abs(x - 13) * 0.5), len = 18 - Math.round(x * 0.45) - (x % 4 === 3 ? 3 : x % 2); if (y < top || y > len) return '.'; if (y === top || y === len) return 'e'; const h = (x * 31 + y * 17) % 29; return h === 0 ? 'w' : h === 7 ? 'c' : (x + y) % 7 < 2 ? 'v' : 'k'; });
+  const PIXIE = grid(15, 17, (x, y) => { const a = Math.hypot((x - 8) / 7, (y - 5) / 5), b = Math.hypot((x - 5) / 4.6, (y - 12.5) / 4), d = Math.min(a, b); return d > 1 ? '.' : d > 0.8 ? 'e' : (x + y) % 5 === 0 ? 'v' : 'a'; });
+  WINGS.push(
+    {
+      id: 'demon_wings', name: 'Demon Wings', desc: 'Second hand. The first owner wants them back.',
+      parts: wings({ joint: '#5c0f1a', jm: 'horn', y: -3, amp: 0.22, speed: 1.6 }, s => [sheet(s, DEMON, { h: '#3a0a12', m: '#a81c2c', n: '#d8402f' }, '#a81c2c', 'plain', 4), B(s > 0 ? 0 : -8, 0.4, -0.7, 8, 1.5, 1.4, '#3a0a12', 'horn'), B(s > 0 ? 6.4 : -7.6, 3, -0.6, 1.2, 2.6, 1.2, '#f0e0c8', 'horn')]),
+      particles: [{ type: 'flame', rate: 2, pts: [[13, -4, -8], [-13, -4, -8]] }],
+    },
+    {
+      id: 'golden_wings', name: 'Golden Wings', desc: 'Heavy. You only pretend to flap them.',
+      parts: wings({ joint: '#e3a71e', jm: 'metal', y: -3, amp: 0.16, speed: 1.3 }, s => [sheet(s, FEATHER, { w: '#fff0a8', a: '#ffd23a', b: '#d9981a', c: '#b87414' }, '#ffd23a', 'plain', 4), B(s > 0 ? 0 : -11, 0, -0.5, 11, 2, 1, '#ffe27a', 'metal')],
+        s => [P([sheet(s, FEATHER.slice(0, 12).map(r => r.slice(0, 14)), { w: '#ffffff', a: '#ffe27a', b: '#f0b62c', c: '#d9981a' }, '#ffe27a', 'plain', 4)], { pivot: [0, 0, 0.6] })]),
+      particles: [{ type: 'end_rod', rate: 2, pts: [[14, -4, -9], [-14, -4, -9]] }],
+    },
+    {
+      id: 'rainbow_wings', name: 'Rainbow Wings', desc: 'Every colour of wool, none of the sheep.',
+      parts: wings({ joint: '#ffffff', jm: 'snow', y: -3, amp: 0.22, speed: 2 }, s => [sheet(s, RAIN, { a: '#ff5a5a', b: '#ff9a3a', c: '#ffe04a', d: '#5ce05c', e: '#3ac9f0', f: '#5a78ff', g: '#b45cf5' }, '#ffe04a', 'plain', 4), B(s > 0 ? 0 : -11, 0, -0.5, 11, 1.6, 1, '#ffffff', 'snow')]),
+    },
+    {
+      id: 'leaf_wings', name: 'Garden Wings', desc: 'Water twice a week. Prune before flying.',
+      parts: wings({ joint: '#6b4a2c', jm: 'bark', y: -3, amp: 0.16, speed: 1.4 }, s => [sheet(s, LEAFY, { d: '#2f6b2a', g: '#4a9a3c', l: '#7cc45a', p: '#ff9ad0' }, '#4a9a3c', 'plain', 5), B(s > 0 ? 0 : -9, -0.2, -0.6, 9, 1.2, 1.2, '#6b4a2c', 'bark')]),
+      particles: [{ type: 'happy_villager', rate: 1.5, pts: [[12, 0, -8], [-12, 0, -8], [7, -8, -5]] }],
+    },
+    {
+      id: 'starry_wings', name: 'Night Sky Wings', desc: 'Make a wish. It takes about four business days.',
+      parts: wings({ joint: '#1a1440', jm: 'soft', y: -3, amp: 0.2, speed: 1.4 }, s => [sheet(s, STARRY, { k: '#16123a', v: '#2c2168', e: '#6a5ce0', w: '#16123a', c: '#2c2168' }, '#16123a', 'plain', 4)],
+        s => [P([sheet(s, STARRY.map(r => r.replace(/[^wc.]/g, '.')), { w: '#ffffff', c: '#9ad0ff' }, '#ffffff', 'glow', 4, 0.15), sheet(s, STARRY.map(r => r.replace(/[^wc.]/g, '.')), { w: '#ffffff', c: '#9ad0ff' }, '#ffffff', 'glow', 4, -0.15)])]),
+      particles: [{ type: 'end_rod', rate: 3, pts: [[13, -2, -8], [-13, -2, -8], [8, -8, -6], [-8, -8, -6]] }],
+    },
+    {
+      id: 'pixie_wings', name: 'Pixie Wings', desc: 'Tiny, fast and completely against the rules of flight.',
+      parts: wings({ joint: '#c9a0ff', jm: 'soft', y: -3.4, amp: 0.4, speed: 14, alpha: 0.75 }, s => [sheet(s, PIXIE, { e: '#c48aff', a: '#ecd6ff', v: '#ffb0e6' }, '#ecd6ff', 'glow', 4)]),
+      particles: [{ type: 'end_rod', rate: 2, pts: [[9, 0, -6], [-9, 0, -6]] }],
+    },
+    {
+      id: 'jetpack', name: 'Jetpack', desc: 'No fuel, no licence, no problem.', still: true,
+      parts: [P([B(-1.4, -7, -6, 2.8, 5.6, 3.4, '#3a3f4c', 'metal'), B(-0.7, -4, -6.4, 1.4, 1.4, 0.6, '#5cff8a', 'glow'),
+        ...both(s => [B(at2(s, 0.5, 3), -7.4, -8.5, 3, 7.4, 3, '#d8dde6', 'metal'), B(at2(s, 0.4, 3.2), -4.6, -8.6, 3.2, 1.4, 3.2, '#e0342c', 'metal'), B(at2(s, 1, 2), 0, -8, 2, 1.4, 2, '#e0342c', 'metal'), B(at2(s, 0.8, 2.4), -8.4, -8.5, 2.4, 1.6, 2.4, '#4a4f5c', 'metal')])]),
+        ...[1, -1].map(s => P([B(-0.8, -2, -0.8, 1.6, 2, 1.6, '#ffb21e', 'flame', { pal: { y: '#fff0a0', o: '#ffb21e', r: '#ff5a14' }, f: ['yy', 'oo', 'r.'], k: ['yy', 'oo', '.r'], s: ['yy', 'oo', 'r.'] })], { pivot: [s * 2, -8.2, -7.5], anim: [{ t: 'pulse', amp: 0.22, speed: 17 }] }))],
+      particles: [{ type: 'smoke', rate: 5, pts: [[2, -13, -6.3], [-2, -13, -6.3]] }, { type: 'flame', rate: 4, pts: [[2, -12, -6.3], [-2, -12, -6.3]] }],
+    },
+    {
+      id: 'backpack', name: 'Adventure Backpack', desc: 'Has a lantern, a blanket and forty loose seeds.', still: true,
+      parts: [P([
+        B(-3.6, -9.4, -6, 7.2, 8, 3.2, '#a0522d', 'cloth'), B(-3.8, -4, -6.3, 7.6, 2.8, 3.5, '#b8683c', 'cloth'), B(-0.7, -5, -6.6, 1.4, 1.6, 0.6, '#f0c23c', 'metal'), B(-2.6, -8.8, -7.2, 5.2, 3.2, 1.4, '#8a4524', 'cloth'),
+        B(-4.4, -1.2, -7.2, 8.8, 2.4, 2.6, '#3f7fc4', 'cloth'), B(-2.8, -1.3, -7.3, 0.8, 2.6, 2.8, '#4a2c18', 'cloth'), B(2, -1.3, -7.3, 0.8, 2.6, 2.8, '#4a2c18', 'cloth'),
+      ], { kids: [P([B(-0.9, -3, -0.9, 1.8, 2.2, 1.8, '#ffc94a', 'glow'), B(-1, -0.9, -1, 2, 0.7, 2, '#3a3f4c', 'metal'), B(-0.2, -0.3, -0.2, 0.4, 0.8, 0.4, '#3a3f4c', 'metal')], { pivot: [1.6, -5.4, -8.2], anim: [swing('x', 0.14, 2.6)] })] })],
+    },
+    {
+      id: 'crossed_swords', name: 'Crossed Swords', desc: 'One for the fight, one for the pose.', still: true,
+      parts: [P([B(-1.6, -7.6, -4, 3.2, 3.2, 1.2, '#4a2c18', 'cloth'), B(-0.8, -6.8, -5.4, 1.6, 1.6, 0.6, '#f0c23c', 'metal')]),
+        ...[[1, '#5fe0ee', '#c9fbff'], [-1, '#ff7a4a', '#ffd0a0']].map(([s, c, l]) => P([B(-1, -10, -0.4, 2, 14, 0.8, c, 'metal', { pal: { a: c, b: l }, f: ['ab'], k: ['ba'] }), B(-0.5, -11, -0.4, 1, 1, 0.8, l, 'metal'), B(-2.4, 4, -0.6, 4.8, 1.2, 1.2, '#f0c23c', 'metal'), B(-0.6, 5.2, -0.5, 1.2, 3.4, 1, '#5a3a22', 'bark'), B(-0.9, 8.6, -0.7, 1.8, 1.4, 1.4, '#f0c23c', 'metal')], { pivot: [0, -6, s > 0 ? -3.6 : -4.8], rot: [0, 0, s * 0.8] }))],
+    },
+  );
+
+  // A four-legged animal: legs, body and a head that looks round.
+  const beast = (o) => P([
+    B(-o.w / 2, o.leg, -o.len / 2, o.w, o.h, o.len, o.c, o.m || 'fur', o.coat || null),
+    ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].flatMap(([s, f]) => { const t = o.lw || 1.6, x = at2(s, o.w / 2 - t, t), z = f > 0 ? o.len / 2 - t - 0.2 : -o.len / 2 + 0.2; return [B(x, 0.8, z, t, o.leg, t, o.lc || o.c, o.m || 'fur'), B(x - 0.05, 0, z - 0.05, t + 0.1, 0.9, t + 0.2, o.hoof || o.lc || o.c, 'plain')]; }),
+    ...(o.more || []),
+  ], { kids: [P(o.head, { pivot: [0, o.leg + o.h * (o.hy == null ? 0.7 : o.hy), o.len / 2 - (o.hz || 0.6)], anim: [swing('y', 0.22, 0.9), swing('z', 0.07, 1.6)], kids: o.headKids || [] }), ...(o.kids || [])] });
+  const E2 = { k: '#1a1512', w: '#ffffff' };
+  const wag = (boxes, pivot, rot, amp, speed) => P(boxes, { pivot, rot, anim: [swing('y', amp || 0.4, speed || 5)] });
+  PETS.push(
+    {
+      id: 'piglet', name: 'Piglet', desc: 'Follows anyone with a carrot. You have no carrot.', mount: 'ground', scale: 0.9,
+      parts: [beast({ w: 5, h: 4.4, len: 7, leg: 1.8, c: '#f2a5ae', m: 'soft', hoof: '#b0656e', head: [
+        B(-2.7, -1.6, 0, 5.4, 4.8, 4.2, '#f5afb7', 'soft', face(E2, ['-----', 'kw-wk', '-----', '-----'])), B(-1.4, -1.2, 4.2, 2.8, 1.9, 1, '#e8848f', 'soft', face({ d: '#9a4550' }, ['---', 'd-d'])),
+        ...both(s => [B(at2(s, 1.3, 1.6), 2.8, 1.4, 1.6, 1.5, 0.8, '#e8848f', 'soft')])], kids: [wag([B(-0.4, 0, -1.6, 0.8, 0.8, 1.6, '#e8848f', 'soft'), B(-0.4, 0.6, -1.6, 0.8, 1.2, 0.8, '#e8848f', 'soft')], [0, 4.6, -3.4], [0, 0, 0], 0.6, 8)] })],
+    },
+    {
+      id: 'calf', name: 'Calf', desc: 'Moos at doors until somebody opens them.', mount: 'ground', scale: 0.88,
+      parts: [beast({ w: 5, h: 4.4, len: 7.4, leg: 2.6, c: '#f3efe8', m: 'soft', hoof: '#4a3a34', coat: { pal: { b: '#5a3b2a' }, s: ['bb----bb', 'bbb---b-', '-b--bb--', '----bb--'], t: ['--bbb', '-bbbb', '-bbb-', '-----', '---b-', 'b-bb-', 'bb---'], k: ['--bb-', '--bbb', '-----', '-----'] }, head: [
+        B(-2.5, -1.4, 0, 5, 5, 4.2, '#5a3b2a', 'soft', face(E2, ['--www', '--ww-', 'kw-wk', '-www-', '-www-'].map(r => r))), B(-1.7, -1.6, 4, 3.4, 2.2, 1.2, '#f0b8a8', 'soft', face({ d: '#8a4a44' }, ['d-d', '---'])),
+        ...both(s => [B(at2(s, 2.4, 1.8), 1.8, 1, 1.8, 1.2, 0.8, '#5a3b2a', 'soft'), B(at2(s, 1.2, 0.8), 3.5, 1.2, 0.8, 1, 0.8, '#e9dcc4', 'horn')])], kids: [wag([B(-0.4, -3.4, -0.6, 0.8, 3.6, 0.8, '#f3efe8', 'soft'), B(-0.6, -4.4, -0.8, 1.2, 1.4, 1.2, '#5a3b2a', 'fur')], [0, 6.4, -3.6], [0.2, 0, 0], 0.3, 3)] })],
+    },
+    {
+      id: 'lamb', name: 'Lamb', desc: 'Softer than wool. Is wool.', mount: 'ground', scale: 0.88,
+      parts: [beast({ w: 5.6, h: 5, len: 7, leg: 2.2, c: '#f7f5f0', m: 'snow', lc: '#4a413c', more: [B(-2.2, 6.8, -2.8, 4.4, 1, 5.6, '#ffffff', 'snow')], head: [
+        B(-2, -1.6, 0, 4, 4.4, 3.6, '#4a413c', 'soft', face(E2, ['----', 'wkkw', '----', '-pp-'].map(r => r.replace(/wkkw/, 'wk-w').replace('p', '-')))), B(-2.3, 2, -0.3, 4.6, 1.8, 3, '#ffffff', 'snow'), ...both(s => [B(at2(s, 1.9, 1.8), 0.8, 0.8, 1.8, 1, 0.8, '#5c514a', 'soft')])], kids: [wag([B(-0.8, -0.8, -1.4, 1.6, 1.8, 1.6, '#ffffff', 'snow')], [0, 5.4, -3.4], [0, 0, 0], 0.5, 9)] })],
+    },
+    {
+      id: 'bunny', name: 'Bunny', desc: 'Ate your carrots. Regrets nothing.', mount: 'ground', scale: 0.85, hop: { speed: 3.2, h: 3 },
+      parts: [P([
+        B(-2.2, 0.6, -3, 4.4, 4.2, 5.2, '#c9a27a', 'fur'), B(-1.4, 0.7, 1.6, 2.8, 3, 1, '#f3e6d4', 'fur'), B(-1, 1.6, -4.2, 2, 2, 1.6, '#ffffff', 'snow'),
+        ...both(s => [B(at2(s, 1.2, 1.5), 0, -2, 1.5, 1.4, 4, '#b78e66', 'fur'), B(at2(s, 0.4, 1.2), 0, 1.6, 1.2, 1.8, 1.2, '#f3e6d4', 'fur')]),
+      ], { kids: [P([B(-2.2, -0.6, -1, 4.4, 4, 4, '#d1ab84', 'fur', face({ ...E2, p: '#ef8fa0', c: '#f3e6d4' }, ['----', 'kwwk', 'cppc', 'cccc'].map((r, i) => i === 1 ? 'k--k' : r)))], { pivot: [0, 4.4, 1.6], anim: [swing('z', 0.08, 1.7)], kids: [1, -1].map(s => P([B(-0.8, 0, -0.4, 1.6, 4.6, 0.9, '#c9a27a', 'fur', { pal: { p: '#f0b0b8' }, f: ['--', 'p-', 'p-', 'p-'] })], { pivot: [s * 1.2, 3.2, 0.2], rot: [-0.2, 0, -s * 0.18], anim: [swing('x', 0.14, 4, s)] })) })] })],
+    },
+    {
+      id: 'tortoise', name: 'Tortoise', desc: 'Will arrive shortly. Has been arriving since Tuesday.', mount: 'ground', scale: 0.95,
+      parts: [P([
+        B(-3.4, 1, -3.8, 6.8, 1.2, 7.6, '#d9c88a', 'soft'), B(-3.2, 2, -3.6, 6.4, 1.8, 7.2, '#6b7a34', 'scale', { pal: { a: '#6b7a34', b: '#94a34c', d: '#475222' }, s: ['dabbdab', 'abbdabb'], t: grid(6, 7, (x, y) => (x % 3 === 2 || y % 3 === 2) ? 'd' : 'ab'[(x + y) % 2]) }), B(-2.2, 3.8, -2.4, 4.4, 1.4, 4.8, '#7d8c3e', 'scale'),
+        ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([s, f]) => B(at2(s, 2, 1.8), 0, f > 0 ? 1.8 : -3.6, 1.8, 1.8, 1.8, '#8a9a5a', 'soft')),
+      ], { kids: [P([B(-1.4, -1, -0.6, 2.8, 2.8, 3.4, '#9aaa66', 'soft', { pal: E2, f: ['---', 'k-k', '---'], ...sides(['---', '--k', '---']) })], { pivot: [0, 2.6, 3.8], anim: [swing('y', 0.3, 0.6), swing('x', 0.14, 0.9)] })] })],
+    },
+    {
+      id: 'tree_frog', name: 'Tree Frog', desc: 'One lime green opinion, repeated all night.', mount: 'shoulder', scale: 0.85,
+      parts: [P([B(-2.4, 0.4, -2.4, 4.8, 2.6, 5, '#5cc83c', 'soft'), B(-2.2, 0.2, -2.2, 4.4, 1, 5, '#f4f0c4', 'soft'), B(-2.5, 1.2, 2.3, 5, 0.5, 0.5, '#2f7a24', 'plain'),
+        ...both(s => [B(at2(s, 1.8, 1.6), 0, -2.4, 1.6, 2, 2.8, '#48ac30', 'soft'), B(at2(s, 1.4, 1.8), 0, 1.6, 1.8, 0.6, 1.6, '#ff9a2e', 'plain'), B(at2(s, 0.7, 1.8), 2.6, 0.8, 1.8, 1.8, 1.8, '#6cd84a', 'soft', { pal: { r: '#ff4a2e', k: '#15120f' }, f: ['rr', 'kk'], s: ['rr', 'rk'] })]),
+      ], { anim: [{ t: 'pulse', amp: 0.035, speed: 3.4 }] })],
+    },
+    {
+      id: 'penguin', name: 'Penguin', desc: 'Overdressed for every occasion.', mount: 'ground', scale: 0.95,
+      parts: [P([
+        B(-2.4, 0.6, -2, 4.8, 5.4, 4.2, '#23262f', 'soft', { pal: { w: '#f7f9fb' }, f: ['-www-', 'wwwww', 'wwwww', 'wwwww', '-www-'] }), ...both(s => [B(at2(s, 0.4, 1.7), 0, -0.4, 1.7, 0.7, 3.2, '#ff9a1e', 'plain')]), B(-0.8, 0.6, -2.8, 1.6, 1, 1, '#23262f', 'soft'),
+      ], { anim: [swing('z', 0.09, 3)], kids: [
+        P([B(-2.2, 0, -2, 4.4, 3.8, 4, '#23262f', 'soft', { pal: { w: '#f7f9fb', k: '#1a1512', y: '#ffd24a' }, f: ['----', 'w--w', 'kwwk', 'wwww'], ...sides(['----', '--yy', '--y-', '----']) }), B(-0.8, 0.8, 2, 1.6, 1, 1.4, '#ff9a1e', 'plain')], { pivot: [0, 6, 0], anim: [swing('y', 0.3, 1)] }),
+        P([B(-2.3, -0.6, -2.1, 4.6, 1.2, 4.4, '#d8302a', 'cloth'), B(0.6, -3, 2.1, 1.4, 3, 0.6, '#e8453c', 'cloth')], { pivot: [0, 6.1, 0] }),
+        ...[1, -1].map(s => P([B(at2(s, 0, 0.8), -4, -1.2, 0.8, 4.2, 2.4, '#2d313c', 'soft')], { pivot: [s * 2.4, 5.4, 0], rot: [0, 0, s * 0.3], anim: [swing('z', 0.22, 6, s > 0 ? 0 : Math.PI)] }))] })],
+    },
+    {
+      id: 'hedgehog', name: 'Hedgehog', desc: 'Please admire from one block away.', mount: 'ground', scale: 0.95,
+      parts: [P([B(-2.6, 0.8, -3.4, 5.2, 4, 6, '#6b4c34', 'bark'), B(-2, 0.6, 1.8, 4, 3, 2.4, '#e8cfa8', 'soft', { pal: E2, f: ['----', 'k--k', '----'] }), B(-0.7, 0.9, 4.2, 1.4, 1.2, 1.4, '#d9b888', 'soft'), B(-0.4, 1.6, 5.4, 0.8, 0.8, 0.6, '#1a1512', 'plain'),
+        ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([s, f]) => B(at2(s, 1, 1.2), 0, f > 0 ? 1.4 : -2.6, 1.2, 1, 1.2, '#d9b888', 'soft')),
+        ...grid(5, 6, () => 'x').flatMap((r, z) => r.split('').map((_, x) => B(-2.3 + x + (z % 2) * 0.3, 4.6, -3.3 + z, 0.5, x === 0 || x === 4 ? 0.9 : 1.5, 0.5, (x + z) % 2 ? '#e3cba2' : '#4a3322', 'plain'))).filter((_, i) => i % 2 === 0),
+        ...both(s => [B(at2(s, 1.3, 1), 3.4, 2, 1, 1.2, 0.7, '#b08a5e', 'soft')])], { anim: [swing('y', 0.12, 1.2)] })],
+    },
+    {
+      id: 'duckling', name: 'Duckling', desc: 'Imprinted on you. There is no undo.', mount: 'ground', scale: 0.9,
+      parts: [P([B(-2.2, 1.4, -2.8, 4.4, 3.4, 5.4, '#ffe06a', 'fur'), B(-1, 3.4, -4, 2, 1.4, 1.6, '#f5cc48', 'fur'), ...both(s => [B(at2(s, 0.5, 0.7), 0.4, -0.4, 0.7, 1.2, 0.7, '#ff9a1e', 'plain'), B(at2(s, 0.2, 1.4), 0, -0.4, 1.4, 0.5, 1.8, '#ff9a1e', 'plain'), B(at2(s, 2.1, 0.6), 2, -1.8, 0.6, 2, 3.4, '#f5cc48', 'fur')])], { anim: [swing('z', 0.1, 6)], kids: [
+        P([B(-1.9, 0, -1.6, 3.8, 3.8, 3.6, '#ffe680', 'fur', { pal: E2, f: ['----', 'k--k', '----', '----'], ...sides(['----', '--k-', '----', '----']) }), B(-1.2, 0.8, 2, 2.4, 0.9, 1.5, '#ff9a1e', 'plain'), B(-0.3, 3.8, -0.4, 0.6, 1.2, 0.6, '#ffe680', 'fur')], { pivot: [0, 4.4, 2], anim: [swing('y', 0.35, 1.4)] })] })],
+    },
+    {
+      id: 'red_panda', name: 'Red Panda', desc: 'Stands up to look scary. Fails adorably.', mount: 'ground', scale: 0.85,
+      parts: [beast({ w: 4.4, h: 4, len: 7, leg: 1.8, c: '#b8502a', lc: '#3a221a', lw: 1.5, head: [
+        B(-2.7, -1.4, 0, 5.4, 4.4, 4, '#c85c30', 'fur', face({ ...E2, c: '#fbeede', d: '#8a3418' }, ['c---c', 'ckdkc', 'cdcdc', '-ccc-'])), B(-1.1, -1.2, 3.9, 2.2, 1.5, 1, '#fbeede', 'fur', face(E2, ['-k-', '---'])),
+        ...both(s => [B(at2(s, 1.2, 1.8), 2.6, 0.8, 1.8, 1.8, 0.9, '#fbeede', 'fur', { pal: { d: '#8a3418' }, f: ['--', 'd-'] })])],
+        kids: [TAIL(3, (i) => [B(-1.2, -1.2, -2.6, 2.4, 2.4, 1.4, '#8a3418', 'fur'), B(-1.25, -1.25, -1.3, 2.5, 2.5, 1.4, '#d8784a', 'fur')], [0, 5, -3.4], 2.5, 0.22, 0.2)] })],
+    },
+    {
+      id: 'raccoon', name: 'Raccoon', desc: 'It is not stealing if the chest was open.', mount: 'ground', scale: 0.85,
+      parts: [beast({ w: 4.6, h: 4.2, len: 6.8, leg: 1.8, c: '#8a8d94', lc: '#33353c', lw: 1.5, head: [
+        B(-2.7, -1.4, 0, 5.4, 4.4, 4, '#9a9da4', 'fur', face({ ...E2, c: '#f2f3f5', d: '#26272d' }, ['--d--', 'ccdcc', 'dwdwd', 'cc-cc'])), B(-1, -1.2, 3.9, 2, 1.5, 1.2, '#f2f3f5', 'fur', face(E2, ['-k-', '---'])),
+        ...both(s => [B(at2(s, 1.3, 1.6), 2.8, 0.8, 1.6, 1.5, 0.9, '#f2f3f5', 'fur', { pal: { d: '#33353c' }, f: ['dd', 'd-'] })])],
+        kids: [TAIL(3, (i) => [B(-1.1, -1.1, -2.6, 2.2, 2.2, 1.4, '#26272d', 'fur'), B(-1.15, -1.15, -1.3, 2.3, 2.3, 1.4, '#a5a8b0', 'fur')], [0, 5, -3.2], 2.5, 0.22, 0.2)] })],
+    },
+    {
+      id: 'koala', name: 'Koala', desc: 'Asleep. This is the awake version.', mount: 'shoulder', scale: 0.8,
+      parts: [P([B(-2.3, 0, -1.8, 4.6, 4.4, 4, '#8f959e', 'fur', { pal: { w: '#eceff2' }, f: ['-ww-', 'wwww', 'wwww', '-ww-'] }), ...both(s => [B(at2(s, 1.6, 1.4), 1.6, 1, 1.4, 1.6, 2.4, '#7f858e', 'fur'), B(at2(s, 1, 1.8), 0, 1.4, 1.8, 1.4, 1.8, '#7f858e', 'fur')])], { kids: [
+        P([B(-2.9, 0, -2, 5.8, 4.6, 4.2, '#9aa0a9', 'fur', face(E2, ['------', 'k----k', '------', '------'])), B(-0.8, 0.8, 2.1, 1.6, 2, 0.8, '#2a2c33', 'soft')], { pivot: [0, 4.2, 0.4], anim: [swing('z', 0.12, 0.9), swing('x', 0.08, 0.9)], kids: [1, -1].map(s => P([B(at2(s, -0.4, 2.8), -1.4, -0.5, 2.8, 2.8, 1, '#8f959e', 'fur', { pal: { w: '#eceff2', p: '#f0c4c8' }, f: ['---', '-p-', 'wpw'] })], { pivot: [s * 2.8, 3.8, 0], anim: [swing('z', 0.06, 3, s)] })) })] })],
+    },
+    {
+      id: 'owl', name: 'Owl', desc: 'Awake at 3 a.m. too. No judgement.', mount: 'shoulder', scale: 0.8,
+      parts: [P([B(-2.4, 0.6, -2, 4.8, 5, 4.2, '#8a6440', 'fur', { pal: { c: '#e8d2ac', d: '#a87c50' }, f: ['-cdc-', 'cdcdc', 'dcdcd', 'cdcdc', '-cdc-'] }), ...both(s => [B(at2(s, 0.5, 1.2), 0, 0.8, 1.2, 0.8, 1.6, '#e8a92c', 'plain')]), B(-1.4, 0.4, -3.2, 2.8, 2, 1.4, '#6b4a2c', 'fur')], { kids: [
+        P([B(-2.7, 0, -2.2, 5.4, 4.4, 4.4, '#96704a', 'fur', face({ k: '#1a1512', y: '#ffc62e', c: '#e8d2ac' }, ['-c-c-', 'yycyy'.replace('c', '-'), 'yk-ky', 'cc-cc'])), B(-0.5, 1, 2.2, 1, 1.4, 0.8, '#e8a92c', 'plain'), ...both(s => [B(at2(s, 1.6, 1.2), 4, 0.4, 1.2, 1.4, 1, '#6b4a2c', 'fur')])], { pivot: [0, 5.4, 0], anim: [swing('y', 0.9, 0.7)] }),
+        ...[1, -1].map(s => P([B(at2(s, 0, 0.9), -4, -2, 0.9, 4.4, 4, '#6b4a2c', 'fur')], { pivot: [s * 2.4, 5, 0], anim: [swing('z', 0.1, 2, s)] }))] })],
+    },
+    {
+      id: 'seal_pup', name: 'Seal Pup', desc: 'Shaped like a loaf. Claps like a fan.', mount: 'ground', scale: 0.95,
+      parts: [P([B(-2.4, 0, -4, 4.8, 3.6, 7, '#e9eef3', 'soft'), B(-1.6, 0.2, -6, 3.2, 2.2, 2.2, '#dfe6ec', 'soft')], { kids: [
+        P([B(-2.2, -0.6, -0.6, 4.4, 4, 3.8, '#f4f7fa', 'soft', face(E2, ['----', 'k--k', '----', '----'])), B(-1.3, -0.4, 3.1, 2.6, 1.6, 1, '#ffffff', 'soft', face(E2, ['-k-', '---']))], { pivot: [0, 2.6, 2.6], rot: [-0.12, 0, 0], anim: [swing('y', 0.25, 1), swing('x', 0.08, 1.7)] }),
+        ...[1, -1].map(s => P([B(at2(s, 0, 2.6), -0.4, -0.8, 2.6, 0.7, 1.8, '#cfd8e0', 'soft')], { pivot: [s * 2.2, 0.7, 1], anim: [swing('z', 0.28, 5, s > 0 ? 0 : Math.PI)] })),
+        ...[1, -1].map(s => P([B(-0.8, -0.3, -2.4, 1.6, 0.6, 2.4, '#cfd8e0', 'soft')], { pivot: [s * 0.8, 1, -5.8], rot: [0, -s * 0.35, 0], anim: [swing('x', 0.16, 3)] }))] })],
+    },
+    {
+      id: 'snail', name: 'Snail', desc: 'Moved in with its own house. Efficient.', mount: 'shoulder', scale: 0.85,
+      parts: [P([B(-1.3, 0, -3.6, 2.6, 1.4, 7.6, '#d9b27a', 'soft'), B(-1.2, 1, 2.6, 2.4, 2.4, 2, '#e3c08c', 'soft'), B(-1.7, 1.2, -3.4, 3.4, 5, 5, '#c4603c', 'soft', { pal: { a: '#c4603c', b: '#e88a5c', d: '#7e3420' }, ...sides(['.ddd.', 'dbaad', 'dadbd', 'dabbd', '.ddd.']), k: ['-d-', 'bdb', '-d-', 'bdb', '-d-'], t: ['-d-', 'bdb', '-d-', 'bdb', '-d-'], f: ['-d-', 'bdb', '-d-', 'bdb', '-d-'] })], { kids:
+        [1, -1].map(s => P([B(-0.3, 0, -0.3, 0.6, 2.2, 0.6, '#e3c08c', 'soft'), B(-0.5, 2, -0.5, 1, 1, 1, '#1a1512', 'plain')], { pivot: [s * 0.8, 3.2, 4], rot: [0.2, 0, -s * 0.25], anim: [swing('x', 0.18, 1.4, s)] })) })],
+    },
+    {
+      id: 'hamster', name: 'Hamster', desc: 'Both cheeks are full. Do not ask of what.', mount: 'shoulder', scale: 0.82,
+      parts: [P([B(-2.8, 0.4, -2.6, 5.6, 5, 5.2, '#e8a860', 'fur', { pal: { ...E2, c: '#fff4e4', p: '#f29aa8' }, f: ['--cc--', '-kcck-', 'cccccc', 'ccppcc', 'cccccc'] }), ...both(s => [B(at2(s, 1.4, 1.6), 2.2, 2.2, 1.6, 1.6, 0.8, '#fff4e4', 'fur'), B(at2(s, 1.3, 1.5), 5, 0.4, 1.5, 1.3, 0.8, '#d08c48', 'fur'), B(at2(s, 0.8, 1), 0, 1.6, 1, 0.6, 1.4, '#f29aa8', 'plain'), B(at2(s, 0.3, 0.9), 1.6, 2.4, 0.9, 0.9, 1, '#f29aa8', 'plain')]), B(-0.8, 1.6, 3, 1.6, 1.6, 0.7, '#3a3029', 'horn')], { anim: [{ t: 'pulse', amp: 0.03, speed: 7 }] })],
+    },
+    {
+      id: 'fawn', name: 'Fawn', desc: 'Four legs and no idea how any of them work.', mount: 'ground', scale: 0.85,
+      parts: [beast({ w: 3.8, h: 3.8, len: 6.4, leg: 3.8, lw: 1.1, c: '#b87a48', hoof: '#3a2a20', coat: { pal: { w: '#fbeede' }, s: ['-w--w-w', '--w-w--', '-------'], t: ['----', 'w--w', '-ww-', 'w--w', '-ww-', '----'] }, hy: 1.1, head: [
+        B(-1.9, -0.6, -0.4, 3.8, 3.8, 3.4, '#c48854', 'fur', face(E2, ['----', 'k--k', '----', '-ww-'].map(r => r))), B(-0.9, -0.4, 3, 1.8, 1.5, 1.6, '#e3b888', 'fur', face(E2, ['-k-', '---'])), B(-1.2, -2.2, -0.6, 2.4, 2, 2, '#b87a48', 'fur')],
+        headKids: [1, -1].map(s => P([B(at2(s, 0, 2.6), -0.6, -0.4, 2.6, 1.4, 0.8, '#b87a48', 'fur', { pal: { p: '#f0c4b0' }, f: ['---', 'pp-'] })], { pivot: [s * 1.7, 2.6, 0.8], rot: [0, 0, s * 0.35], anim: [swing('z', 0.14, 3, s)] })), kids: [wag([B(-0.7, 0, -1.2, 1.4, 1.6, 1.4, '#fbeede', 'fur')], [0, 6.4, -3], [0, 0, 0], 0.5, 9)] })],
+    },
+    {
+      id: 'tiny_dino', name: 'Tiny Dino', desc: 'Sixty five million years late and still hungry.', mount: 'ground', scale: 0.85,
+      parts: [P([B(-1.9, 3, -2.6, 3.8, 4, 5, '#3fae7a', 'scale'), B(-1.3, 3, 1.8, 2.6, 3.4, 0.9, '#e6f2b8', 'soft'), ...both(s => [B(at2(s, 0.7, 1.7), 1, -1.6, 1.7, 3, 2.4, '#349668', 'scale'), B(at2(s, 0.7, 1.8), 0, -1, 1.8, 1, 2.8, '#349668', 'scale'), B(at2(s, 1, 0.8), 4.4, 2, 0.8, 0.8, 1.8, '#349668', 'scale')]), ...[-2, 0].map(z => B(-0.4, 7, z, 0.8, 1.2, 1.2, '#ff8a4a', 'plain'))], { kids: [
+        P([B(-2.3, 0, -1.4, 4.6, 4, 4.6, '#48bc86', 'scale', { pal: { ...E2, d: '#1f6b48' }, f: ['----', '-d-d', '----', '----'].map(() => '----'), ...sides(['----', '--kw', '----', 'dddd'].map((r, i) => i === 1 ? '-wk-' : r)) }), B(-1.9, -0.6, -0.6, 3.8, 0.8, 3.6, '#e6f2b8', 'soft'), B(-2, 0.7, 3.1, 4, 2, 1.4, '#48bc86', 'scale', face({ k: '#1f6b48' }, ['k--k', '----'])), ...[-1.6, 0.6].map(x => B(x, 0, 3.5, 0.9, 0.9, 0.7, '#ffffff', 'plain')), B(-0.4, 4, -0.6, 0.8, 1.2, 1.2, '#ff8a4a', 'plain')], { pivot: [0, 6.4, 1.4], anim: [swing('y', 0.24, 1.1), swing('x', 0.08, 2)] }),
+        TAIL(3, (i) => [B(-1.3 + i * 0.3, -1.2 + i * 0.3, -2.4, 2.6 - i * 0.6, 2.4 - i * 0.6, 2.6, '#3fae7a', 'scale'), B(-0.3, 1.1 - i * 0.3, -1.6, 0.6, 0.9, 0.9, '#ff8a4a', 'plain')], [0, 4.8, -2.4], 2.2, 0.2, 0.06)] })],
+    },
+    {
+      id: 'little_ghost', name: 'Little Ghost', desc: 'Says boo. Apologises straight after.', mount: 'float', scale: 0.9, offset: [13.5, 6, 0],
+      parts: [P([B(-2.6, -2, -2.4, 5.2, 6, 4.8, '#f2f6ff', 'glow', { pal: { k: '#2a2c44', p: '#ffb0c8' }, f: ['-----', '-k-k-', '-k-k-', 'p-k-p', '-----', '-----'] })], { alpha: 0.88, anim: [bob(0.9, 2)], kids: [
+        ...[-2, 0, 2].map((x, i) => P([B(x - 0.7, -1.8, -2.2, 1.4, 2, 4.4, '#e3eaff', 'glow')], { pivot: [0, -1.9, 0], anim: [swing('x', 0.16, 4, i * 1.4)] })), ...[1, -1].map(s => P([B(at2(s, 0, 1.8), -0.7, -0.7, 1.8, 1.4, 1.4, '#f2f6ff', 'glow')], { pivot: [s * 2.5, 0.6, 0.8], anim: [swing('z', 0.4, 4, s)] }))] })],
+      particles: [{ type: 'end_rod', rate: 1, pts: [[0, -4, 0], [3, 2, 0]] }],
+    },
+    {
+      id: 'helper_bot', name: 'Helper Bot', desc: 'Beeps with confidence. Helps with nothing.', mount: 'float', scale: 0.85, offset: [13.5, 5.5, 0],
+      parts: [P([B(-2.2, -4.4, -1.6, 4.4, 3.6, 3.4, '#c9d2dc', 'metal'), B(-1, -3.6, 1.7, 2, 1.4, 0.4, '#5cff8a', 'glow'), B(-1.4, -5.4, -1.1, 2.8, 1, 2.4, '#5a6270', 'metal')], { anim: [bob(0.7, 2.2)], kids: [
+        P([B(-3, 0, -2.2, 6, 4.4, 4.6, '#e3eaf0', 'metal', face({ k: '#1b2430', c: '#4de0ff' }, ['kkkkkk', 'kckkck', 'kckkck', 'kkcckk'])), B(-3.6, 1.2, -0.8, 0.8, 1.8, 1.8, '#ff9a2e', 'metal'), B(2.8, 1.2, -0.8, 0.8, 1.8, 1.8, '#ff9a2e', 'metal'), B(-0.3, 4.4, -0.3, 0.6, 1.8, 0.6, '#5a6270', 'metal')], { pivot: [0, -0.6, 0], anim: [swing('y', 0.35, 1.2), swing('z', 0.08, 1.9)], kids: [P([B(-0.7, -0.7, -0.7, 1.4, 1.4, 1.4, '#ff4d4d', 'glow')], { pivot: [0, 6.6, 0], anim: [{ t: 'blink', on: 0.7, period: 1.2 }] })] }),
+        ...[1, -1].map(s => P([B(at2(s, 0, 1), -2.6, -0.5, 1, 3, 1, '#8a94a2', 'metal'), B(at2(s, -0.2, 1.4), -3.8, -0.7, 1.4, 1.3, 1.4, '#ff9a2e', 'metal')], { pivot: [s * 2.3, -1.2, 0], anim: [swing('x', 0.4, 2.2, s)] })),
+        P([B(-0.9, -2.2, -0.9, 1.8, 2.2, 1.8, '#4de0ff', 'flame', { pal: { w: '#e6fcff', c: '#4de0ff' }, s: ['ww', 'c.'], f: ['ww', 'c.'], k: ['ww', '.c'] })], { pivot: [0, -5.4, 0], anim: [{ t: 'pulse', amp: 0.25, speed: 15 }] })] })],
+    },
+    {
+      id: 'cactus_buddy', name: 'Cactus Buddy', desc: 'Free hugs. Nobody has asked twice.', mount: 'ground', scale: 0.9,
+      parts: [P([B(-2.4, 0, -2.4, 4.8, 2.6, 4.8, '#c4693c', 'soft'), B(-2.8, 2.2, -2.8, 5.6, 1.2, 5.6, '#d87c4c', 'soft')], { kids: [P([B(-1.9, 0, -1.9, 3.8, 7, 3.8, '#4a9a3c', 'pumpkin', { pal: { ...E2, p: '#ff9ab0', a: '#4a9a3c' }, f: ['----', '----', 'k--k', 'pkkp', '----', '----', '----'] }), B(-1, 7, -1, 2, 1.2, 2, '#ff7ab8', 'blossom')], { pivot: [0, 3.2, 0], anim: [swing('z', 0.12, 2.4), swing('x', 0.05, 1.7)], kids:
+        [1, -1].map(s => P([B(at2(s, 0, 2.2), -0.7, -0.7, 2.2, 1.4, 1.4, '#4a9a3c', 'soft'), B(at2(s, 1.2, 1.4), 0.4, -0.7, 1.4, 2.4, 1.4, '#58ac48', 'soft')], { pivot: [s * 1.8, 3 + s * 0.6, 0], anim: [swing('z', 0.18, 2.4, s)] })) })] })],
+    },
+    {
+      id: 'snow_sprite', name: 'Snow Sprite', desc: 'The flake that refused to land.', mount: 'float', scale: 0.9, offset: [13.5, 6, 0],
+      parts: [P([B(-2.2, -2.2, -2.2, 4.4, 4.4, 4.4, '#dff5ff', 'snow', face({ k: '#1c4a7a', p: '#ffb8d0' }, ['----', 'k--k', 'p--p', '----']))], { anim: [bob(0.8, 2.1), swing('y', 0.2, 1)], kids: [
+        P([0, 1, 2, 3, 4, 5].map(i => 0).slice(0, 0), { pivot: [0, 0, -1.4], anim: [spin(0.6, 'z')], kids: Array.from({ length: 6 }, (_, i) => P([B(-0.5, 2.4, -0.5, 1, 4.2, 1, '#8fdcff', 'crystal'), B(-1.5, 4.2, -0.5, 3, 1, 1, '#bfeaff', 'crystal'), B(-0.4, 6.4, -0.4, 0.8, 1, 0.8, '#ffffff', 'crystal')], { rot: [0, 0, i / 6 * TAU] })) })] })],
+      particles: [{ type: 'snowflake', rate: 5, pts: [[0, 0, 0], [4, 3, 0], [-4, -3, 0]] }],
+    },
+    {
+      id: 'star_friend', name: 'Fallen Star', desc: 'Wished on once. Decided to stay and check.', mount: 'orbit', scale: 0.7, offset: [15, 13],
+      parts: [P([B(-2, -2, -1, 4, 4, 2, '#ffd84a', 'glow', { pal: { k: '#5a3a10', p: '#ff9a7a' }, r: ['--', '--', '--', '--'], f: ['----', 'k--k', 'p--p', '----'] }), ...[0, 1, 2, 3, 4].map(() => 0).slice(0, 0)], { rot: [0, -1.57, 0], anim: [swing('z', 0.3, 2.2)], kids: Array.from({ length: 5 }, (_, i) => P([B(-1.3, 1.4, -0.8, 2.6, 1.6, 1.6, '#ffd84a', 'glow'), B(-0.7, 3, -0.7, 1.4, 1.5, 1.4, '#ffec9a', 'glow')], { rot: [0, 0, i / 5 * TAU] })) })],
+      particles: [{ type: 'end_rod', rate: 5, pts: [[0, 0, 0], [-2, 0, 0]] }],
+    },
+  );
+
+  // Rows typed as the left half of a 20 wide cape.
+  CAPES.push(
+    { id: 'cape_watermelon', name: 'Watermelon', desc: 'Seeds included. Spit responsibly.',
+      bg: (x, y) => { const d = Math.hypot((x - 9.5) * 1.05, y + 6); if (d > 34) return (x >> 1) % 2 ? '#2f7d2e' : '#4fae42'; if (d > 31.5) return '#eaf7c8'; const s = (x % 6 === 2 && y % 7 === 4) || (x % 6 === 5 && y % 7 === 1); return s ? '#26120f' : lit('#f2455a', FOLD[x] * 0.035 - y * 0.004); }, pal: {}, art: [] },
+    { id: 'cape_pirate', name: 'Black Flag', desc: 'Raised it once. Lost two boats.',
+      bg: cloth(['#1b1a20', '#23222a', '#141318'], '#4a4854'), pal: { w: '#f1ece0', a: '#cfc7b4', k: '#0c0b10', r: '#c22a30' }, at: [2, 6],
+      art: half(['...wwwww', '..wwwwww', '.wwwwwww', '.rrrrrrr', '.wwwwwww', '.wkkkwww', '.wkkkwww', '.akkkwwk', '..wwwwwk', '...wwwww', '...wkwkw', '...akaka', 'ww......', 'wwww....', '..wwww..', '....wwww', '....wwww', '..wwww..', 'wwww....', 'ww......']) },
+    { id: 'cape_xmas', name: 'Winter Tree', desc: 'Lights on a cape. The cable is very long.',
+      bg: (x, y) => { if (y > 26) return y === 27 ? '#dcefff' : '#ffffff'; if (x > 8 && x < 11 && y > 23) return '#6b4526'; if (pine(x, y, 9.5, 6, 23)) { const l = (x * 7 + y * 5) % 17; return l === 0 ? '#ff5a4a' : l === 6 ? '#ffd84a' : l === 11 ? '#5ac8ff' : (y - 6) % 4 === 3 ? '#1f6b34' : '#2f8f48'; } if (dist(x, y, 10, 5) < 1.9) return '#ffe45a'; return hash(x, y, 201) < 0.05 ? '#ffffff' : steps(['#0f1c48', '#1c3a7a', '#3a6ab0'], 6)(x, y); }, pal: {}, art: [] },
+    { id: 'cape_lava', name: 'Lava Flow', desc: 'Do not lean on anything wooden.',
+      bg: (x, y) => { const v = Math.sin(x * 0.7 + Math.sin(y * 0.4) * 2) + Math.sin(y * 0.5 + x * 0.25); return v > 1.15 ? '#fff0a0' : v > 0.65 ? '#ffb02e' : v > 0.2 ? '#f2681a' : v > -0.1 ? '#8a2412' : hash(x, y, 211) > 0.8 ? '#3a3038' : '#241d24'; }, pal: {}, art: [] },
+    { id: 'cape_checker', name: 'Race Flag', desc: 'You won. Nobody else was racing.',
+      bg: (x, y) => { const c = ((x >> 2) + (y >> 2)) % 2; return lit(c ? '#f4f5f7' : '#1c1d24', FOLD[x] * 0.045); }, pal: {}, art: [] },
+    { id: 'cape_music', name: 'Encore', desc: 'Always one note ahead of the beat.',
+      bg: cloth(['#2a1450', '#5a1f8a', '#c23a9a'], '#ff9ae0'), pal: { w: '#ffffff', c: '#7df0ff', k: '#1a0a30' }, at: [3, 7],
+      art: ['....kkkkkkkkk.', '....kwwwwwwwk.', '....kwwwwwwwk.', '....kwkkkkkwk.', '....kwk...kwk.', '....kwk...kwk.', '....kwk...kwk.', '....kwk...kwk.', '....kwk...kwk.', '.kkkkwk.kkkwk.', 'kcccwwkkcccwk.', 'kccccwkkccccwk', 'kccccwkkccccwk', '.kccck..kccck.', '..kkk....kkk..'] },
+    { id: 'cape_ribs', name: 'Bare Bones', desc: 'Nothing to hide. Literally.',
+      bg: cloth(['#16161c', '#22222b', '#16161c'], '#3a3a48'), pal: { w: '#efece2', a: '#bcb7a6' }, at: [2, 4],
+      art: half(['.......w', '..wwwwww', '.wwaaaaw', '.wa....w', '..wwwwww', '.wwaaaaw', '.wa....w', '..wwwwww', '.wwaaaaw', '.wa....w', '...wwwww', '..wwaaaw', '..wa...w', '.......w', '.......a', '.......w', '.......a', '..www..w', '.wwwwwww', '.wwawwww', '.wwa.aww', '..ww..ww', '...ww.aa']) },
+    { id: 'cape_whale', name: 'Whale Song', desc: 'Big, calm and slightly off key.',
+      bg: (x, y) => { const s = 9 + Math.round(Math.sin(x * 0.65)); if (y < s) return dist(x, y, 15, 4) < 2.4 ? '#fff4c0' : steps(['#ffb98a', '#ff8f9a', '#c86aa8'], 6)(x, y * 3); if (y === s) return '#d6f4ff'; return hash(x, y, 231) < 0.02 ? '#9fe4ff' : steps(['#1f7fb8', '#145a94', '#0b2f5c'], 6)(x, y); }, pal: { b: '#3a5f8f', d: '#274468', w: '#e9f2f8', k: '#0d1522', a: '#a9c4d8' }, at: [2, 13],
+      art: ['bb..........bb..', '.bbb......bbb...', '..bbbb..bbbb....', '....bbbbbb......', '.....bbbb.......', '.....bbbb.......', '....bbbbbbbb....', '...bbbbbbbbbbb..', '..dbbbbbbbbbbbb.', '..dbbbbbbbbbkbb.', '..ddbbbbbbbbbbbb', '...dwwwwwwwwwwww', '....awawawawaww.', '......aaaaaa....'] },
+    { id: 'cape_mountain', name: 'Summit', desc: 'The view is great. The way down is quicker.',
+      bg: (x, y) => { const a = 8 + Math.abs(x - 7) * 1.5, b = 14 + Math.abs(x - 15) * 1.3; if (y >= 26) return pine(x, y + 0, (Math.floor(x / 4) * 4) + 2, 24, 31) || y > 29 ? '#0f2a2a' : '#1a4038'; if (pine(x, y, 3, 20, 27) || pine(x, y, 17, 21, 27)) return '#0f2a2a'; if (y >= a) return y < a + 4 + (x % 3) ? (x < 7 ? '#ffffff' : '#cfe0f2') : x < 7 ? '#6a7a9a' : '#4a5878'; if (y >= b) return y < b + 2 + (x % 2) ? '#e3edf8' : '#5a688a'; return dist(x, y, 15, 5) < 2.6 ? '#fff2b0' : steps(['#5a78d8', '#9a9ae8', '#ffc0b0'], 6)(x, y * 1.4); }, pal: {}, art: [] },
+    { id: 'cape_wave', name: 'Big Wave', desc: 'Hold your breath. And your items.',
+      bg: (x, y) => { const c = 13 + Math.round(6 * Math.sin(x * 0.28 + 2.4)); if (y < c) return dist(x, y, 14, 7) < 3 ? '#ff7a5a' : '#ffeccc'; const k = y - c; return k < 2 ? '#ffffff' : k < 3 ? '#bfe6f5' : ((k + Math.round(Math.sin(x * 0.6) * 1.5)) % 5 === 0) ? '#8fd0ea' : steps(['#2f8fc4', '#1a5f9a', '#0e3566'], 6)(x, y); }, pal: {}, art: [] },
+    { id: 'cape_clover', name: 'Lucky', desc: 'Four leaves. Zero rare drops.',
+      bg: cloth(['#0f4a2a', '#1a6b3a', '#0f4a2a'], '#ffd84a'), pal: { k: '#08281a', g: '#4fd06a', l: '#9af0a0', d: '#2a9a48' }, at: [3, 7],
+      art: ['...kkk..kkk...', '..kllgkkllgk..', '.klgggkklgggk.', '.kgggggggggdk.', '.kggggddggggk.', '..kkggddggkk..', '..kkggddggkk..', '.klgggddggggk.', '.klgggggggggk.', '.kggggkkggggk.', '..kggdkkggdk..', '...kkkddkkk...', '......kdk.....', '......kddk....', '.......kddk...', '........kkk...'] },
+    { id: 'cape_retro', name: 'Retro Sun', desc: 'From a future that was cancelled in 1986.',
+      bg: (x, y) => { if (y > 19) { const g = y === 20 || y === 22 || y === 25 || y === 29 || Math.abs((x - 9.5) / (y - 16)) % 0.42 < 0.09; return g ? '#ff5ad6' : '#1a0a3a'; } const d = dist(x, y, 10, 12); if (d < 7.4) return y > 10 && y % 3 === 0 ? '#2a0f55' : y < 8 ? '#ffe45a' : y < 12 ? '#ffa04a' : y < 16 ? '#ff5f7a' : '#e0389a'; return hash(x, y, 241) < 0.05 ? '#ffffff' : steps(['#12082e', '#2a0f55', '#5a1a7a'], 6)(x, y * 1.5); }, pal: {}, art: [] },
   );
 
 

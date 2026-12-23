@@ -65,7 +65,7 @@ public final class CosmeticRenderer {
         // An elytra is worn in the same place, and it has to be seen.
         if (wings != null && wings.slot.equals("wings") && !p.isSleeping() && !p.getItemBySlot(EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.ELYTRA)) {
             winged = true;
-            float fold = fold(p);
+            float fold = wings.still ? 0f : fold(p);          // a backpack stays where it is
             Matrix4f base = new Matrix4f().translate(0f, -2f, -2f - fold * 5f).rotateX(fold * 0.7f).translate(0f, 2f, 2f).mul(place(wings, t));
             anchor.at('b', () -> model(wings, base, t, light, sink, fold));
         }

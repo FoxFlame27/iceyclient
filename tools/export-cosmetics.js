@@ -22,7 +22,7 @@ const items = window.COSMETICS.items.filter(i => i.slot !== 'cape').map(i => {
   const b = window.COSMETICS.bake(i);
   fs.writeFileSync(path.join(texDir, i.id + '.png'), png(b.w, b.h, b.px));
   return {
-    id: i.id, slot: i.slot, mount: i.mount, offset: i.offset, scale: i.scale, hop: i.hop, tw: b.w, th: b.h, particles: i.particles || [],
+    id: i.id, slot: i.slot, mount: i.mount, offset: i.offset, scale: i.scale, hop: i.hop, still: i.still, tw: b.w, th: b.h, particles: i.particles || [],
     parts: b.parts.map(p => ({ parent: p.parent, pivot: p.pivot.map(r), rot: p.rot.map(r), alpha: p.alpha, anim: p.anim.map(a => ({ ...a, phase: r(a.phase || 0) })),
       boxes: p.boxes.map(x => ({ p: x.p.map(r), g: x.glow ? 1 : 0, uv: x.uv })) })),
   };
