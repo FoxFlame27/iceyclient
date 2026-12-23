@@ -65,8 +65,9 @@ public final class CosmeticRenderer {
         // An elytra is worn in the same place, and it has to be seen.
         if (wings != null && wings.slot.equals("wings") && !p.isSleeping() && !p.getItemBySlot(EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.ELYTRA)) {
             winged = true;
-            float fold = wings.still ? 0f : fold(p);          // a backpack stays where it is
-            Matrix4f base = new Matrix4f().translate(0f, -2f, -2f - fold * 5f).rotateX(fold * 0.7f).translate(0f, 2f, 2f).mul(place(wings, t));
+            float fold = fold(p);
+            // A backpack stays where it is; a sword slung over it leans (Part.lean).
+            Matrix4f base = wings.still ? place(wings, t) : lean(fold).mul(place(wings, t));
             anchor.at('b', () -> model(wings, base, t, light, sink, fold));
         }
         CosmeticModels.Model pet = CosmeticModels.get(w.pet);
@@ -89,6 +90,9 @@ public final class CosmeticRenderer {
         f[1] = now;
         return f[0] += (want - f[0]) * (1f - (float) Math.exp(-dt * 9f));
     }
+
+    /** Back and away from the arms and legs. */
+    private static Matrix4f lean(float fold) { return new Matrix4f().translate(0f, -2f, -2f - fold * 5f).rotateX(fold * 0.7f).translate(0f, 2f, 2f); }
 
     /** Where a pet is, measured from the neck in skin pixels. */
     public static Matrix4f place(CosmeticModels.Model m, float t) {
@@ -123,9 +127,11 @@ public final class CosmeticRenderer {
     public static Matrix4f[] pose(CosmeticModels.Model m, Matrix4f base, float t, float fold) {
         Matrix4f[] out = new Matrix4f[m.parts.length];
         float[] r = new float[3];
+        Matrix4f leaned = m.still && fold > 0f ? lean(fold).mul(base) : base;
+        if (m.still) fold = 0f;
         for (int i = 0; i < out.length; i++) {
             CosmeticModels.Part p = m.parts[i];
-            Matrix4f parent = p.parent < 0 ? base : out[p.parent];
+            Matrix4f parent = p.parent < 0 ? (p.lean ? leaned : base) : out[p.parent];
             if (parent == null) continue;
             r[0] = p.rot[0]; r[1] = p.rot[1]; r[2] = p.rot[2];
             if (p.parent < 0 && fold > 0f) r[1] += Math.signum(p.pivot[0]) * fold;

@@ -28,6 +28,8 @@ public final class CosmeticModels {
         public int parent;
         public float[] pivot, rot;
         public float alpha = -1f;
+        /** Hangs loose on something `still`: leans away from the legs while the player runs. */
+        public boolean lean;
         public Anim[] anim;
         public Box[] boxes;
     }
@@ -113,6 +115,7 @@ public final class CosmeticModels {
             p.pivot = vec(po.get("pivot"));
             p.rot = vec(po.get("rot"));
             p.alpha = f(po, "alpha", -1f);
+            p.lean = po.has("lean") && po.get("lean").getAsBoolean();
             if (p.alpha >= 0f) m.seeThrough = true;
             JsonArray an = po.getAsJsonArray("anim");
             p.anim = new Anim[an.size()];

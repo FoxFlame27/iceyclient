@@ -5,11 +5,9 @@ import com.iceymod.IceyMod;
 import com.iceymod.MenuPrefs;
 import com.iceymod.compat.Gfx;
 import com.iceymod.compat.IceyScreen;
-import com.iceymod.compat.MC;
 import com.iceymod.hud.HudManager;
 import com.iceymod.hud.HudModule;
 import com.iceymod.hud.ModuleInfo;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -68,11 +66,6 @@ public class CardMenuScreen extends ModulesScreen {
         sidebar(g, accent, in, on, all);
         header(g, accent, in, on, all, delta);
         grid(g, accent, t, on, all);
-    }
-
-    private void go(Screen next) {
-        HudManager.save();
-        MC.setScreen(minecraft, next);
     }
 
     // ── Sidebar ──────────────────────────────────────────────────────────

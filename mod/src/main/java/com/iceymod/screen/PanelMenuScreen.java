@@ -1,7 +1,6 @@
 package com.iceymod.screen;
 
 import com.iceymod.Branding;
-import com.iceymod.MenuPrefs;
 import com.iceymod.compat.Gfx;
 import com.iceymod.compat.MC;
 import com.iceymod.hud.HudManager;
@@ -13,7 +12,6 @@ import com.iceymod.hud.settings.DoubleSetting;
 import com.iceymod.hud.settings.EnumSetting;
 import com.iceymod.hud.settings.IntSetting;
 import com.iceymod.hud.settings.Setting;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -24,8 +22,9 @@ import java.util.Set;
 
 /**
  * The Y menu in its "Panels" style: one glass column per group, with the
- * modules as rows (click to switch) and their settings unfolding in place
- * on a right click or a click on the arrow.
+ * modules as plain rows: coloured with a tick when on, quiet when off.
+ * Click to switch; a right click, or the arrow that shows under the
+ * mouse, unfolds the settings in place.
  */
 public class PanelMenuScreen extends ModulesScreen {
 
@@ -47,7 +46,7 @@ public class PanelMenuScreen extends ModulesScreen {
             "nohurtcam", "nobob", "nofovchange", "antiafk", "safewalk", "parkour", "automaceswap", "autototem", "autodrop", "autobreak");
 
     private static final Group[] GROUPS = Group.values();
-    private static final int GAP = 8, HEAD_H = 34, PAD = 6, ROW_H = 23, ROW_GAP = 3, TOP = 58;
+    private static final int GAP = 10, HEAD_H = 38, PAD = 7, ROW_H = 24, ROW_GAP = 2, TOP = 58;
 
     // Kept between openings so the menu comes back the way it was left.
     private static final float[] scrollTo = new float[GROUPS.length];
@@ -77,17 +76,12 @@ public class PanelMenuScreen extends ModulesScreen {
     @Override
     protected void searched() { Arrays.fill(scrollTo, 0); }
 
-    private void go(Screen next) {
-        HudManager.save();
-        MC.setScreen(minecraft, next);
-    }
-
     @Override
     protected void draw(Gfx g, int accent, float t, float delta) {
         float in = outCubic(span(t, 0f, 0.22f));
         topBar(g, accent, in, delta);
         panels(g, accent, t);
-        footer(g, accent, in);
+        footer(g, 4, accent, in);
         if (!down && dragging != null) { dragging = null; HudManager.save(); }
         if (dragging != null) tooltip = null;
     }
@@ -131,25 +125,26 @@ public class PanelMenuScreen extends ModulesScreen {
         for (HudModule m : modules) contentH += ROW_H + ROW_GAP + (expanded.contains(m.getId()) ? settingsH(m) + ROW_GAP : 0);
         contentH = modules.isEmpty() ? ROW_H : contentH - ROW_GAP;
         float viewH = Math.min(contentH, Math.max(ROW_H, room - HEAD_H - PAD));
-        float h = HEAD_H + viewH + PAD;
+        float h = Math.max(HEAD_H + ROW_H + PAD, room);   // all columns end on one line
         panelH[i] = h;
         maxScroll[i] = Math.max(0, contentH - viewH);
         scrollTo[i] = Math.max(0, Math.min(scrollTo[i], maxScroll[i]));
         scroll[i] += (scrollTo[i] - scroll[i]) * (1f - (float) Math.exp(-dt * 18f));
         if (Math.abs(scrollTo[i] - scroll[i]) < 0.3f) scroll[i] = scrollTo[i];
 
-        rect(g, x, top, panelW, h, 10, a(0x66070D1C, in));
-        rect(g, x, top, panelW, h, 10, a(0x12FFFFFF, in));
-        icon(g, CardMenuScreen.GROUP_ICONS[i], x + 18, top + HEAD_H / 2f, 14, a(Glass.lighten(accent, 0.25f), in));
+        rect(g, x, top, panelW, h, 10, a(PANEL, in));
+        ring(g, x, top, panelW, h, 10, a(0x17FFFFFF, in));
+        g.fill(Math.round(x + 12), Math.round(top + HEAD_H - 5), Math.round(x + panelW - 12), Math.round(top + HEAD_H - 4), a(0x17FFFFFF, in));
+        icon(g, CardMenuScreen.GROUP_ICONS[i], x + 18, top + 17, 14, a(Glass.lighten(accent, 0.25f), in));
         float tx = x + (iconsUsable() ? 31 : 12);
-        String title = fit("§l" + GROUPS[i].title, panelW - (tx - x) - 10, 1f), count = on + "/" + all;
-        text(g, title, tx, top + HEAD_H / 2f - 4, 1f, a(0xFFFFFFFF, in));
-        if (tx + textW(title, 1f) + textW(count, 1f) + 18 < x + panelW) textR(g, count, x + panelW - 12, top + HEAD_H / 2f - 4, 1f, a(MUTED, in));
+        String title = fit("§l" + GROUPS[i].title, panelW - (tx - x) - 10, 1f), count = on + " on";
+        text(g, title, tx, top + 17 - 4, 1f, a(0xFFFFFFFF, in));
+        if (tx + textW(title, 1f) + textW(count, 1f) + 18 < x + panelW) textR(g, count, x + panelW - 12, top + 17 - 4, 1f, a(MUTED, in));
 
         float cx = x + PAD, cw = panelW - 2 * PAD, cy = top + HEAD_H;
         if (modules.isEmpty()) { textC(g, "Nothing here", x + panelW / 2f, cy + 7, 1f, a(MUTED, in)); return; }
         boolean inView = over(cx, cy, cw, viewH);
-        g.enableScissor(Math.round(cx), Math.round(cy), Math.round(cx + cw), Math.round(cy + viewH));
+        g.enableScissor(Math.round(cx) - 3, Math.round(cy), Math.round(cx + cw) + 3, Math.round(cy + viewH));
         try {
             float y = cy - scroll[i];
             for (HudModule m : modules) {
@@ -163,33 +158,44 @@ public class PanelMenuScreen extends ModulesScreen {
         } finally {
             g.disableScissor();
         }
-        if (maxScroll[i] > 0) {
+        // More above or below: the rows fade out there, and the bar shows only under the mouse.
+        for (int k = 0; k < 9; k++) {
+            float f = 1f - k / 9f;
+            int l = Math.round(cx), rr = Math.round(cx + cw), y0 = Math.round(cy) + k * 2, y1 = Math.round(cy + viewH) - k * 2;
+            float up = clamp01(scroll[i] / 12f), low = clamp01((maxScroll[i] - scroll[i]) / 12f);
+            if (up > 0.02f) g.fill(l, y0, rr, y0 + 2, a(PANEL, f * up * in));
+            if (low > 0.02f) g.fill(l, y1 - 2, rr, y1, a(PANEL, f * low * in));
+        }
+        float sv = ease("scroll" + i, maxScroll[i] > 0 && over(x, top, panelW, h), 12f);
+        if (sv > 0.02f && maxScroll[i] > 0) {
             float bar = Math.max(18, viewH * viewH / contentH);
-            rect(g, x + panelW - 4, cy + (viewH - bar) * scroll[i] / maxScroll[i], 2, bar, 1, a(0x73FFFFFF, in));
+            rect(g, x + panelW - 5, cy + (viewH - bar) * scroll[i] / maxScroll[i], 3, bar, 1, a(0x59FFFFFF, sv * in));
         }
     }
 
     private void row(Gfx g, HudModule m, Group group, float x, float y, float w, boolean inView, int accent, float in) {
         boolean hover = inView && over(x, y, w, ROW_H), open = expanded.contains(m.getId());
         float hv = ease("row" + m.getId(), hover, 16f), k = ease("on" + m.getId(), m.isEnabled(), 14f);
-        rect(g, x, y, w, ROW_H, 7, a(0xFFFFFFFF, (0.05f + 0.08f * hv) * in));
-        if (k > 0.02f) rect(g, x, y, w, ROW_H, 7, a(0xFF000000 | accent, 0.20f * k * in));
+        if (hv > 0.02f) rect(g, x, y, w, ROW_H, 7, a(0xFFFFFFFF, 0.07f * hv * in));
+        if (k > 0.02f) rect(g, x, y, w, ROW_H, 7, a(0xFF000000 | accent, 0.17f * k * in));
 
-        float left = x + 9, right = x + w - 7 - 22, mid = y + ROW_H / 2f;
-        knob(g, right, mid - 6, 22, 12, k, accent, in);
-        // The arrow to the settings takes its room only while it shows.
+        int bright = Glass.lighten(accent, 0.25f);
+        float left = x + 9, right = x + w - 8, mid = y + ROW_H / 2f;
+        // On: a tick. Under the mouse, or unfolded: the arrow to the settings, left of it.
+        if (k > 0.02f) { icon(g, Icons.CHECK, right - 6, mid, 12, a(bright, k * in)); }
         boolean arrow = false;
         if (hover || open) {
-            right -= 17;
-            arrow = hover && over(right, y, 16, ROW_H);
-            icon(g, open ? Icons.CHEVRON_DOWN : Icons.CHEVRON, right + 7, mid, 12, a(arrow ? 0xFFFFFFFF : MUTED, in));
-        }
-        if (w > 135 && iconsUsable()) {
-            icon(g, Icons.of(m.getId()), left + 6, mid, 12, a(mix(mix(MUTED, 0xFFFFFFFF, hv), Glass.lighten(accent, 0.45f), k), in));
-            left += 18;
+            // Always in the same place, so it does not slide away when the tick comes or goes.
+            right -= 34;
+            arrow = hover && over(right - 2, y, 21, ROW_H);
+            icon(g, open ? Icons.CHEVRON_DOWN : Icons.CHEVRON, right + 10, mid, 12, a(arrow ? 0xFFFFFFFF : MUTED, in));
+        } else if (m.isEnabled()) right -= 14;
+        if (w > 120 && iconsUsable()) {
+            icon(g, Icons.of(m.getId()), left + 6, mid, 13, a(mix(mix(0xFF7D8AA3, 0xFFFFFFFF, hv), bright, k), in));
+            left += 20;
         }
         String label = labelOf(m, group), shown = fit(label, right - 4 - left, 1f);
-        text(g, shown, left, mid - 4, 1f, a(mix(mix(0xFFC3CDDD, 0xFFFFFFFF, hv), 0xFFFFFFFF, k), in));
+        text(g, shown, left, mid - 4, 1f, a(mix(mix(0xFFA6B2C6, 0xFFFFFFFF, hv), 0xFFFFFFFF, k), in));
 
         if (!hover) return;
         String what = ModuleInfo.of(m.getId());
@@ -217,7 +223,7 @@ public class PanelMenuScreen extends ModulesScreen {
     }
 
     private void settings(Gfx g, HudModule m, float x, float y, float w, boolean inView, int accent, float in) {
-        rect(g, x, y, w, settingsH(m), 7, a(0x4D000000, in));
+        rect(g, x, y, w, settingsH(m), 7, a(0x59060A14, in));
         float left = x + 10, right = x + w - 8, sy = y + 4;
         int value = Glass.lighten(accent, 0.35f);
 
@@ -276,42 +282,6 @@ public class PanelMenuScreen extends ModulesScreen {
         Glass.round(g, left, ty, w, 4, a(0x33FFFFFF, in));
         if (k > 0.03f) Glass.round(g, left, ty, Math.max(4, w * k), 4, a(0xFF000000 | accent, in));
         Glass.round(g, left + k * (w - 8), ty - 2, 8, 8, a(0xFFFFFFFF, in));
-    }
-
-    // ── The other pages, and the looks ───────────────────────────────────
-
-    private void footer(Gfx g, int accent, float in) {
-        String[] labels = { "Edit HUD", "Cosmetics", "Installed mods", "Cards", "Panels", "Classic" };
-        char[] ic = { Icons.HUD, Icons.COSMETICS, Icons.PACKS, Icons.CARDS, Icons.PANELS, Icons.CLASSIC };
-        float[] w = new float[labels.length];
-        float total = 6 + 13;
-        for (int i = 0; i < labels.length; i++) { w[i] = textW((i == 4 ? "§l" : "") + labels[i], 1f) + (iconsUsable() ? 38 : 22); total += w[i]; }
-        float x = (VW - total) / 2f, y = VH - 44 + (1f - in) * 10f, h = 32;
-        rect(g, x, y, total, h, 10, a(0x66070D1C, in));
-        rect(g, x, y, total, h, 10, a(0x12FFFFFF, in));
-        x += 3;
-        for (int i = 0; i < labels.length; i++) {
-            if (i == 3) { g.fill(Math.round(x + 6), Math.round(y + 9), Math.round(x + 7), Math.round(y + h - 9), a(0x33FFFFFF, in)); x += 13; }
-            boolean here = i == 4, hov = over(x, y + 3, w[i], h - 6);
-            float hv = ease("foot" + i, hov, 16f);
-            if (here) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFF000000 | accent, in));
-            else if (hv > 0.02f) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFFFFFFFF, 0.12f * hv * in));
-            int ink = here ? onInk(accent) : mix(TEXT, 0xFFFFFFFF, hv);
-            icon(g, ic[i], x + 17, y + h / 2f, 13, a(ink, in));
-            text(g, (here ? "§l" : "") + labels[i], x + (iconsUsable() ? 28 : 11), y + h / 2f - 4, 1f, a(ink, in));
-            if (hov && clicked && !here) {
-                click(); swallowClick();
-                switch (i) {
-                    case 0 -> go(new HudEditScreen(this));
-                    case 1 -> go(new CosmeticsScreen(this));
-                    case 2 -> go(new ModListScreen(this));
-                    case 3 -> { MenuPrefs.setStyle(MenuPrefs.STYLE_CARDS); go(new CardMenuScreen()); }
-                    default -> { MenuPrefs.setStyle(MenuPrefs.STYLE_GRID); go(new IceyModScreen()); }
-                }
-                return;
-            }
-            x += w[i];
-        }
     }
 
     @Override

@@ -9,12 +9,13 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
 /**
- * What the two glass looks of the Y menu (Cards and Panels) share: the
+ * What the three looks of the Y menu (Cards, Panels and Classic) share: the
  * blurred game behind them, the search field, switches, small buttons,
  * the colour dots and the tooltip.
  */
 abstract class ModulesScreen extends VirtualScreen {
     static final int TEXT = 0xFFD9E1ED;
+    static final int PANEL = 0xF2111929;
     static final int MUTED = 0xFF93A0B8;
 
     protected static String searchQuery = "";
@@ -137,6 +138,50 @@ abstract class ModulesScreen extends VirtualScreen {
                 tooltip = MenuPrefs.ACCENT_NAMES[i];
                 if (clicked) { click(); swallowClick(); MenuPrefs.setAccent(c); }
             }
+        }
+    }
+
+    /** Opens another screen, with what was switched here saved. */
+    protected void go(net.minecraft.client.gui.screens.Screen next) {
+        HudManager.save();
+        com.iceymod.compat.MC.setScreen(minecraft, next);
+    }
+
+    // ── The other pages, and the looks ───────────────────────────────────
+
+    /** The bar along the bottom; {@code now} is the entry of the look that is open. */
+    protected void footer(Gfx g, int now, int accent, float in) {
+        String[] labels = { "Edit HUD", "Cosmetics", "Installed mods", "Cards", "Panels", "Classic" };
+        char[] ic = { Icons.HUD, Icons.COSMETICS, Icons.PACKS, Icons.CARDS, Icons.PANELS, Icons.CLASSIC };
+        float[] w = new float[labels.length];
+        float total = 6 + 13;
+        for (int i = 0; i < labels.length; i++) { w[i] = textW((i == now ? "§l" : "") + labels[i], 1f) + (iconsUsable() ? 38 : 22); total += w[i]; }
+        float x = (VW - total) / 2f, y = VH - 44 + (1f - in) * 10f, h = 32;
+        rect(g, x, y, total, h, 10, a(PANEL, in));
+        ring(g, x, y, total, h, 10, a(0x17FFFFFF, in));
+        x += 3;
+        for (int i = 0; i < labels.length; i++) {
+            if (i == 3) { g.fill(Math.round(x + 6), Math.round(y + 9), Math.round(x + 7), Math.round(y + h - 9), a(0x33FFFFFF, in)); x += 13; }
+            boolean here = i == now, hov = over(x, y + 3, w[i], h - 6);
+            float hv = ease("foot" + i, hov, 16f);
+            if (here) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFF000000 | accent, in));
+            else if (hv > 0.02f) rect(g, x, y + 3, w[i], h - 6, 8, a(0xFFFFFFFF, 0.12f * hv * in));
+            int ink = here ? onInk(accent) : mix(TEXT, 0xFFFFFFFF, hv);
+            icon(g, ic[i], x + 17, y + h / 2f, 13, a(ink, in));
+            text(g, (here ? "§l" : "") + labels[i], x + (iconsUsable() ? 28 : 11), y + h / 2f - 4, 1f, a(ink, in));
+            if (hov && clicked && !here) {
+                click(); swallowClick();
+                switch (i) {
+                    case 0 -> go(new HudEditScreen(this));
+                    case 1 -> go(new CosmeticsScreen(this));
+                    case 2 -> go(new ModListScreen(this));
+                    case 3 -> { MenuPrefs.setStyle(MenuPrefs.STYLE_CARDS); go(new CardMenuScreen()); }
+                    case 4 -> { MenuPrefs.setStyle(MenuPrefs.STYLE_PANELS); go(new PanelMenuScreen()); }
+                    default -> { MenuPrefs.setStyle(MenuPrefs.STYLE_GRID); go(new IceyModScreen()); }
+                }
+                return;
+            }
+            x += w[i];
         }
     }
 

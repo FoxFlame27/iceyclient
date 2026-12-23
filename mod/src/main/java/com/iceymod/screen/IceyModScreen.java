@@ -1,394 +1,219 @@
 package com.iceymod.screen;
 
-import com.iceymod.IceyMod;
+import com.iceymod.Branding;
+import com.iceymod.compat.Gfx;
+import com.iceymod.compat.Input;
 import com.iceymod.hud.HudManager;
 import com.iceymod.hud.HudModule;
-import com.iceymod.compat.Input;
+import com.iceymod.hud.ModuleInfo;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import com.iceymod.compat.Gfx;
-import com.iceymod.compat.IceyScreen;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import java.util.Map;
 
 /**
- * The main Icey Client menu, opened with Y.
- * Paginated grid of module toggles with arrow-key navigation.
+ * The Y menu in its "Classic" style: one window in the middle with the
+ * groups as tabs and pages of buttons that say On or Off.
+ *
+ * Click a button to switch its module; right click, or its gear, opens the
+ * settings. The arrow keys walk over the buttons, Enter or Space switches,
+ * Page Up and Page Down (or the wheel) turn the page.
  */
-public class IceyModScreen extends IceyScreen {
+public class IceyModScreen extends ModulesScreen {
+    private static final PanelMenuScreen.Group[] GROUPS = PanelMenuScreen.Group.values();
+    private static final int PAD = 18, GAP = 7, TILE_H = 33;
 
-    private static HudModule.Category currentFilter = null; // null = ALL
-    private static int page = 0;
-    private static int selectedIndex = 0;
-    // Persisted across rebuilds during typing so the field doesn't lose
-    // text when the screen re-inits on each keystroke.
-    private static String searchQuery = "";
-    private EditBox searchField;
-    // Instance field so settings mode resets every time the menu is reopened.
-    private boolean settingsMode = false;
+    // Kept between openings so the menu comes back the way it was left.
+    private static int filter = -1;                 // -1 = all, else a Group ordinal
+    private static int page;
 
-    private int gridCols = 4;
-    private int gridRows = 5;
-    private int perPage = 20;
-    private List<HudModule> filtered = new ArrayList<>();
-    private final List<Button> moduleButtons = new ArrayList<>();
+    private int selected = -1;                      // the button the arrow keys are on, -1 until they are used
+    private int cols = 4, perPage = 24, pages = 1;
+    private List<HudModule> shown = new ArrayList<>();
+    private final Map<Integer, Boolean> heldKeys = new HashMap<>();
 
-    private static final Identifier GEAR_TEXTURE = Identifier.fromNamespaceAndPath(IceyMod.MOD_ID, "textures/gui/gear.png");
-    private int gearX, gearY, gearW, gearH;
+    public IceyModScreen() { super(Component.literal(Branding.name())); }
 
-    public IceyModScreen() {
-        super(Component.literal(com.iceymod.Branding.name()));
+    @Override
+    protected void searched() { page = 0; selected = -1; }
+
+    private void turn(int to) {
+        int next = Math.max(0, Math.min(pages - 1, to));
+        if (next == page) return;
+        page = next;
+        if (selected >= 0) selected = page * perPage;
     }
 
     @Override
-    protected void init() {
-        int centerX = this.width / 2;
-        int sh = this.height;
-        moduleButtons.clear();
+    protected void draw(Gfx g, int accent, float t, float delta) {
+        float in = outCubic(span(t, 0f, 0.22f));
+        float w = Math.min(VW - 32, 780), room = VH - 14 - 58;
+        // As many rows as fit, up to seven: the window is as high as its buttons.
+        int rows = Math.max(1, Math.min(7, (int) ((room - 96 - 44 + GAP) / (TILE_H + GAP))));
+        float h = 96 + rows * (TILE_H + GAP) - GAP + 44;
+        float x = Math.round((VW - w) / 2f), y = Math.round(14 + Math.max(0, (room - h) / 2f) + (1f - in) * 12f);
+        cols = Math.max(2, (int) ((w - 2 * PAD + GAP) / (160 + GAP)));
+        perPage = cols * rows;
 
-        // Search bar — between title (y=8) and category filter row (y=44).
-        int searchW = 220;
-        int searchH = 16;
-        searchField = new EditBox(this.font, centerX - searchW / 2, 22,
-                searchW, searchH, Component.literal(""));
-        searchField.setMaxLength(32);
-        searchField.setHint(Component.literal("§7Search modules…"));
-        searchField.setValue(searchQuery);
-        searchField.setResponder(s -> {
-            if (!s.equals(searchQuery)) {
-                searchQuery = s;
-                page = 0;
-                selectedIndex = 0;
-                rebuild();
-            }
-        });
-        addRenderableWidget(searchField);
-        // If the user is mid-search, the rebuild triggered by typing
-        // would otherwise leave focus on nothing — re-grab it.
-        if (searchQuery != null && !searchQuery.isEmpty()) {
-            setInitialFocus(searchField);
-            searchField.setFocused(true);
-        }
-
-        // Filter buttons row — pushed below the search bar.
-        int filterY = 44;
-        int filterBtnW = 64;
-        int filterBtnH = 18;
-        int filterGap = 4;
-
-        HudModule.Category[] cats = HudModule.Category.values();
-        int filterCount = cats.length + 1; // +1 for ALL
-        int filterRowW = filterCount * filterBtnW + (filterCount - 1) * filterGap;
-        int filterStartX = centerX - filterRowW / 2;
-
-        addRenderableWidget(Button.builder(
-                Component.literal(currentFilter == null ? "\u00A7b\u00A7lALL" : "ALL"),
-                btn -> { currentFilter = null; page = 0; selectedIndex = 0; rebuild(); }
-        ).bounds(filterStartX, filterY, filterBtnW, filterBtnH).build());
-
-        for (int i = 0; i < cats.length; i++) {
-            HudModule.Category cat = cats[i];
-            int x = filterStartX + (i + 1) * (filterBtnW + filterGap);
-            // OPTIMIZATION doesn't fit the button; these modules are the FPS boosters
-            String name = cat == HudModule.Category.OPTIMIZATION ? "FPS BOOST" : cat.name();
-            String label = currentFilter == cat ? "\u00A7b\u00A7l" + name : name;
-            addRenderableWidget(Button.builder(
-                    Component.literal(label),
-                    btn -> { currentFilter = cat; page = 0; selectedIndex = 0; rebuild(); }
-            ).bounds(x, filterY, filterBtnW, filterBtnH).build());
-        }
-
-        // Filter modules: category gate + free-text name search.
-        // ALL excludes OPTIMIZATION so it only appears in its own tab.
         String q = searchQuery == null ? "" : searchQuery.toLowerCase().trim();
-        List<HudModule> all = HudManager.getModules();
-        filtered = new ArrayList<>();
-        for (HudModule m : all) {
-            boolean catOk = currentFilter == null
-                    ? m.getCategory() != HudModule.Category.OPTIMIZATION
-                    : m.getCategory() == currentFilter;
-            if (!catOk) continue;
-            if (!q.isEmpty() && !m.getName().toLowerCase().contains(q)) continue;
-            filtered.add(m);
+        List<List<HudModule>> lists = new ArrayList<>();
+        for (int i = 0; i < GROUPS.length; i++) lists.add(new ArrayList<>());
+        int on = 0, all = 0;
+        for (HudModule m : HudManager.getModules()) {
+            int i = PanelMenuScreen.groupOf(m).ordinal();
+            if (filter >= 0 && i != filter) continue;
+            all++;
+            if (m.isEnabled()) on++;
+            if (q.isEmpty() || m.getName().toLowerCase().contains(q)) lists.get(i).add(m);
+        }
+        shown = new ArrayList<>();
+        for (List<HudModule> l : lists) shown.addAll(l);
+        pages = Math.max(1, (shown.size() + perPage - 1) / perPage);
+        page = Math.max(0, Math.min(page, pages - 1));
+        try { keys(); } catch (Throwable ignored) {}
+
+        rect(g, x, y, w, h, 12, a(PANEL, in));
+        ring(g, x, y, w, h, 12, a(0x1FFFFFFF, in));
+
+        float end = logo(g, x + PAD, y + 14, in);
+        float cx = x + w - 14 - 28;
+        if (closeButton(g, cx, y + 14, 28, in)) { onClose(); return; }
+        float sw = Math.min(220, cx - 8 - end - 20);
+        if (sw >= 80) searchField(g, cx - 8 - sw, y + 14, sw, 28, accent, in, delta);
+
+        tabs(g, x + PAD, y + 56, w - 2 * PAD, accent, in);
+
+        float tileW = (w - 2 * PAD - (cols - 1) * GAP) / cols, gy = y + 96;
+        if (shown.isEmpty()) {
+            icon(g, Icons.SEARCH, x + w / 2f, gy + 40, 24, a(MUTED, in));
+            textC(g, "No mod is called that", x + w / 2f, gy + 64, 1f, a(TEXT, in));
+        }
+        for (int i = page * perPage; i < Math.min(shown.size(), (page + 1) * perPage); i++) {
+            int r = i - page * perPage;
+            tile(g, i, x + PAD + (r % cols) * (tileW + GAP), gy + (r / cols) * (TILE_H + GAP), tileW, accent, in);
         }
 
-        // Grid sizing — bigger buttons, paginated so they always fit
-        int bottomReserved = 80; // pagination + edit + done
-        int gridTop = filterY + filterBtnH + 12;
-        int availableH = sh - gridTop - bottomReserved;
-
-        int btnW = 128;
-        int btnH = 20;
-        int gap = 4;
-
-        gridCols = Math.max(2, Math.min(5, (this.width - 40) / (btnW + gap)));
-        // Only as many rows as actually fit above the footer buttons — a
-        // forced minimum of 3 rows overlapped the pagination row at large
-        // GUI scales.
-        gridRows = Math.max(1, availableH / (btnH + gap));
-        perPage = gridCols * gridRows;
-
-        int totalPages = Math.max(1, (filtered.size() + perPage - 1) / perPage);
-        if (page >= totalPages) page = totalPages - 1;
-        if (page < 0) page = 0;
-        if (selectedIndex >= filtered.size()) selectedIndex = Math.max(0, filtered.size() - 1);
-
-        int startIdx = page * perPage;
-        int endIdx = Math.min(filtered.size(), startIdx + perPage);
-
-        int gridW = gridCols * btnW + (gridCols - 1) * gap;
-        int startX = centerX - gridW / 2;
-
-        for (int i = startIdx; i < endIdx; i++) {
-            final HudModule module = filtered.get(i);
-            int rel = i - startIdx;
-            int col = rel % gridCols;
-            int row = rel / gridCols;
-            int x = startX + col * (btnW + gap);
-            int y = gridTop + row * (btnH + gap);
-
-            final int thisIdx = i;
-            Button btn = Button.builder(
-                    getModuleText(module, thisIdx == selectedIndex),
-                    b -> {
-                        selectedIndex = thisIdx;
-                        if (settingsMode) {
-                            com.iceymod.compat.MC.setScreen(minecraft, new HudEditScreen(this, module));
-                        } else {
-                            module.toggle();
-                            b.setMessage(getModuleText(module, true));
-                        }
-                    }
-            ).bounds(x, y, btnW, btnH).build();
-            addRenderableWidget(btn);
-            moduleButtons.add(btn);
+        // Along the bottom of the window: how many are on, the pages, the colour.
+        float by = y + h - 33;
+        text(g, on + " of " + all + " on", x + PAD, by + 8, 1f, a(MUTED, in));
+        if (pages > 1) {
+            String n = (page + 1) + " / " + pages;
+            float half = 28;
+            textC(g, n, x + w / 2f, by + 8, 1f, a(TEXT, in));
+            if (arrow(g, Icons.CHEVRON_LEFT, "prev", x + w / 2f - half - 24, by, page > 0, in)) turn(page - 1);
+            if (arrow(g, Icons.CHEVRON, "next", x + w / 2f + half, by, page < pages - 1, in)) turn(page + 1);
         }
+        colourDots(g, x + w - PAD - colourDotsW(), by + 5, accent, in);
 
-        // Gear icon (settings mode toggle) — top-right corner, renders as a texture
-        gearW = 28;
-        gearH = 28;
-        gearX = this.width - gearW - 10;
-        gearY = 10;
-        Button gear = Button.builder(
-                Component.literal(""),
-                b -> { settingsMode = !settingsMode; rebuild(); }
-        ).bounds(gearX, gearY, gearW, gearH).build();
-        addRenderableWidget(gear);
-
-        // Pagination row
-        int paginationY = sh - bottomReserved + 4;
-        int pagBtnW = 80;
-        int pagBtnH = 20;
-        int pagGap = 6;
-
-        boolean canPrev = page > 0;
-        boolean canNext = page < totalPages - 1;
-
-        Button lessBtn = Button.builder(
-                Component.literal(canPrev ? "\u00A7b\u25C0 Less" : "\u00A78\u25C0 Less"),
-                btn -> { if (page > 0) { page--; selectedIndex = page * perPage; rebuild(); } }
-        ).bounds(centerX - pagBtnW - pagGap - 50, paginationY, pagBtnW, pagBtnH).build();
-        lessBtn.active = canPrev;
-        addRenderableWidget(lessBtn);
-
-        addRenderableWidget(Button.builder(
-                Component.literal("\u00A77" + (page + 1) + "/" + totalPages),
-                btn -> {}
-        ).bounds(centerX - 40, paginationY, 80, pagBtnH).build());
-
-        Button moreBtn = Button.builder(
-                Component.literal(canNext ? "\u00A7bMore \u25B6" : "\u00A78More \u25B6"),
-                btn -> { if (page < totalPages - 1) { page++; selectedIndex = page * perPage; rebuild(); } }
-        ).bounds(centerX + 50 + pagGap, paginationY, pagBtnW, pagBtnH).build();
-        moreBtn.active = canNext;
-        addRenderableWidget(moreBtn);
-
-        // Bottom buttons
-        int bottomBtnY = sh - 54;
-        addRenderableWidget(Button.builder(
-                Component.literal("Edit HUD Layout"),
-                btn -> com.iceymod.compat.MC.setScreen(minecraft, new HudEditScreen(this))
-        ).bounds(centerX - 110, bottomBtnY, 108, 22).build());
-
-        // Switch to the glass panel menu (also selectable in the launcher).
-        addRenderableWidget(Button.builder(
-                Component.literal("Panel Menu"),
-                btn -> {
-                    HudManager.save();
-                    com.iceymod.MenuPrefs.setStyle(com.iceymod.MenuPrefs.STYLE_PANELS);
-                    com.iceymod.compat.MC.setScreen(minecraft, new PanelMenuScreen());
-                }
-        ).bounds(centerX + 2, bottomBtnY, 108, 22).build());
-
-        addRenderableWidget(Button.builder(
-                Component.literal("Cosmetics"),
-                btn -> {
-                    HudManager.save();
-                    com.iceymod.compat.MC.setScreen(minecraft, new CosmeticsScreen(this));
-                }
-        ).bounds(centerX - 110, bottomBtnY + 26, 108, 22).build());
-
-        addRenderableWidget(Button.builder(
-                Component.translatable("gui.done"),
-                btn -> onClose()
-        ).bounds(centerX + 2, bottomBtnY + 26, 108, 22).build());
+        footer(g, 5, accent, in);
     }
 
-    private void rebuild() {
-        this.clearWidgets();
-        this.init();
+    private void tabs(Gfx g, float x, float y, float w, int accent, float in) {
+        float each = w / (GROUPS.length + 1);
+        rect(g, x, y, w, 28, 8, a(0x0FFFFFFF, in));
+        for (int i = -1; i < GROUPS.length; i++) {
+            String label = i < 0 ? "All" : GROUPS[i].title;
+            float tx = x + (i + 1) * each;
+            boolean here = filter == i, hov = over(tx, y, each, 28);
+            float hv = ease("tab" + i, hov, 16f), sv = ease("tabon" + i, here, 18f);
+            rect(g, tx + 2, y + 2, each - 4, 24, 7, a(mix(a(0xFFFFFFFF, 0.08f * hv), 0xFF000000 | accent, sv), in));
+            int ink = mix(mix(TEXT, 0xFFFFFFFF, hv), onInk(accent), sv);
+            String str = (here ? "§l" : "") + label;
+            boolean pic = iconsUsable() && each > 90;
+            float tw = textW(str, 1f) + (pic ? 18 : 0), sx = tx + (each - tw) / 2f;
+            if (pic) icon(g, i < 0 ? Icons.CARDS : CardMenuScreen.GROUP_ICONS[i], sx + 6, y + 14, 12, a(ink, in));
+            text(g, str, sx + (pic ? 18 : 0), y + 10, 1f, a(ink, in));
+            if (hov && clicked && !here) { click(); swallowClick(); filter = i; page = 0; selected = -1; }
+        }
     }
 
-    private Component getModuleText(HudModule module, boolean selected) {
-        String prefix = selected ? "\u00A7b\u00BB \u00A7r" : "";
-        if (settingsMode) {
-            // No icons, no on/off suffix — the top-right gear already tells
-            // you you're in settings mode. Just the clean module name.
-            return Component.literal(prefix + module.getName());
-        }
-        String state = module.isEnabled() ? "\u00A7aON" : "\u00A7cOFF";
-        return Component.literal(prefix + module.getName() + ": " + state);
+    private boolean arrow(Gfx g, char ic, String key, float x, float y, boolean usable, float in) {
+        boolean hov = usable && over(x, y, 24, 24);
+        float hv = ease(key, hov, 16f);
+        rect(g, x, y, 24, 24, 7, a(0xFFFFFFFF, (usable ? 0.08f + 0.10f * hv : 0.03f) * in));
+        icon(g, ic, x + 12, y + 12, 13, a(usable ? mix(TEXT, 0xFFFFFFFF, hv) : 0x59FFFFFF, in));
+        if (!hov || !clicked) return false;
+        click(); swallowClick();
+        return true;
     }
 
-    // GLFW key polling: 1.21.11 changed Screen.keyPressed's signature to
-    // take a KeyInput object, so our (int, int, int) override stops
-    // overriding anything at runtime → arrow-key navigation silently
-    // dies. We poll inside render() instead — works on both 1.21.8 and
-    // 1.21.11 (Input.keyDown hides how each version reads the key state).
-    private final java.util.HashMap<Integer, Boolean> prevKeyState = new java.util.HashMap<>();
+    private void tile(Gfx g, int index, float x, float y, float w, int accent, float in) {
+        HudModule m = shown.get(index);
+        boolean hover = over(x, y, w, TILE_H);
+        float hv = ease("tile" + m.getId(), hover, 16f), k = ease("on" + m.getId(), m.isEnabled(), 14f);
+        int bright = Glass.lighten(accent, 0.25f);
+        rect(g, x, y, w, TILE_H, 8, a(0xFFFFFFFF, (0.055f + 0.06f * hv) * in));
+        if (k > 0.02f) rect(g, x, y, w, TILE_H, 8, a(0xFF000000 | accent, 0.17f * k * in));
+        if (index == selected) ring(g, x, y, w, TILE_H, 8, a(0xFF000000 | accent, in));
 
-    private boolean keyEdge(int keyCode) {
-        try {
-            boolean down = Input.keyDown(keyCode);
-            boolean wasDown = prevKeyState.getOrDefault(keyCode, false);
-            prevKeyState.put(keyCode, down);
-            return down && !wasDown;
-        } catch (Throwable t) { return false; }
+        float mid = y + TILE_H / 2f, left = x + 12, right = x + w - 12;
+        if (iconsUsable()) {
+            icon(g, Icons.of(m.getId()), left + 6, mid, 14, a(mix(mix(0xFF8794AC, 0xFFFFFFFF, hv), bright, k), in));
+            left += 22;
+        }
+        textR(g, m.isEnabled() ? "§lOn" : "Off", right, mid - 4, 1f, a(mix(0xFF7D8AA3, bright, k), in));
+        right -= 24;
+        boolean gear = false;
+        if (hover) {
+            gear = over(right - 19, y + 6, 21, 21);
+            if (gear) rect(g, right - 19, y + 6, 21, 21, 6, a(0x29FFFFFF, in));
+            icon(g, Icons.SETTINGS, right - 8.5f, mid, 12, a(gear ? 0xFFFFFFFF : 0xFFB4C0D2, in));
+            right -= 20;
+        }
+        String label = PanelMenuScreen.labelOf(m, PanelMenuScreen.groupOf(m)), cut = fit(label, right - 3 - left, 1f);
+        text(g, cut, left, mid - 4, 1f, a(mix(mix(0xFFBAC5D7, 0xFFFFFFFF, hv), 0xFFFFFFFF, k), in));
+
+        if (!hover) return;
+        String what = ModuleInfo.of(m.getId());
+        tooltip = gear ? "Settings" : what == null ? (cut.equals(label) ? null : label) : cut.equals(label) ? what : label + ": " + what;
+        if (rightClicked || (clicked && gear)) {
+            if (clicked) swallowClick();
+            rightClicked = false;
+            click();
+            go(new HudEditScreen(this, m));
+        } else if (clicked) {
+            click(); swallowClick();
+            m.toggle();
+            HudManager.save();
+        }
     }
 
-    private void pollNavigationKeys() {
-        if (filtered.isEmpty()) return;
-        // Skip nav-key polling when the search field is focused so
-        // typing arrow keys / Enter / Space don't double-fire as
-        // grid navigation while the user is editing the query.
-        if (searchField != null && searchField.isFocused()) return;
-        int startIdx = page * perPage;
-        int localIdx = selectedIndex - startIdx;
+    // ── Keyboard (polled: the key callbacks differ between game versions) ──
 
-        if (keyEdge(InputConstants.KEY_UP)) {
-            int next = selectedIndex - gridCols;
-            if (next < 0) next = selectedIndex;
-            moveSelection(next);
+    private boolean pressed(int key) {
+        boolean now = Input.keyDown(key);
+        Boolean before = heldKeys.put(key, now);
+        // A key already held when the menu opens is not a press.
+        return now && before != null && !before;
+    }
+
+    private void keys() {
+        boolean up = pressed(InputConstants.KEY_UP), down = pressed(InputConstants.KEY_DOWN);
+        boolean left = pressed(InputConstants.KEY_LEFT), right = pressed(InputConstants.KEY_RIGHT);
+        boolean enter = pressed(InputConstants.KEY_RETURN), space = pressed(InputConstants.KEY_SPACE);
+        boolean pageUp = pressed(InputConstants.KEY_PAGEUP), pageDown = pressed(InputConstants.KEY_PAGEDOWN);
+        if (searchOn || shown.isEmpty()) return;
+        if (pageUp) turn(page - 1);
+        if (pageDown) turn(page + 1);
+        int step = up ? -cols : down ? cols : left ? -1 : right ? 1 : 0;
+        if (step != 0) {
+            int next = selected < 0 || selected >= shown.size() ? page * perPage : selected + step;
+            if (next >= 0 && next < shown.size()) { selected = next; page = next / perPage; }
         }
-        if (keyEdge(InputConstants.KEY_DOWN)) {
-            int next = selectedIndex + gridCols;
-            if (next >= filtered.size()) next = selectedIndex;
-            moveSelection(next);
-        }
-        if (keyEdge(InputConstants.KEY_LEFT)) {
-            if (localIdx > 0 && selectedIndex > 0) {
-                moveSelection(selectedIndex - 1);
-            } else if (page > 0) {
-                page--;
-                selectedIndex = Math.min(page * perPage + perPage - 1, filtered.size() - 1);
-                rebuild();
-            }
-        }
-        if (keyEdge(InputConstants.KEY_RIGHT)) {
-            if (selectedIndex < filtered.size() - 1) moveSelection(selectedIndex + 1);
-        }
-        if (keyEdge(InputConstants.KEY_RETURN) || keyEdge(InputConstants.KEY_SPACE)) {
-            if (selectedIndex >= 0 && selectedIndex < filtered.size()) {
-                HudModule m = filtered.get(selectedIndex);
-                if (settingsMode) {
-                    com.iceymod.compat.MC.setScreen(minecraft, new HudEditScreen(this, m));
-                } else {
-                    m.toggle();
-                    rebuild();
-                }
-            }
-        }
-        if (keyEdge(InputConstants.KEY_PAGEDOWN)) {
-            int totalPages = Math.max(1, (filtered.size() + perPage - 1) / perPage);
-            if (page < totalPages - 1) { page++; selectedIndex = page * perPage; rebuild(); }
-        }
-        if (keyEdge(InputConstants.KEY_PAGEUP)) {
-            if (page > 0) { page--; selectedIndex = page * perPage; rebuild(); }
+        if ((enter || space) && selected >= 0 && selected < shown.size()) {
+            click();
+            shown.get(selected).toggle();
+            HudManager.save();
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        int totalPages = Math.max(1, (filtered.size() + perPage - 1) / perPage);
-        if (verticalAmount < 0 && page < totalPages - 1) {
-            page++; selectedIndex = page * perPage; rebuild();
-            return true;
-        }
-        if (verticalAmount > 0 && page > 0) {
-            page--; selectedIndex = page * perPage; rebuild();
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-    }
-
-    private void moveSelection(int newIdx) {
-        if (newIdx < 0 || newIdx >= filtered.size()) return;
-        int newPage = newIdx / perPage;
-        selectedIndex = newIdx;
-        if (newPage != page) {
-            page = newPage;
-            rebuild();
-        } else {
-            // just refresh labels
-            int startIdx = page * perPage;
-            for (int i = 0; i < moduleButtons.size(); i++) {
-                HudModule m = filtered.get(startIdx + i);
-                moduleButtons.get(i).setMessage(getModuleText(m, startIdx + i == selectedIndex));
-            }
-        }
-    }
-
-    @Override
-    protected void renderScreenBackground(Gfx context, int mouseX, int mouseY, float delta) {
-        Glass.backdrop(context, this.width, this.height);
-    }
-
-    @Override
-    protected void renderScreen(Gfx context, int mouseX, int mouseY, float delta) {
-        try { pollNavigationKeys(); } catch (Throwable ignored) {}
-        superRender(context, mouseX, mouseY, delta);
-
-        context.drawCenteredString(this.font,
-                com.iceymod.Branding.colorCode() + com.iceymod.Branding.name() + " \u00A77" + HudManager.getModules().size() + " modules",
-                this.width / 2, 10, 0xFFFFFFFF);
-
-        // Gear icon texture on top of the invisible button
-        context.blit(
-                GEAR_TEXTURE,
-                gearX, gearY,
-                0f, 0f,
-                gearW, gearH,
-                gearW, gearH
-        );
-        // Clear ON/OFF label directly below the gear
-        String state = settingsMode ? "\u00A7aON" : "\u00A77OFF";
-        context.drawCenteredString(this.font, state,
-                gearX + gearW / 2, gearY + gearH + 3, 0xFFFFFFFF);
-    }
-
-    @Override
-    public void onClose() {
-        HudManager.save();
-        super.onClose();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+        if (verticalAmount == 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        turn(page + (verticalAmount < 0 ? 1 : -1));
+        return true;
     }
 }

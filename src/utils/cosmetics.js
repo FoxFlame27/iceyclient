@@ -15,6 +15,8 @@ const Cosmetics = {
   get() {
     const saved = (typeof SettingsManager !== 'undefined' && SettingsManager.get('cosmetics')) || {};
     const out = { cape: null, hat: null, wings: null, pet: null, customCape: typeof saved.customCape === 'string' ? saved.customCape : null };
+    // The fish bowl used to be a hat; now the fish rides in a backpack.
+    if (saved.hat === 'fishbowl' && !saved.wings && !saved.cape) saved.wings = 'aquarium_pack';
     for (const s of this.SLOTS) {
       const it = saved[s] && this.byId(saved[s]);
       if (it && it.slot === s) out[s] = it.id;
