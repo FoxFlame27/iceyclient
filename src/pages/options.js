@@ -208,7 +208,9 @@ async function _renderMainOptions(page, settings) {
         ${toggleCard('iceyNetworkCapeShare', networkCapeShare, 'Share Cape', 'Other Icey Client users see your cape')}
         ${toggleCard('iceyNetworkPresence', networkPresence, 'Show Online', "Show others that you're using Icey Client")}
         ${toggleCard('iceyNetworkShowBadges', networkShowBadges, 'Show Badges', 'See Icey logos on other players in game')}
-      </div>`
+        ${toggleCard('cloudSync', settings.cloudSync !== false, 'Sync Between Computers', 'Your installations, mods, settings and servers on every computer you sign in on. Worlds stay where they are.')}
+      </div>
+      <div class="options-tab-note" id="opt-cloud-note"></div>`
   };
   const tabs = [
     ['general', 'General'], ['appearance', 'Appearance'], ['mods', 'Mods'],
@@ -229,6 +231,7 @@ async function _renderMainOptions(page, settings) {
     </div>
   `;
 
+  if (_optionsTab === 'network') _optCloudNote();
   // Fetch the preview for the selected panorama
   if (_optionsTab === 'appearance') _optLoadPanoramaPreview(selectedEntry?.filename);
 }
@@ -361,6 +364,20 @@ async function _optSelectPanorama(filename) {
   _optionsRender();
 }
 
+// Under the sync switch: when it last worked, or why it doesn't.
+async function _optCloudNote() {
+  let st = null;
+  try { st = await window.icey.cloudStatus(); } catch (_) {}
+  const el = document.getElementById('opt-cloud-note');
+  if (!el || !st) return;
+  if (SettingsManager.get('cloudSync') === false) el.textContent = '';
+  else if (st.state === 'busy') el.textContent = 'Syncing…';
+  else if (st.state === 'signed-out') el.textContent = 'Sign in to sync with your other computers.';
+  else if (st.state === 'error') el.textContent = st.error === 'NOT_THERE' ? 'Syncing is not available on the server yet.'
+    : st.error === 'TOO_LARGE' ? 'Not synced: there is too much to send.' : 'Not synced: the server could not be reached. It is tried again by itself.';
+  else if (st.at) el.textContent = 'Last synced: ' + new Date(st.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 async function _optToggleFeature(key, value) {
   const updates = { [key]: value };
   // Health Indicators depends on Architectury. Keep the two in lockstep:
@@ -368,6 +385,13 @@ async function _optToggleFeature(key, value) {
   // turning HI on brings the dependency back so it can actually load.
   if (key === 'healthIndicatorsEnabled') updates.architecturyEnabled = value;
   await SettingsManager.setMultiple(updates);
+  if (key === 'cloudSync') {
+    if (value) window.icey.cloudSyncNow().then(_optCloudNote).catch(() => {});
+    else window.icey.cloudForget().then((r) => {
+      if (r && r.error) Toast.info('Sync is off. The copy on the server could not be deleted.');
+      else Toast.info('Sync is off, and the copy on the server is deleted.');
+    }).catch(() => {});
+  }
   if (key === 'healthIndicatorsEnabled') {
     Toast.info(value ? 'Health Indicators + Architectury on' : 'Health Indicators + Architectury off');
   } else if (key === 'scrollBindsEnabled') {

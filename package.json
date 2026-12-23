@@ -30,6 +30,8 @@
       "main.js",
       "preload.js",
       "import-clients.js",
+      "cloud-sync.js",
+      "game-options.js",
       "src/**/*",
       "mod/build/libs/iceymod-mc*.jar",
       "mod-scroll/build/libs/iceyscroll-mc*.jar",

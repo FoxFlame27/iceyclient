@@ -65,12 +65,58 @@ const MinecraftLauncher = {
     return this._state;
   },
 
+  // A game about to start without the Icey mod says so first: HUDs, menu and
+  // shaders would silently be missing. True: a question is up, don't start.
+  _plainOk: new Set(),          // "Play anyway", until the launcher closes
+  async _warnNoIcey(installationId, opts) {
+    if (this._plainOk.has(installationId)) return false;
+    let miss = null;
+    try { miss = await window.icey.iceyModMissing(installationId); } catch (_) {}
+    if (!miss) return false;
+    if (miss.reason === 'no-build') {
+      Toast.info('No Icey mod for Minecraft ' + miss.version + ': the game starts without HUDs and menu.', 8000);
+      return false;
+    }
+    if (!miss.build) return false;             // Fabric would not bring the Icey mod to this version either
+    this._ask = { installationId, opts };
+    showModal(`
+      <div class="modal-header">
+        <h2 class="modal-title">Icey needs Fabric</h2>
+        <button class="modal-close" onclick="closeModal()">
+          <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">This is a vanilla installation, so the game would start without Icey's HUDs, menu, shaders and mods. Add Fabric to get them. Your worlds and settings stay.</div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-outline" onclick="closeModal(); MinecraftLauncher._playAsked(false)">Play anyway</button>
+        <button class="modal-btn modal-btn-primary" onclick="closeModal(); MinecraftLauncher._playAsked(true)">Add Fabric and play</button>
+      </div>
+    `);
+    return true;
+  },
+  async _playAsked(addFabric) {
+    const ask = this._ask;
+    this._ask = null;
+    if (!ask) return;
+    if (!addFabric) this._plainOk.add(ask.installationId);
+    else {
+      Toast.info('Adding Fabric…');
+      try {
+        const r = await window.icey.makeFabric(ask.installationId);
+        if (r && r.error) { Toast.error(r.error); return; }
+      } catch (e) { Toast.error(e.message); return; }
+    }
+    this.launch(ask.installationId, ask.opts);
+  },
+
   async launch(installationId, opts) {
     if (this._state !== 'idle') return;
     if (!installationId) {
       Toast.info('Select an installation first');
       return;
     }
+    if (await this._warnNoIcey(installationId, opts)) return;
+    if (this._state !== 'idle') return;
 
     this._setState('starting');
     const result = await window.icey.launchMinecraft(installationId, opts);

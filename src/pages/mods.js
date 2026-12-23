@@ -42,6 +42,58 @@ async function ModsPageInit() {
   }
 }
 
+// ── Vanilla installations take no mods ──
+// Mods and shaders only run with Fabric, so nothing is put into a vanilla
+// installation; the way out is offered instead. True: go ahead.
+function _modsNeedFabric() {
+  const inst = _modsActiveInstallation;
+  if (!inst || inst.platform === 'fabric') return true;
+  showModal(`
+    <div class="modal-header">
+      <h2 class="modal-title">Mods need Fabric</h2>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div><b data-no-i18n>${_escapeHtml(inst.name)}</b></div>
+      <div>This is a vanilla installation, so mods and shaders would do nothing in it. Add Fabric to it, or pick a Fabric installation. Your worlds and settings stay.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn modal-btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="modal-btn modal-btn-primary" onclick="closeModal(); _modsMakeFabric()">Add Fabric</button>
+    </div>
+  `);
+  return false;
+}
+let _modsMakingFabric = false;
+async function _modsMakeFabric() {
+  const inst = _modsActiveInstallation;
+  if (!inst || _modsMakingFabric) return;
+  _modsMakingFabric = true;
+  Toast.info('Adding Fabric…');
+  try {
+    const r = await window.icey.makeFabric(inst.id);
+    if (r && r.error) { Toast.error(r.error); return; }
+    Toast.success('Fabric added. Mods work in this installation now.');
+    ModsPageInit();
+  } catch (e) { Toast.error(e.message); }
+  finally { _modsMakingFabric = false; }
+}
+function _modsVanillaNote() {
+  const inst = _modsActiveInstallation;
+  if (!inst || inst.platform === 'fabric') return '';
+  return `
+    <div class="mods-vanilla-note">
+      <span>This installation is vanilla: mods and shaders don't run in it.</span>
+      <button type="button" class="mods-copy-btn" onclick="_modsMakeFabric()">Add Fabric</button>
+    </div>`;
+}
+function _modsSyncVanillaNote() {
+  const slot = document.getElementById('mods-vanilla-slot');
+  if (slot) slot.innerHTML = _modsVanillaNote();
+}
+
 async function _renderModsMainView(page, installations) {
   if (!page) page = document.getElementById('page-mods');
   if (!installations) installations = await window.icey.getInstallations();
@@ -82,6 +134,8 @@ async function _renderModsMainView(page, installations) {
           ${instOptions}
         </select>
       </div>
+
+      <div id="mods-vanilla-slot">${_modsVanillaNote()}</div>
 
       <div class="mods-split" id="mods-split" data-search="false">
         <!-- LEFT 70% (50% in search mode): installed list. -->
@@ -259,6 +313,7 @@ async function _modsChangeInstallation(id) {
   }
   _refreshInstalledMods();
   _syncModsInstallBtn();
+  _modsSyncVanillaNote();
 }
 
 // Sync the centered button's label to the active install name.
@@ -358,6 +413,7 @@ async function _installLocalFile(filePath, filename) {
   const gameDir = await window.icey.getInstallGameDir(_modsActiveInstallation.id);
 
   const lower = filename.toLowerCase();
+  if (lower.endsWith('.jar') && !_modsNeedFabric()) return;
   let destFolder;
   let isResourcePack = false;
   if (lower.endsWith('.jar')) {
@@ -528,6 +584,8 @@ async function _installModFromSearch(btn, source, modId, modName, projectType) {
     Toast.error('Select an installation first');
     return;
   }
+
+  if (projectType !== 'resourcepack' && !_modsNeedFabric()) return;
 
   // For Modrinth: show the version + platform picker modal
   if (source === 'modrinth') {
@@ -843,6 +901,7 @@ let _copyModsOff = null;
 async function _modsOpenCopyFrom() {
   const target = _modsActiveInstallation;
   if (!target) return;
+  if (!_modsNeedFabric()) return;
   const installations = await window.icey.getInstallations();
   const others = installations.filter(i => i.id !== target.id);
   const rows = others.length
@@ -1172,6 +1231,7 @@ async function _renderShadersView(page) {
           Shaders
         </button>
       </div>
+      <div id="mods-vanilla-slot">${_modsVanillaNote()}</div>
       <div class="mods-dropzone-full" id="shaders-dropzone" onclick="_shadersBrowseFiles()">
         <div class="mods-plus-icon">
           <img src="assets/shaders-icon.png" width="56" height="56" style="image-rendering:pixelated;object-fit:contain;">
@@ -1218,6 +1278,7 @@ function _setupShadersDropzone() {
 }
 
 async function _shadersBrowseFiles() {
+  if (!_modsNeedFabric()) return;
   const filePath = await window.icey.selectFile([
     { name: 'Shader Packs', extensions: ['zip'] }
   ]);
@@ -1233,6 +1294,7 @@ async function _installShaderFile(filePath, filename) {
     return;
   }
   if (!_modsActiveInstallation) { Toast.error('Select an installation first'); return; }
+  if (!_modsNeedFabric()) return;
   const gameDir = await window.icey.getInstallGameDir(_modsActiveInstallation.id);
   const dest = gameDir + '/shaderpacks/' + filename;
   const result = await window.icey.copyFile(filePath, dest);

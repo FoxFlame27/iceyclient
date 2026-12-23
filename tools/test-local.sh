@@ -2,7 +2,7 @@
 # Builds the Icey mod on this computer and starts the launcher from the
 # source code. No GitHub Actions, no installer.
 #
-#   bash tools/test-local.sh              mod for Minecraft 26.4, then launcher
+#   bash tools/test-local.sh              mod for Minecraft 1.21.11 and 26.4, then launcher
 #   bash tools/test-local.sh 1.21.11      another version (1.21.8, 1.21.11, 26.2, 26.3, 26.4, 1.8.9)
 #   bash tools/test-local.sh all          every version (slow)
 #   bash tools/test-local.sh launcher     only the launcher, mod left as it is
@@ -11,7 +11,7 @@
 # Java 25 and Node are downloaded to ~/.icey-build if they are missing.
 set -euo pipefail
 
-WHAT="${1:-26.4}"
+WHAT="${1:-default}"
 TOOLS="$HOME/.icey-build"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -35,6 +35,7 @@ versions_for() {
 
 case "$WHAT" in
   all) LIST="1.21.8 1.21.11 26.2 26.3 26.4 1.8.9" ;;
+  default) LIST="1.21.11 26.4" ;;
   launcher) LIST="" ;;
   *) versions_for "$WHAT"; LIST="$WHAT" ;;
 esac

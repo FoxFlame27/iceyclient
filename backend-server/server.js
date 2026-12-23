@@ -490,6 +490,42 @@ app.get('/cosmetics', (req, res) => {
   res.json({ cosmetics: out });
 });
 
+// ── Cloud ── a player's installations, settings and servers, so another
+// computer signed in with the same Minecraft account gets them too. The
+// launcher packs them into one compressed text; it is kept as it comes, one
+// file per account, and only that account can read, replace or delete it.
+// rev: a computer says which copy its change is based on. When another one
+// was faster it gets that newer copy back (409) and merges again.
+const CLOUD_DIR = path.join(DATA_DIR, 'cloud');
+const CLOUD_MAX = 700 * 1024;
+fs.mkdirSync(CLOUD_DIR, { recursive: true });
+const cloudFile = (uuid) => path.join(CLOUD_DIR, `${uuid}.json`);
+const cloudRead = (uuid) => { try { const c = JSON.parse(fs.readFileSync(cloudFile(uuid), 'utf8')); return c && c.rev ? c : null; } catch (_) { return null; } };
+app.get('/social/cloud', socialAuth, (req, res) => {
+  const c = cloudRead(req.me);
+  res.setHeader('cache-control', 'no-store');
+  if (!c) return res.json({ uuid: req.me, rev: 0 });
+  if (Number(req.query.rev) === c.rev) return res.json({ uuid: req.me, rev: c.rev, same: true });
+  res.json({ uuid: req.me, rev: c.rev, z: c.z });
+});
+// Signed in first, read second: nobody unknown gets to send this much.
+app.post('/social/cloud', socialAuth, express.json({ limit: '800kb' }), (req, res) => {
+  const b = req.body || {};
+  if (typeof b.z !== 'string' || !b.z || b.z.length > CLOUD_MAX || !/^[A-Za-z0-9+/]+={0,2}$/.test(b.z)) return res.status(400).json({ error: 'bad request' });
+  const c = cloudRead(req.me);
+  if ((Number(b.base) || 0) !== (c ? c.rev : 0)) return res.status(409).json({ uuid: req.me, rev: c ? c.rev : 0 });
+  const rev = Math.max(Date.now(), (c ? c.rev : 0) + 1);
+  try {
+    fs.writeFileSync(cloudFile(req.me) + '.tmp', JSON.stringify({ rev, z: b.z }), { mode: 0o600 });
+    fs.renameSync(cloudFile(req.me) + '.tmp', cloudFile(req.me));
+  } catch (e) { console.error('cloud not saved:', e.message); return res.status(500).json({ error: 'not saved' }); }
+  res.json({ ok: true, rev });
+});
+app.post('/social/cloud/delete', socialAuth, (req, res) => {
+  try { fs.unlinkSync(cloudFile(req.me)); } catch (e) { if (e.code !== 'ENOENT') return res.status(500).json({ error: 'not deleted' }); }
+  res.json({ ok: true });
+});
+
 function socialState(me, since) {
   const person = (u) => ({ uuid: u, name: nameOf(u) });
   const mineUnread = social.unread[me] || {};

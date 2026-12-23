@@ -477,6 +477,21 @@ try {
   });
 } catch (_) {}
 
+// Something came in from the player's other computer: show it. Not while a
+// dialog is open or something is being typed; the next visit shows it then.
+try {
+  window.icey.onCloudSynced(async (what) => {
+    if (what.settings) await SettingsManager.load();
+    if (what.made && what.made.length) Toast.success('From your other computer: ' + what.made.join(', '));
+    const active = document.querySelector('.page.active');
+    const name = active ? active.id.replace('page-', '') : '';
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (typing || !modalOverlay.classList.contains('hidden')) return;
+    if (what.settings ? /^(home|installations|options|cosmetics|character)$/.test(name) : name === 'installations') switchPage(name);
+    else if (name === 'home' && typeof _deckSyncOutside === 'function') { _deckSyncAt = 0; _deckSyncOutside(); }
+  });
+} catch (_) {}
+
 // Init app
 (async () => {
   await SettingsManager.load();

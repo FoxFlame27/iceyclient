@@ -392,12 +392,26 @@ let _hgViewer = null;
 let _hgObserver = null;
 function _hgDisposeSkin() {
   if (_hgObserver) { _hgObserver.disconnect(); _hgObserver = null; }
-  if (_hgViewer) { try { CharacterRig.clear(_hgViewer); _hgViewer.dispose(); } catch (_) {} _hgViewer = null; }
+  if (_hgViewer) { try { Cosmetics.clear(_hgViewer); CharacterRig.clear(_hgViewer); _hgViewer.dispose(); } catch (_) {} _hgViewer = null; }
 }
 function _hgSkinShowImage() {
   const img = document.getElementById('hg-skin-img');
   if (img && img.dataset.src && !img.getAttribute('src')) img.src = img.dataset.src;
   if (img) img.classList.add('shown');
+}
+// The hat, wings, pet or cape the player wears, on either Home. The game's
+// own Cosmetics menu may have changed them, so they are read anew.
+async function _homeWearCosmetics(viewer) {
+  try {
+    const s = await window.icey.getSettings();
+    if (s && SettingsManager._settings) SettingsManager._settings.cosmetics = s.cosmetics;
+    if (!viewer.playerObject || (viewer !== _hgViewer && viewer !== _hqViewer)) return;
+    const worn = Cosmetics.get();
+    // A hat and a flying pet reach well above the head: a step back and a
+    // little lower, so neither is cut off at the top.
+    if (worn.hat || worn.pet) { viewer.zoom *= 0.82; viewer.playerWrapper.position.y -= 4; }
+    await Cosmetics.apply(viewer, worn, worn.customCape);
+  } catch (e) { console.warn('[home] cosmetics failed:', e); }
 }
 async function _hgInitSkin(username) {
   _hgDisposeSkin();
@@ -425,6 +439,8 @@ async function _hgInitSkin(username) {
     viewer.animation = new skinview3d.IdleAnimation();
     _hgViewer = viewer;
     await CharacterRig.apply(viewer, CharacterRig.get());
+    await _homeWearCosmetics(viewer);
+    if (_hgViewer !== viewer) return;                    // another player was drawn meanwhile
     if (!canvas.isConnected) { _hgDisposeSkin(); return; }
     canvas.classList.add('shown');
     _hgObserver = new ResizeObserver(() => {
@@ -1455,7 +1471,7 @@ let _hqWaveTimer = null;
 function _hqDisposeSkin() {
   clearTimeout(_hqWaveTimer);
   if (_hqSkinObserver) { _hqSkinObserver.disconnect(); _hqSkinObserver = null; }
-  if (_hqViewer) { try { CharacterRig.clear(_hqViewer); _hqViewer.dispose(); } catch (_) {} _hqViewer = null; }
+  if (_hqViewer) { try { Cosmetics.clear(_hqViewer); CharacterRig.clear(_hqViewer); _hqViewer.dispose(); } catch (_) {} _hqViewer = null; }
   _hqSkinAnim = '';
 }
 
@@ -1519,6 +1535,8 @@ async function _hqInitSkin(username) {
     _hqViewer = viewer;
     // Armor and whatever he holds, as chosen on the Character page.
     await CharacterRig.apply(viewer, CharacterRig.get());
+    await _homeWearCosmetics(viewer);
+    if (_hqViewer !== viewer) return;                    // another player was drawn meanwhile
     if (!canvas.isConnected) { _hqDisposeSkin(); return; }
     canvas.classList.add('shown');
     // Wave hello, then settle into the state the launcher is in.

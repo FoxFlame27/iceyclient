@@ -228,7 +228,9 @@ function writeJsonAtomic(filePath, data) {
     try { fs.unlinkSync(tmp); } catch (_e) { /* */ }
   }
   _mirrorToBackup(filePath);
+  if (_cloud && (filePath === INSTALLATIONS_FILE || filePath === SETTINGS_FILE)) _cloud.touch();
 }
+let _cloud = null;       // syncing with the player's other computers, made once the app is ready (cloud-sync.js)
 
 // ── Safety net for the launcher's small state files ─────────────────
 // The whole data folder has been wiped on this machine during an app
@@ -1784,6 +1786,7 @@ function launchMinecraft(installationId, opts = {}) {
 
     try {
       const launchId = ++mcLaunchCounter;
+      const spawnedAt = Date.now();
       _preferFastGpu(javaPath);
       const proc = spawn(javaPath, args, {
         cwd: installGameDir,
@@ -1875,6 +1878,8 @@ function launchMinecraft(installationId, opts = {}) {
 
       proc.on('close', (code) => {
         log('info', `MC #${launchId} (${launchUsername}) exited with code ${code}`);
+        try { _addPlaytime(installationId, (Date.now() - spawnedAt) / 1000); } catch (_) {}
+        if (_cloud) _cloud.touch(3000);
         mcProcesses.delete(launchId);
         usingHello('/using');
         if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
@@ -2052,6 +2057,81 @@ function _seedRecentServersFromLogs() {
   }
   return Array.from(seen, ([address, lastPlayed]) => ({ address, lastPlayed: Math.round(lastPlayed) }))
     .sort((x, y) => y.lastPlayed - x.lastPlayed).slice(0, 40);
+}
+
+// ── How long each installation was played ── (seconds). Decides whose
+// settings a new installation starts with. The first time, the game's own
+// logs say how much was played before this was counted.
+const PLAYTIME_FILE = path.join(DATA_DIR, 'playtime.json');
+function _readPlaytime() {
+  const saved = _readJsonSafe(PLAYTIME_FILE);
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
+  const out = {};
+  for (const inst of readInstallations()) {
+    const dir = path.join(getInstallGameDir(inst.id), 'logs');
+    let files = [];
+    try { files = fs.readdirSync(dir).filter(f => /^(latest\.log|\d{4}-\d\d-\d\d-\d+\.log\.gz)$/.test(f)).sort().reverse().slice(0, 60); } catch (_) { continue; }
+    let total = 0;
+    for (const f of files) {
+      try {
+        const file = path.join(dir, f);
+        if (fs.statSync(file).size > 6 * 1024 * 1024) continue;
+        const raw = fs.readFileSync(file);
+        const times = (f.endsWith('.gz') ? require('zlib').gunzipSync(raw) : raw).toString('utf8').match(/^\[(?:\d+\w+\d+ )?\d\d:\d\d:\d\d/gm);
+        if (!times || times.length < 2) continue;
+        const sec = (s) => { const [h, m, x] = s.slice(-8).split(':').map(Number); return h * 3600 + m * 60 + x; };
+        total += (sec(times[times.length - 1]) - sec(times[0]) + 86400) % 86400;
+      } catch (_) {}
+    }
+    if (total) out[inst.id] = total;
+  }
+  _writeJsonSafe(PLAYTIME_FILE, out);
+  return out;
+}
+function _addPlaytime(id, seconds) {
+  if (!fs.existsSync(PLAYTIME_FILE)) { _readPlaytime(); return; }      // the logs just read include this game
+  const all = _readPlaytime();
+  all[id] = Math.round((all[id] || 0) + seconds);
+  _writeJsonSafe(PLAYTIME_FILE, all);
+}
+
+// A new installation starts with the settings of the one played most: key
+// binds, field of view, video and sound, the HUD layout, what is worn, and
+// the multiplayer list.
+// Returns that installation's name, or null when there is none to follow.
+function _startWithUsualSettings(inst) {
+  const dst = getInstallGameDir(inst.id);
+  if (fs.existsSync(path.join(dst, 'options.txt'))) return null;
+  const played = _readPlaytime();
+  const from = readInstallations().filter(i => i.id !== inst.id).map((i) => {
+    try { return { inst: i, at: fs.statSync(path.join(getInstallGameDir(i.id), 'options.txt')).mtimeMs, played: played[i.id] || 0 }; } catch (_) { return null; }
+  }).filter(Boolean).sort((a, b) => b.played - a.played || b.at - a.at)[0];
+  if (!from) return null;
+  const src = getInstallGameDir(from.inst.id), Options = require('./game-options');
+  fs.mkdirSync(path.join(dst, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(dst, 'options.txt'), Options.carry(fs.readFileSync(path.join(src, 'options.txt'), 'utf-8'), from.inst.version, inst.version));
+  for (const rel of ['iceymod.json', 'iceyclient']) {
+    // The 1.8.9 mod keeps its HUD differently; what is worn is the same everywhere.
+    if (rel === 'iceymod.json' && Options.isOldEra(from.inst.version) !== Options.isOldEra(inst.version)) continue;
+    const file = path.join(src, 'config', rel);
+    if (fs.existsSync(file)) fs.cpSync(file, path.join(dst, 'config', rel), { recursive: true });
+  }
+  try { _mergeServersDat(path.join(src, 'servers.dat'), path.join(dst, 'servers.dat')); }
+  catch (e) { log('warn', 'servers for the new installation: ' + e.message); }
+  log('info', `New installation ${inst.name}: settings and servers of ${from.inst.name}`);
+  return from.inst.name;
+}
+
+// Mods and shaders do nothing without Fabric: nothing puts them into a
+// vanilla installation. Returns the refusal, or null when it is fine.
+const VANILLA_REFUSAL = 'This is a vanilla installation, and mods only run with Fabric';
+function _refuseVanilla(installationId) {
+  const inst = installationId && readInstallations().find(i => i.id === installationId);
+  return inst && inst.platform !== 'fabric' ? { error: VANILLA_REFUSAL, vanilla: true } : null;
+}
+function _refuseVanillaPath(dest) {
+  const parts = path.relative(INSTALLATIONS_DIR, path.resolve(String(dest || ''))).split(path.sep);
+  return parts[0] !== '..' && parts[1] === 'game' && /^(mods|shaderpacks)$/.test(parts[2] || '') ? _refuseVanilla(parts[0]) : null;
 }
 
 function _readRecentServers() {
@@ -3528,9 +3608,8 @@ function _cleanWear(wear) {
   if (clean.cape) clean.wings = null;        // both sit on the back
   return clean;
 }
-function _applyCosmetics(wear, capeBuf, capeChanged) {
-  const clean = _cleanWear(wear);
-  if (capeBuf && capeBuf.length > 512 * 1024) return { error: 'Cape picture too large' };
+// Into every installation, for the mod to read. Returns how many.
+function _writeCosmetics(clean, capeBuf, capeChanged) {
   _cosmeticsAt = Date.now();
   let count = 0;
   for (const inst of readInstallations()) {
@@ -3548,6 +3627,32 @@ function _applyCosmetics(wear, capeBuf, capeChanged) {
       log('warn', 'cosmetics for installation ' + inst.id + ' failed: ' + e.message);
     }
   }
+  return count;
+}
+// Chosen on another computer: the same here. The picture of a cape from the
+// gallery is drawn by the Cosmetics page; that computer has already given it
+// to the network, so it is fetched from there.
+async function _cosmeticsFromCloud(saved) {
+  if (!saved || typeof saved !== 'object') return;
+  const clean = _cleanWear(saved);
+  let buf = null;
+  if (clean.cape === 'custom') {
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(saved.customCape || ''));
+    if (m) buf = Buffer.from(m[1], 'base64');
+  } else if (clean.cape) {
+    try {
+      const auth = readAuth();
+      const res = await fetch(`${ICEY_NETWORK_BASE_URL}/capes/${auth.uuid}`);
+      if (res.ok) buf = Buffer.from(await res.arrayBuffer());
+    } catch (_) {}
+  }
+  if (buf && (buf.length < 8 || buf.length > 512 * 1024 || buf.readUInt32BE(0) !== 0x89504e47)) buf = null;
+  _writeCosmetics(clean, buf, !clean.cape || !!buf);
+}
+function _applyCosmetics(wear, capeBuf, capeChanged) {
+  const clean = _cleanWear(wear);
+  if (capeBuf && capeBuf.length > 512 * 1024) return { error: 'Cape picture too large' };
+  const count = _writeCosmetics(clean, capeBuf, capeChanged);
   // To the Icey network, for everyone else (quietly: it also works without).
   (async () => {
     try {
@@ -6370,6 +6475,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('launch-mc', async (_, installationId, opts) => {
     try {
+      if (_cloud) await _cloud.ready(installationId);
       return await launchMinecraft(installationId, opts || {});
     } catch (e) {
       return { error: e.message };
@@ -6405,7 +6511,17 @@ app.whenReady().then(() => {
   // Installations
   ipcMain.handle('get-installations', () => readInstallations());
 
-  ipcMain.handle('save-installation', (_, data) => _saveInstallation(data));
+  ipcMain.handle('save-installation', (_, data) => {
+    const isNew = data && data.id && !readInstallations().some(i => i.id === data.id);
+    const list = _saveInstallation(data);
+    if (isNew) {
+      try {
+        const from = _startWithUsualSettings(data);
+        if (from) broadcast('mc-event', { type: 'toast', level: 'info', message: 'Starts with your settings and servers from ' + from });
+      } catch (e) { log('warn', 'settings for the new installation: ' + e.message); }
+    }
+    return list;
+  });
   function _saveInstallation(data) {
     // Remove from deleted list if re-creating
     const deleted = readDeletedIds();
@@ -6420,6 +6536,9 @@ app.whenReady().then(() => {
     } else {
       installations.push(data);
     }
+    // One is selected at a time. (Reading the list picks the first one when
+    // none is, so pages saving the list one by one used to end up with two.)
+    if (data.selected) for (const i of installations) if (i.id !== data.id) i.selected = false;
     writeInstallations(installations);
     return installations;
   }
@@ -6483,6 +6602,9 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('copy-file', async (_, src, dest) => {
+    const no = _refuseVanillaPath(dest);
+    if (no) return no;
+    if (_cloud) _cloud.touch();
     try {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(src, dest);
@@ -6611,6 +6733,8 @@ app.whenReady().then(() => {
     const dst = installations.find(i => i.id === targetId);
     if (!src || !dst) return { error: 'Installation not found' };
     if (src.id === dst.id) return { error: 'Pick a different installation to copy from' };
+    const no = _refuseVanilla(dst.id);
+    if (no) return no;
     const result = await _copyModsBetween(src, dst, getInstallGameDir(src.id), getInstallGameDir(dst.id), send);
     try { result.packs = _copyPacksBetween(getInstallGameDir(src.id), getInstallGameDir(dst.id)); }
     catch (e) { log('warn', '[COPY-MODS] packs not copied: ' + e.message); result.packs = { resource: [], shader: [] }; }
@@ -6836,6 +6960,7 @@ app.whenReady().then(() => {
   }
 
   ipcMain.handle('delete-mod', (_, installationId, filename) => {
+    if (_cloud) _cloud.touch();
     const gameDir = getInstallGameDir(installationId);
     const mcDir = getDefaultMcDir();
     let deleted = false;
@@ -6906,6 +7031,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('toggle-mod', (_, installationId, filename) => {
+    if (_cloud) _cloud.touch();
     const gameDir = getInstallGameDir(installationId);
     const modsDir = path.join(gameDir, 'mods');
     const filePath = path.join(modsDir, filename);
@@ -6935,6 +7061,8 @@ app.whenReady().then(() => {
 
   // Iris Shaders install via Modrinth API
   ipcMain.handle('install-iris', async (_, mcVersion, installationId) => {
+    const no = _refuseVanilla(installationId);
+    if (no) return no;
     const gameDir = installationId ? getInstallGameDir(installationId) : getDefaultMcDir();
     try {
       // Find Iris versions compatible with this MC version
@@ -7004,6 +7132,8 @@ app.whenReady().then(() => {
   ipcMain.handle('ensure-shader-deps', async (_, installationId, mcVersion) => {
     try {
       if (!installationId) return { error: 'No installation selected' };
+      const no = _refuseVanilla(installationId);
+      if (no) return no;
       const gameDir = getInstallGameDir(installationId);
       const modsDir = path.join(gameDir, 'mods');
       fs.mkdirSync(modsDir, { recursive: true });
@@ -7090,8 +7220,11 @@ app.whenReady().then(() => {
 
   // Downloads
   ipcMain.handle('download-file', async (_, url, dest) => {
+    const no = _refuseVanillaPath(dest);
+    if (no) return no;
     try {
       await downloadFile(url, dest);
+      if (_cloud) _cloud.touch();
       return { success: true, path: dest };
     } catch (e) {
       return { error: e.message };
@@ -7449,6 +7582,78 @@ app.whenReady().then(() => {
   };
   _installFabricLoader = installFabricLoader;
   ipcMain.handle('install-fabric', (_, installationId, mcVersion) => installFabricLoader(installationId, mcVersion));
+  // Why the Icey mod would be missing from this game: 'vanilla', 'no-build'
+  // (none for that Minecraft version), or null when it is there or was
+  // switched off on purpose.
+  ipcMain.handle('icey-mod-missing', (_, installationId) => {
+    const inst = readInstallations().find(i => i.id === installationId);
+    if (!inst || readSettings().iceyModsEnabled === false) return null;
+    const build = !!_pickIceyJar('client', inst.version);
+    const reason = inst.platform !== 'fabric' ? 'vanilla' : build ? null : 'no-build';
+    return reason && { reason, build, name: inst.name, version: inst.version };
+  });
+  // A vanilla installation becomes a Fabric one; worlds and settings stay.
+  ipcMain.handle('make-fabric', async (_, installationId) => {
+    const find = () => readInstallations().find(i => i.id === installationId);
+    const inst = find();
+    if (!inst) return { error: 'Installation not found' };
+    if (Array.from(mcProcesses.values()).some(p => p.installationId === installationId)) return { error: 'Close that game first' };
+    try {
+      await _ensureVersionFiles(inst.version);
+      const r = await installFabricLoader(inst.id, inst.version);
+      if (r && r.error) return r;
+    } catch (e) { return { error: e.message }; }
+    const now = find();
+    if (!now) return { error: 'Installation not found' };
+    _saveInstallation({ ...now, platform: 'fabric', fabricActive: true });
+    return { success: true };
+  });
+
+  // The game itself (version file and jar), when it is not here yet.
+  async function _ensureVersionFiles(version) {
+    const vDir = path.join(getDefaultMcDir(), 'versions', version);
+    const jsonPath = path.join(vDir, version + '.json'), jarPath = path.join(vDir, version + '.jar');
+    if (fs.existsSync(jsonPath) && fs.existsSync(jarPath)) return;
+    const manifest = await httpGet('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json');
+    const entry = ((manifest && manifest.versions) || []).find(v => v.id === version);
+    if (!entry) throw new Error('Minecraft ' + version + ' is not a version that can be downloaded');
+    fs.mkdirSync(vDir, { recursive: true });
+    const detail = await httpGet(entry.url);
+    const client = detail && detail.downloads && detail.downloads.client;
+    if (!client || !client.url) throw new Error('No game download for Minecraft ' + version);
+    if (!fs.existsSync(jarPath)) await downloadFile(client.url, jarPath);
+    if (!fs.existsSync(jsonPath)) await downloadFile(entry.url, jsonPath);
+  }
+
+  // ── The same launcher on every computer of one account (cloud-sync.js) ──
+  _cloud = require('./cloud-sync').makeCloudSync({
+    log, dataDir: DATA_DIR, getInstallGameDir,
+    call: _socialCall,
+    activeUuid: () => { const a = readAuth(); return a && a.type !== 'offline' && a.uuid ? a.uuid : null; },
+    hasAccount: (uuid) => readAuthStore().accounts.some(a => a.uuid === uuid),
+    gameRunning: () => mcProcesses.size > 0,
+    readInstallations, saveInstallation: _saveInstallation, deletedIds: readDeletedIds,
+    readSettings, writeSettings,
+    readServers: _readServersDatRaw, writeServers: _writeServersDat,
+    readRecent: _readRecentServers, writeRecent: (list) => _writeJsonSafe(RECENT_SERVERS_FILE, list),
+    readPlaytime: _readPlaytime, writePlaytime: (all) => _writeJsonSafe(PLAYTIME_FILE, all),
+    readModId: (buf) => { try { const m = _readFabricModMetaFromBuffer(buf, 0); return (m && m.id) || null; } catch (_) { return null; } },
+    modrinthByHash: (hashes) => _modrinthPostJson('https://api.modrinth.com/v2/version_files', { hashes, algorithm: 'sha1' }),
+    fetchFile: _installResolvedFile,
+    prepareInstallation: async (id, version, platform) => {
+      await _ensureVersionFiles(version);
+      if (platform !== 'fabric') return;
+      const r = await installFabricLoader(id, version);
+      if (r && r.error) throw new Error(r.error);
+    },
+    cosmeticsChanged: (c) => { _cosmeticsFromCloud(c).catch(() => {}); },
+    changed: (what) => { try { broadcast('cloud-synced', what); } catch (_) {} },
+  });
+  ipcMain.handle('cloud-status', () => _cloud.status());
+  ipcMain.handle('cloud-sync-now', () => _cloud.sync());
+  ipcMain.handle('cloud-forget', () => _cloud.forget());
+  _cloud.touch(4000);
+  setInterval(() => _cloud.touch(1), 3 * 60 * 1000).unref();
 
   // ── Import from other clients (mods, servers, settings, accounts) ──
   // A new Fabric installation for one game folder of another client; an
@@ -7458,20 +7663,7 @@ app.whenReady().then(() => {
     let installations = readInstallations();
     let inst = installations.find(i => i.importedFrom === source.path && i.version === version);
     if (!inst) {
-      const mcDir = getDefaultMcDir();
-      const vDir = path.join(mcDir, 'versions', version);
-      const jsonPath = path.join(vDir, version + '.json'), jarPath = path.join(vDir, version + '.jar');
-      if (!fs.existsSync(jsonPath) || !fs.existsSync(jarPath)) {
-        const manifest = await httpGet('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json');
-        const entry = ((manifest && manifest.versions) || []).find(v => v.id === version);
-        if (!entry) throw new Error('Minecraft ' + version + ' is not a version that can be downloaded');
-        fs.mkdirSync(vDir, { recursive: true });
-        const detail = await httpGet(entry.url);
-        const client = detail && detail.downloads && detail.downloads.client;
-        if (!client || !client.url) throw new Error('No game download for Minecraft ' + version);
-        if (!fs.existsSync(jarPath)) await downloadFile(client.url, jarPath);
-        if (!fs.existsSync(jsonPath)) await downloadFile(entry.url, jsonPath);
-      }
+      await _ensureVersionFiles(version);
       const taken = new Set(installations.map(i => String(i.name).toLowerCase()));
       let name = source.name === source.client ? source.client + ' ' + version : source.name;
       if (taken.has(name.toLowerCase())) name = source.client + ': ' + source.name;
@@ -7699,7 +7891,9 @@ app.whenReady().then(() => {
       return { error: 'Max ' + MAX_ACCOUNTS + ' accounts saved. Remove one first.' };
     }
     try {
-      return await microsoftLogin();
+      const auth = await microsoftLogin();
+      _cloud.touch(500);
+      return auth;
     } catch (e) {
       // Closing the login window with X: drop accounts that can't be used
       // anyway (session gone, no refresh path) instead of leaving them in
@@ -7735,7 +7929,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('import-launcher-accounts', () => {
-    try { return { success: true, ...importOfficialLauncherAccounts() }; } catch (e) { return { error: e.message }; }
+    try { const r = importOfficialLauncherAccounts(); _cloud.touch(500); return { success: true, ...r }; } catch (e) { return { error: e.message }; }
   });
   ipcMain.handle('open-official-launcher', async () => {
     try { return await openOfficialLauncher(); } catch (e) { return { error: e.message }; }
@@ -7786,6 +7980,7 @@ app.whenReady().then(() => {
     if (!store.accounts.find(a => a.uuid === uuid)) return { error: 'Account not found' };
     store.activeUuid = uuid;
     writeAuthStore(store);
+    _cloud.touch(500);
     const active = store.accounts.find(a => a.uuid === uuid);
     return { success: true, active: { username: active.username, uuid: active.uuid, skinUrl: active.skinUrl || null } };
   });

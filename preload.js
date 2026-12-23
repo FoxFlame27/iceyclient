@@ -30,6 +30,19 @@ contextBridge.exposeInMainWorld('icey', {
   deleteInstallation: (id) => ipcRenderer.invoke('delete-installation', id),
   updateInstallationImage: (id, imagePath) => ipcRenderer.invoke('update-installation-image', id, imagePath),
 
+  iceyModMissing: (id) => ipcRenderer.invoke('icey-mod-missing', id),
+  makeFabric: (id) => ipcRenderer.invoke('make-fabric', id),
+
+  // The same installations and settings on every computer of the account
+  cloudStatus: () => ipcRenderer.invoke('cloud-status'),
+  cloudSyncNow: () => ipcRenderer.invoke('cloud-sync-now'),
+  cloudForget: () => ipcRenderer.invoke('cloud-forget'),
+  onCloudSynced: (callback) => {
+    const handler = (_, data) => callback(data);
+    ipcRenderer.on('cloud-synced', handler);
+    return () => ipcRenderer.removeListener('cloud-synced', handler);
+  },
+
   // Settings
   getSettings: () => ipcRenderer.invoke('get-settings'),
   saveSettings: (data) => ipcRenderer.invoke('save-settings', data),

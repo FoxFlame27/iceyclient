@@ -318,6 +318,7 @@ const Cosmetics = {
         if (!viewer.playerObject) { viewer.__cosFrame = 0; return; }
         viewer.__cosFrame = requestAnimationFrame(loop);
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        if (viewer.renderPaused) return;            // nobody sees it
         const t = (now - t0) / 1000;
         for (const m of viewer.__cos || []) {
           this._place(m, t);

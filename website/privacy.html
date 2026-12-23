@@ -48,7 +48,7 @@
   <h2>What stays on your computer</h2>
   <ul>
     <li>Your Microsoft and Minecraft sign-in. You sign in on Microsoft's own page; the launcher never sees your password. The tokens it gets back are stored on your computer and are sent only to Microsoft and Mojang.</li>
-    <li>Your installations, worlds, mods, resource packs, settings and game logs.</li>
+    <li>Your worlds, screenshots, game logs, and the files of your mods and resource packs.</li>
   </ul>
 
   <h2>What the Icey Client server gets</h2>
@@ -68,6 +68,9 @@
   <h3>Cosmetics and capes</h3>
   <p>If you wear a hat, wings, a pet or a cape from Icey Client, the server stores which ones, and when you last changed your cape, under your Minecraft account id. The cape picture is stored too, including a picture of your own if you choose one. Anyone can look this up by account id; that is how other Icey Client players see what you wear. Taking everything off removes it from the server.</p>
 
+  <h3>Sync between computers</h3>
+  <p>So that your other computers have the same launcher, the server stores one copy under your Minecraft account id of: the names and versions of your installations and how long you played each, which mods and packs are in them (file names and fingerprints, not the files), your game and launcher settings including key binds, your multiplayer server lists, and the servers you joined last with the time. Only a launcher signed in to your account can read it. It is not end-to-end encrypted. Turning off "Sync Between Computers" under Settings, Network deletes the copy; another computer of yours that still has it on would send its own again.</p>
+
   <h3>Downloads from iceymc.com</h3>
   <p>To count each computer once, a download button sets one cookie (<code>icey_dl</code>) and the server stores a scrambled fingerprint (a salted hash) of your address and browser, together with which system you downloaded for, when, and which link brought you to the site. The address itself is not stored. This is the only cookie on the site.</p>
 
@@ -76,9 +79,9 @@
 
   <h2>What is not collected</h2>
   <ul>
-    <li>No location or country lookup, and no history of when you played.</li>
+    <li>No location or country lookup, and no history of when you played, other than what "Sync between computers" above stores for you.</li>
     <li>No email address, real name or payment details. Icey Client is free and has no accounts of its own.</li>
-    <li>Nothing about your files, your worlds, the servers you join or what you type in game chat.</li>
+    <li>Nothing about your worlds, your other files or what you type in game chat.</li>
   </ul>
 
   <h2>Other services the launcher talks to</h2>
@@ -97,6 +100,7 @@
   <ul>
     <li>"Launcher is open" and "in a game" signals: about a minute, in memory only.</li>
     <li>Friends, messages, cosmetics and capes: until you remove them or ask for them to be deleted.</li>
+    <li>The sync copy: until you turn sync off or ask for it to be deleted.</li>
     <li>Feedback: the newest 3000 entries.</li>
     <li>Download fingerprints: for as long as the download count is shown.</li>
     <li>Server logs: about 14 days.</li>
