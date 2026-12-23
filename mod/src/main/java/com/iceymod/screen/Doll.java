@@ -80,6 +80,8 @@ final class Doll {
     private static final class Solid {
         final float[] c, ex, ey, ez;
         final boolean worn;
+        /** A see-through box: what is inside it is drawn first and shines through. */
+        boolean glassy;
         final Runnable draw;
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
         int behind;
@@ -122,11 +124,40 @@ final class Doll {
             }
         }
         if (res != 2) return res;
-        // They cut into each other: what is worn lies over the body, a shell over what is inside it.
-        if (a.worn != b.worn) return b.worn ? 1 : -1;
+        // They cut into each other: what is worn lies over the body where it comes out at the front, a shell over what is inside it.
+        if (a.worn != b.worn) return comesForward(a.worn ? b : a, a.worn ? a : b) == b.worn ? 1 : -1;
         boolean ab = a.holds(b.c), ba = b.holds(a.c);
-        if (ab || ba) return a.volume() > b.volume() ? -1 : 1;
+        if (ab || ba) {
+            boolean aBig = a.volume() > b.volume();
+            Solid big = aBig ? a : b, small = aBig ? b : a;
+            boolean smallInFront = !big.glassy && comesForward(big, small);
+            return smallInFront == aBig ? 1 : -1;
+        }
         return b.c[2] > a.c[2] ? 1 : -1;
+    }
+
+    /**
+     * Two boxes cut into each other: whether {@code set} (an eye in a face,
+     * a hat on a head, the middle of the wings in the back) comes out of
+     * {@code in} mostly towards the viewer. Then it goes on top, else it is
+     * hidden. Always putting it below hid the faces of pets; always putting
+     * it on top showed what sits on the back through the chest.
+     */
+    private static boolean comesForward(Solid in, Solid set) {
+        float near = 0f, away = 0f;
+        for (int k = 0; k < 3; k++) {
+            float[] e = k == 0 ? in.ex : k == 1 ? in.ey : in.ez;
+            float l = len(e);
+            if (l < 1e-5f) continue;
+            float nx = e[0] / l, ny = e[1] / l, nz = e[2] / l;
+            float d = (set.c[0] - in.c[0]) * nx + (set.c[1] - in.c[1]) * ny + (set.c[2] - in.c[2]) * nz;
+            float r = Math.abs(set.ex[0] * nx + set.ex[1] * ny + set.ex[2] * nz) + Math.abs(set.ey[0] * nx + set.ey[1] * ny + set.ey[2] * nz) + Math.abs(set.ez[0] * nx + set.ez[1] * ny + set.ez[2] * nz);
+            for (int s = -1; s <= 1; s += 2) {
+                float out = s * d + r - l;
+                if (s * nz > 0.02f) near = Math.max(near, out); else if (s * nz < -0.02f) away = Math.max(away, out);
+            }
+        }
+        return near > 0.01f && near >= away - 0.05f;
     }
 
     private static void inOrder(java.util.List<Solid> all) {
@@ -160,7 +191,9 @@ final class Doll {
                     org.joml.Vector3f v = at.transformDirection(new org.joml.Vector3f(k == 0 ? q[3] / 2 : 0, k == 1 ? q[4] / 2 : 0, k == 2 ? q[5] / 2 : 0));
                     e[k] = new float[] { v.x, v.y, v.z };
                 }
-                out.add(new Solid(new float[] { c.x, c.y, c.z }, e[0], e[1], e[2], true, () -> wornBox(g, m, b, at, fx, fy, unit, col)));
+                Solid box = new Solid(new float[] { c.x, c.y, c.z }, e[0], e[1], e[2], true, () -> wornBox(g, m, b, at, fx, fy, unit, col));
+                box.glassy = part.alpha >= 0;
+                out.add(box);
             }
         }
     }

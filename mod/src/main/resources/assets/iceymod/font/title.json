@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "iceymod:font/cosmetics_button.png",
+      "ascent": 10,
+      "height": 14,
+      "chars": [
+        "\ue000"
+      ]
+    }
+  ]
+}
