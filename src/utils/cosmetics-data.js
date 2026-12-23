@@ -226,7 +226,7 @@
     },
     {
       id: 'allay', name: 'Allay', desc: 'Brings you things. Mostly it just wants to dance.',
-      mount: 'float', scale: 1, offset: [11, 4.5, 0.5],
+      mount: 'float', scale: 1, offset: [11.6, 4.7, 0.7],
       parts: [
         P([
           // The game's own proportions: a tiny chest with a torn hem, two short arms at its sides.
