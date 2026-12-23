@@ -418,7 +418,9 @@ const Cosmetics = {
   // Pictures of the hats and pets, made once with a small 3D view of
   // their own: the real model from the front-left, fitted to the frame.
   _pics: new Map(),
-  async makePictures(size) {
+  // A few at a time, so the page never stands still while they are made;
+  // each(item) is called as soon as an item's picture is there.
+  async makePictures(size, each) {
     const todo = this.items().filter(i => i.slot !== 'cape' && !this._pics.has(i.id));
     if (!todo.length || !window.skinview3d) return;
     const canvas = document.createElement('canvas');
@@ -429,7 +431,15 @@ const Cosmetics = {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) { const k = this._hash(x, y, 4); sg.fillStyle = k < 0.25 ? '#55617a' : k > 0.8 ? '#647190' : '#5d6984'; sg.fillRect(x, y, 1, 1); }
       await v.loadSkin(skin, { model: 'default' });
       v.globalLight.intensity = 2.6; v.cameraLight.intensity = 1.1;
-      for (const it of todo) { this.renderItem(v, it, it.mount === 'back' ? Math.PI - 0.35 : 0.6); this._pics.set(it.id, canvas.toDataURL('image/png')); }
+      let since = performance.now();
+      for (const it of todo) {
+        if (!this._pics.has(it.id)) {
+          this.renderItem(v, it, it.mount === 'back' ? Math.PI - 0.35 : 0.6);
+          this._pics.set(it.id, canvas.toDataURL('image/png'));
+        }
+        if (each) each(it);
+        if (performance.now() - since > 14) { await new Promise(r => setTimeout(r, 0)); since = performance.now(); }
+      }
     } finally { v.dispose(); }
   },
 

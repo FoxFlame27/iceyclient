@@ -266,6 +266,25 @@ body::after {
 :root:not([data-layout="liquid"]) .page { padding-top: 12px; }
 :root:not([data-layout="liquid"]) #toast-container { top: calc(var(--topbar-h) + 22px); }
 
+/* Classic has no bar at the top: the account and the window's buttons
+   stand in the corner by themselves (what is left of the bar moves the
+   window), and the home page reaches up to the edge. */
+:root:not([data-layout="liquid"]):not([data-layout="frost"]) #titlebar {
+  left: 50%;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root:not([data-layout="liquid"]):not([data-layout="frost"]) .titlebar-left { display: none; }
+:root:not([data-layout="liquid"]):not([data-layout="frost"]) .titlebar-chip {
+  background: var(--glass-1);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+:root:not([data-layout="liquid"]):not([data-layout="frost"]) #page-container:has(#page-home.active) { top: 8px; }
+
 /* ── Launch button ── */
 .launch-btn {
   border-radius: 18px;

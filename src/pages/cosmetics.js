@@ -81,16 +81,20 @@ async function CosmeticsPageInit() {
       </div>
     </div>`;
 
-  try { await Cosmetics.makePictures(400); } catch (e) { console.warn('[cosmetics] pictures failed:', e); }
-  if (!page.querySelector('.cos')) return;
-  for (const cv of page.querySelectorAll('canvas[data-thumb]')) {
-    const it = Cosmetics.byId(cv.dataset.thumb);
+  const cards = new Map([...page.querySelectorAll('canvas[data-thumb]')].map(cv => [cv.dataset.thumb, cv]));
+  const draw = (it) => {
+    const cv = cards.get(it.id);
+    if (!cv || !cv.isConnected) return;
     try { Cosmetics.thumb(it, cv); } catch (e) { console.warn('[cosmetics] picture failed:', it.id, e); }
-  }
+  };
+  // The page can be used at once; the pictures of the models fill in.
+  for (const id of cards.keys()) draw(Cosmetics.byId(id));
   _cosOwnArt();
   _cosApplyFilter();
   _cosSync();
   _cosInitViewer();
+  try { await Cosmetics.makePictures(400, draw); } catch (e) { console.warn('[cosmetics] pictures failed:', e); }
+  if (page.querySelector('.cos')) _cosSync();
 }
 
 function _cosOwnArt() {
