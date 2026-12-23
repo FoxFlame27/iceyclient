@@ -1071,9 +1071,9 @@
     {
       id: 'backpack', name: 'Adventure Backpack', desc: 'Has a lantern, a blanket and forty loose seeds.', still: true,
       parts: [P([
-        B(-3.6, -9.4, -6, 7.2, 8, 3.2, '#a0522d', 'cloth'), B(-3.7, -4, -6.3, 7.4, 2.8, 3.5, '#b8683c', 'cloth'), B(-0.7, -5, -6.6, 1.4, 1.6, 0.6, '#f0c23c', 'metal'), B(-2.6, -8.8, -7.2, 5.2, 3.2, 1.4, '#8a4524', 'cloth'),
-        B(-3.7, -2.9, -8.2, 7.4, 2.3, 2.6, '#3f7fc4', 'cloth'), B(-2.6, -3, -8.3, 0.8, 2.4, 2.8, '#4a2c18', 'cloth'), B(1.8, -3, -8.3, 0.8, 2.4, 2.8, '#4a2c18', 'cloth'),
-      ], { kids: [P([B(-0.9, -3, -0.9, 1.8, 2.2, 1.8, '#ffc94a', 'glow'), B(-1, -0.9, -1, 2, 0.7, 2, '#3a3f4c', 'metal'), B(-0.2, -0.3, -0.2, 0.4, 0.8, 0.4, '#3a3f4c', 'metal')], { pivot: [1.6, -5.4, -8.2], anim: [swing('x', 0.14, 2.6)] })] })],
+        B(-3.7, -10, -7.6, 7.4, 9, 4.8, '#a0522d', 'cloth'), B(-3.75, -4.2, -8, 7.5, 3.3, 5.2, '#b8683c', 'cloth'), B(-0.8, -5.2, -8.4, 1.6, 1.8, 0.7, '#f0c23c', 'metal'), B(-3, -9.6, -9.2, 6, 4, 1.8, '#8a4524', 'cloth'), B(-3.1, -6.4, -9.4, 6.2, 1.1, 2, '#a85a32', 'cloth'), ...both(s => [B(at2(s, 2.2, 0.8), -9.8, -8.2, 0.8, 8.6, 0.7, '#4a2c18', 'cloth')]),
+        B(-4.2, -0.8, -8.7, 8.4, 2.6, 2.8, '#3f7fc4', 'cloth'), B(-2.8, -0.9, -8.8, 0.9, 2.8, 3, '#4a2c18', 'cloth'), B(1.9, -0.9, -8.8, 0.9, 2.8, 3, '#4a2c18', 'cloth'),
+      ], { kids: [P([B(-0.9, -3, -0.9, 1.8, 2.2, 1.8, '#ffc94a', 'glow'), B(-1, -0.9, -1, 2, 0.7, 2, '#3a3f4c', 'metal'), B(-0.2, -0.3, -0.2, 0.4, 0.8, 0.4, '#3a3f4c', 'metal')], { pivot: [2.4, -3.2, -9.2], anim: [swing('x', 0.14, 2.6)] })] })],
     },
   );
 
@@ -1149,7 +1149,15 @@
   // Backpacks: the straps in front, and what they hang on.
   const straps = (c, d, m) => both(s => [B(at2(s, 4.4, 2), -18, 5, 2, 16.4, 0.8, c, 'plain', { pal: { c, d, s: '#e6cfa4' }, f: grid(2, 16, (x, y) => (y % 3 === 1 && x === 0 ? 's' : x ? 'd' : 'c')) }), B(at2(s, 3.9, 3), -10, 4.9, 3, 2, 1.2, m, 'metal')]);
   // The pack itself is one group behind the straps. No wider than 8.1 and not below the belt: arms and legs swing past it.
-  const pack = (st, parts) => [P(st), P([], { pivot: [0, 0.8, -0.4], kids: parts })];
+  // They are big to the back and upwards instead: what stands still is stretched, what moves only changes place,
+  // and `top` goes on the lid, behind the head (z < -12.5) and under the rim of a helmet (y < 3.6).
+  const DEEP = 1.42, TALL = 1.1, upY = (y) => (y + 22) * TALL - 22, outZ = (z) => (z + 4.6) * DEEP - 4.6;
+  const pack = (st, parts, top) => [P(st), P([], { pivot: [0, -0.4, -0.4], kids: [
+    ...parts.map(q => (q.pivot ? { ...q, pivot: [q.pivot[0], upY(q.pivot[1]), outZ(q.pivot[2])] } : { ...q, boxes: q.boxes.map(([x, y, z, w, h, d, ...more]) => [x, upY(y), outZ(z), w, h * TALL, d * DEEP, ...more]) })),
+    ...(top || []),
+  ] })];
+  // Something rolled up and strapped on top.
+  const roll = (x, w, y, z, d, c, c2, belt) => [B(x, y, z, w, d, d, c, 'cloth', { pal: { a: c, b: c2 }, s: ['aaaa', 'abba', 'abaa', 'aabb'] }), B(x + 0.4, y - 0.3, z + 0.6, w - 0.8, d + 0.6, d - 1.2, c, 'cloth'), B(x + 0.4, y + 0.6, z - 0.3, w - 0.8, d - 1.2, d + 0.6, c, 'cloth'), ...[x + 1.6, x + w - 2.8].map(q => B(q, y - 0.5, z - 0.5, 1.2, d + 1, d + 1, belt, 'cloth')), ...[x + 1.8, x + w - 2.6].map(q => B(q, y + d / 2 - 0.6, z - 0.8, 0.8, 1.4, 0.5, '#ffd23a', 'metal'))];
   const worn = { still: true, scale: 0.46 };
   const FISH = { pal: { o: '#ff7f1f', d: '#d95a10', w: '#ffffff', k: '#15120f', y: '#ffb347' }, l: ['kooow', 'oywoo', 'odwdo'], r: ['wooko', 'oowyo', 'odwdo'] };
   const CREEP = grid(16, 18, (x, y) => {
@@ -1223,18 +1231,23 @@
     {
       id: 'aquarium_pack', name: 'Aquarium Backpack', desc: 'He thinks you are the pet.', ...worn,
       parts: pack(straps('#2c7a8c', '#1c5666', '#e3b23c'), [P([
-        B(-8.1, -21, -15.5, 16.2, 2.4, 10.9, '#c98d3a', 'metal'), B(-8.1, -5.4, -15.5, 16.2, 2, 10.9, '#c98d3a', 'metal'), B(-7.5, -3.4, -14.5, 15, 1, 9, '#8a5a24', 'metal'),
-        ...both(s => [-15.5, -6].map(z => B(at2(s, 6.5, 1.5), -18.6, z, 1.5, 13.2, 1.5, '#e3b23c', 'metal'))), B(-7, -18.6, -5.4, 14, 13.2, 0.8, '#1c5666', 'plain'),
+        B(-8.1, -21, -15.5, 16.2, 2.4, 10.9, '#c98d3a', 'metal'), B(-8.1, -5.4, -15.5, 16.2, 2, 10.9, '#c98d3a', 'metal'), B(-7.5, -3.4, -14.5, 15, 0.6, 9, '#8a5a24', 'metal'),
+        ...both(s => [-15.5, -6.2].map(z => B(at2(s, 6.5, 1.5), -18.6, z, 1.5, 13.2, 1.5, '#e3b23c', 'metal'))), B(-7, -18.6, -5.4, 14, 13.2, 0.8, '#1c5666', 'plain'),
         // Sand with pebbles, a rock, coral and a little chest.
         B(-7, -18.8, -14.2, 14, 1.8, 8.8, '#e8d49a', 'snow'), B(3.4, -17, -13.4, 3, 2, 2.6, '#7d8a98', 'stone'), B(4.2, -15, -12.8, 1.6, 1, 1.6, '#93a0ae', 'stone'), B(-6.2, -17, -13.4, 1, 3.4, 1, '#ff6f9a', 'soft'), B(-5.2, -15.6, -13.4, 1.4, 1, 1, '#ff6f9a', 'soft'), B(-6.2, -13.8, -13.4, 1, 1, 1, '#ffb0c8', 'soft'), B(-3.6, -17, -8.6, 3.4, 1.6, 2.2, '#8a5a24', 'bark'), B(-3.6, -15.4, -8.6, 3.4, 1, 2.2, '#a87234', 'bark'), B(-2.3, -15.8, -8.9, 0.8, 1, 0.5, '#ffd23a', 'metal'),
         // The light in the lid.
-        B(-5, -5.8, -12, 10, 0.6, 4, '#eafcff', 'glow'), B(-1.5, -2.6, -14.4, 3, 0.7, 2, '#e3b23c', 'metal')]),
+        B(-5, -5.8, -12, 10, 0.6, 4, '#eafcff', 'glow')]),
         ...[[5.2, -8.4, 7, '#3fae5a'], [3.6, -7.4, 5, '#58c874'], [-5.6, -8, 6, '#3fae5a']].map(([x, z, h, c], i) => P([B(-0.5, 0, -0.5, 1, h, 1, c, 'soft'), B(0.3, h * 0.4, -0.4, 1, 1, 0.8, c, 'soft'), B(-1.2, h * 0.65, -0.4, 1, 1, 0.8, c, 'soft')], { pivot: [x, -17, z], anim: [swing('z', 0.14, 1.4, i * 1.7)] })),
         // The fish goes round and round, tail first to last.
         P([], { pivot: [0, -11, -9.9], anim: [spin(-0.8), bob(0.9, 1.3)], kids: [P([B(-0.9, -1.5, -2.5, 1.8, 3, 5, '#ff7f1f', 'plain', { ...FISH, t: ['d', 'o'], f: ['yy', 'yo', 'oo'] }), B(-0.4, 1.5, -1.2, 0.8, 1.2, 2.6, '#ff9a3a', 'soft'), B(-0.3, -2.4, -0.6, 0.6, 1, 1.6, '#ff9a3a', 'soft'), ...both(s => [B(at2(s, 0.9, 0.7), -0.8, -0.4, 0.7, 0.8, 1.4, '#ffb347', 'soft')])], { pivot: [2.3, 0, 0], kids: [P([B(-0.3, -1.7, -2.2, 0.6, 3.4, 2.2, '#ffb347', 'soft')], { pivot: [0, 0, -2.3], anim: [swing('y', 0.5, 7)] })] })] }),
         P([], { pivot: [0, -14.4, -10], anim: [spin(1.2, 'y'), bob(0.6, 1.9)], kids: [P([B(-0.5, -0.7, -1.3, 1, 1.4, 2.4, '#5a8cff', 'soft'), B(-0.2, -0.8, -2.2, 0.4, 1.6, 1, '#ffe04a', 'soft')], { pivot: [-2.6, 0, 0] })] }),
         ...[[4.6, 0], [4.9, 2.1], [4.3, 4.2]].map(([x, ph], i) => P([B(-0.4, -0.4, -0.4, 0.8, 0.8, 0.8, '#eafcff', 'glow')], { pivot: [x, -10.5 + i, -12], anim: [bob(2.6, 1.1, ph)] })),
-        P([B(-7, -18.6, -14.9, 14, 13.2, 9.4, '#6fcff0', 'glass')], { alpha: 0.3 })]),
+        P([B(-7.1, -18.6, -14.9, 14.2, 13.2, 9.4, '#6fcff0', 'glass')], { alpha: 0.3 })], [
+        // Upstairs lives a yellow one, with its own plant.
+        P([B(-6, -1.6, -19.4, 12, 0.8, 6.4, '#c98d3a', 'metal'), B(-6, 2.8, -19.4, 12, 0.7, 6.4, '#c98d3a', 'metal'), ...both(s => [-19.4, -14].map(z => B(at2(s, 5, 1), -0.8, z, 1, 3.6, 1, '#e3b23c', 'metal'))), B(-5, -0.9, -18.6, 10, 0.8, 5, '#e8d49a', 'snow'), B(3, -0.4, -17, 0.8, 2.6, 0.8, '#3fae5a', 'soft'), B(2.4, 0.8, -16.8, 0.8, 0.8, 0.8, '#58c874', 'soft')]),
+        P([], { pivot: [0, 1, -16.2], anim: [{ t: 'swing', axis: 'y', amp: 0.7, speed: 1.1, phase: 0 }], kids: [P([B(-1.6, -0.9, -0.5, 3, 1.8, 1, '#ffd83a', 'soft'), B(1.4, -0.8, -0.3, 1, 1.6, 0.6, '#ffb21e', 'soft'), B(-1.2, 0.1, -0.7, 0.6, 0.6, 1.4, '#15120f', 'plain')], { pivot: [-1, 0, 0] })] }),
+        P([B(-5.4, -0.9, -18.9, 10.8, 3.8, 5.4, '#6fcff0', 'glass')], { alpha: 0.3 }),
+      ]),
       particles: [{ type: 'bubble_pop', rate: 1.5, pts: [[1, -0.6, -5], [-1, -0.6, -5]] }],
     },
     {
@@ -1242,29 +1255,34 @@
       parts: pack(straps('#3a5c33', '#243d20', '#7d8a98'), [P([
         B(-8, -21, -13, 16, 18, 8.4, '#4f9a45', 'plain', { pal: { g: '#57a84c', l: '#7cc96a', d: '#3f8238', p: '#9adf88', k: '#0f1a0d', j: '#1e2f1a' }, k: CREEP, s: grid(8, 18, (x, y) => { const n = (x * 7 + y * 13 + (x >> 1) * (y >> 1) * 5) % 9; return n < 2 ? 'l' : n < 4 ? 'd' : n === 5 ? 'p' : 'g'; }), t: grid(16, 8, (x, y) => (y === 4 ? (x % 2 ? 'z' : 'k') : (x * 5 + y * 11) % 9 < 3 ? 'd' : 'g')) }),
         // The zip over the top with its puller, side pockets, a handle and a pocket for the bottle.
-        B(-6, -3, -9.4, 12, 0.6, 1.4, '#c9d3de', 'metal'), B(-2, -2.8, -6.6, 4, 0.8, 1, '#243d20', 'cloth'), B(-3, -3.2, -12.6, 6, 0.8, 1, '#3f8238', 'cloth'),
+        B(-6, -3.1, -9.4, 12, 0.4, 1.4, '#c9d3de', 'metal'), B(-2, -3.1, -6.6, 4, 0.4, 1, '#243d20', 'cloth'), B(-3, -3.2, -12.6, 6, 0.8, 1, '#3f8238', 'cloth'),
         B(4, -5.8, -15.4, 2.6, 6, 2.6, '#e0342c', 'plain', { pal: { r: '#e0342c', w: '#f3ece4', k: '#1a1512' }, s: ['rrr', 'rrr', 'www', 'wkw', 'rrr', 'rrr'], f: ['r'], k: ['r', 'r', 'w', 'w', 'r', 'r'] })],
-        { kids: [P([B(-0.4, -3, -0.3, 0.8, 3, 0.6, '#eef5fa', 'metal'), B(-0.8, -4.2, -0.5, 1.6, 1.4, 1, '#ffd23a', 'metal')], { pivot: [-5.6, -3.2, -13.2], anim: [swing('z', 0.3, 2.4)] }), P([B(-0.3, 0, -0.3, 0.6, 1.6, 0.6, '#d8d0c0', 'cloth')], { pivot: [5.3, 0.2, -14.1], rot: [0.2, 0, -0.2], kids: [P([B(-0.6, -0.2, -0.6, 1.2, 1.2, 1.2, '#ffb21e', 'glow')], { pivot: [0, 1.6, 0], anim: [{ t: 'pulse', amp: 0.3, speed: 9 }] })] })] })]),
+        { kids: [P([B(-0.4, -3, -0.3, 0.8, 3, 0.6, '#eef5fa', 'metal'), B(-0.8, -4.2, -0.5, 1.6, 1.4, 1, '#ffd23a', 'metal')], { pivot: [-5.6, -3.2, -13.2], anim: [swing('z', 0.3, 2.4)] }), P([B(-0.3, 0, -0.3, 0.6, 1.6, 0.6, '#d8d0c0', 'cloth')], { pivot: [5.3, 0.2, -14.1], rot: [0.2, 0, -0.2], kids: [P([B(-0.6, -0.2, -0.6, 1.2, 1.2, 1.2, '#ffb21e', 'glow')], { pivot: [0, 1.6, 0], anim: [{ t: 'pulse', amp: 0.3, speed: 9 }] })] })] })], [
+        P(roll(-7.6, 10.8, -1.2, -17.6, 4.2, '#c0342c', '#8c2220', '#243d20')),
+      ]),
       particles: [{ type: 'smoke', rate: 1.5, pts: [[2.4, 2.4, -6.2]] }],
     },
     {
       id: 'furnace_pack', name: 'Furnace Backpack', desc: 'Smelts eight items per coal and one jacket.', ...worn,
       parts: pack(straps('#5a3a22', '#3b2412', '#8a8f9a'), [P([
-        B(-8, -22, -14, 16, 18, 9.4, '#7d7d80', 'plain', { pal: { c: '#85858a', l: '#a5a5aa', d: '#6c6c71', m: '#4a4a4f' }, k: BRICKS, s: BRICKS.map(r => r.slice(0, 9)), t: BRICKS.slice(0, 9) }),
-        B(-8.1, -6.4, -15.8, 16.2, 2.4, 11.2, '#5c5c61', 'metal'), B(-8.1, -22.4, -14.4, 16.2, 1.8, 9.8, '#5c5c61', 'metal'),
+        B(-7.8, -21.5, -14, 15.6, 17.5, 9.4, '#7d7d80', 'plain', { pal: { c: '#85858a', l: '#a5a5aa', d: '#6c6c71', m: '#4a4a4f' }, k: BRICKS, s: BRICKS.map(r => r.slice(0, 9)), t: BRICKS.slice(0, 9) }),
+        B(-8.1, -6.3, -15.8, 16.2, 2.4, 11.2, '#5c5c61', 'metal'), B(-7.6, -21.6, -14.4, 15.2, 1.6, 9.8, '#5c5c61', 'metal'),
         // The mouth: a frame, the coals and the fire behind three bars.
         B(-5, -20, -14.6, 10, 7, 1, '#2a2a2e', 'metal'), B(-4, -19.4, -14.9, 8, 1.6, 0.8, '#ff6a14', 'lava'), B(-4, -17.8, -14.8, 8, 4, 0.6, '#ff9a1f', 'glow', { pal: { y: '#fff0a0', o: '#ff9a1f', r: '#e0461a', k: '#2a1410' }, k: ['kkykkokk', 'koyokkok', 'ooyyoroo', 'oyyyyooy'], f: null, l: null, r: null, t: null, b: null }), ...[-3, -0.5, 2].map(x => B(x, -19.6, -15.5, 1, 6.2, 0.8, '#4a4a4f', 'metal')), B(-4.6, -13.4, -15.6, 9.2, 1, 1.4, '#6c6c71', 'metal'),
         // A gauge, a valve and the chimney.
         B(-5.6, -11.4, -14.8, 4, 4, 1, '#e3b23c', 'metal', { pal: { g: '#e3b23c', w: '#f6f2e6', r: '#e0342c', k: '#2a2a2e' }, k: ['gggg', 'gwrg', 'gkwg', 'gggg'] }), B(2, -10.6, -15, 3.4, 3.4, 0.8, '#c0402a', 'metal', { pal: { r: '#c0402a', d: '#8c2620', '.': '' }, k: ['rrr', 'r.r', 'rrr'] }), B(3.2, -9.4, -15.4, 1, 1, 1.4, '#e3b23c', 'metal')]),
-        P([B(-1.6, 0, -1.6, 3.2, 5.6, 3.2, '#4a4a4f', 'metal'), B(-2, 5, -2, 4, 1.6, 4, '#5c5c61', 'metal'), B(-2, 0, -2, 4, 1, 4, '#5c5c61', 'metal'), B(-1, 6, -1, 2, 0.8, 2, '#ff6a14', 'lava')], { pivot: [5, -4.2, -14.6] }),
-        P([B(-2, -4, -1.6, 4, 4, 3.2, '#8a8f9a', 'metal'), B(-1.6, -0.4, -1.2, 3.2, 1.2, 2.4, '#1f1d24', 'stone'), B(-2, 0, -0.2, 0.5, 2, 0.4, '#5c5c61', 'metal'), B(1.5, 0, -0.2, 0.5, 2, 0.4, '#5c5c61', 'metal'), B(-2, 2, -0.2, 4, 0.5, 0.4, '#5c5c61', 'metal')], { pivot: [-4, 0, -14.6], rot: [0, 0.2, 0] })]),
+        P([B(-1.6, 0, -1.6, 3.2, 5.6, 3.2, '#4a4a4f', 'metal'), B(-2, 5, -2, 4, 1.6, 4, '#5c5c61', 'metal'), B(-2, 0, -2, 4, 1, 4, '#5c5c61', 'metal'), B(-1, 6, -1, 2, 0.8, 2, '#ff6a14', 'lava')], { pivot: [4.7, -4.6, -14.8] }),
+        P([B(-2, -4, -1.6, 4, 4, 3.2, '#8a8f9a', 'metal'), B(-1.6, -0.4, -1.2, 3.2, 1.2, 2.4, '#1f1d24', 'stone'), B(-2, 0, -0.2, 0.5, 2, 0.4, '#5c5c61', 'metal'), B(1.5, 0, -0.2, 0.5, 2, 0.4, '#5c5c61', 'metal'), B(-2, 2, -0.2, 4, 0.5, 0.4, '#5c5c61', 'metal')], { pivot: [0.5, 0, -14.4], rot: [0, 0.2, 0] })], [
+        // A crate of coal between the two.
+        P([B(-7.4, -1.6, -19.2, 3.6, 3.4, 5.6, '#7a5230', 'bark'), B(-7, 1.4, -18.8, 2.8, 1, 4.8, '#1f1d24', 'stone'), B(-6.6, 2.2, -17.6, 1.4, 0.8, 1.6, '#2b2932', 'stone')]),
+      ]),
       particles: [{ type: 'smoke', rate: 6, pts: [[2.3, 2.2, -6.4]] }, { type: 'flame', rate: 1, pts: [[0, -8, -8], [1.5, -8, -8]] }],
     },
     {
       id: 'terrarium_pack', name: 'Garden Backpack', desc: 'A whole biome, and it fits under a plane seat.', ...worn,
       parts: pack(straps('#7a5230', '#52351c', '#e3b23c'), [P([
-        B(-8.1, -22, -15, 16.2, 4, 10.4, '#8a5f38', 'bark'), B(-8.1, -18.6, -15.4, 16.2, 1.2, 10.8, '#a87848', 'bark'), B(-7.6, -18, -14.4, 15.2, 1.6, 9.4, '#6b4a2c', 'fur'), B(-7.6, -16.6, -14.4, 15.2, 1, 9.4, '#6fb24a', 'fur'),
-        ...both(s => [-15, -6.2].map(z => B(at2(s, 6.8, 1.2), -17.4, z, 1.2, 13.4, 1.2, '#e3b23c', 'metal'))), B(-8.1, -4.4, -15, 16.2, 1.2, 10.2, '#e3b23c', 'metal'), B(-5.4, -3.2, -13, 10.8, 1.2, 6.4, '#e3b23c', 'metal'), B(-1, -2, -12.9, 2, 1, 1, '#e3b23c', 'metal'),
+        B(-8, -22, -15, 16, 4, 10.4, '#8a5f38', 'bark'), B(-8.1, -18.6, -15.4, 16.2, 1.2, 10.8, '#a87848', 'bark'), B(-7.6, -18, -14.4, 15.2, 1.6, 9.4, '#6b4a2c', 'fur'), B(-7.6, -16.6, -14.4, 15.2, 1, 9.4, '#6fb24a', 'fur'),
+        ...both(s => [-15, -6.2].map(z => B(at2(s, 6.8, 1.2), -17.4, z, 1.2, 13.4, 1.2, '#e3b23c', 'metal'))), B(-8.1, -4.4, -15, 16.2, 1.2, 10.2, '#e3b23c', 'metal'), B(-5.4, -3.2, -13, 10.8, 0.5, 6.4, '#e3b23c', 'metal'),
         // Pond, stepping stones, flowers.
         B(-6.6, -15.8, -13.6, 5, 0.3, 4, '#4aa8f0', 'glow'), B(-1, -15.7, -13, 1.4, 0.5, 1.4, '#a5a5aa', 'stone'), B(1, -15.7, -13.6, 1.4, 0.5, 1.4, '#a5a5aa', 'stone'),
         ...[[5.6, -13.4, '#ff5a5a'], [3.6, -13.8, '#ffe04a'], [6, -10, '#b48aff'], [-6.4, -8, '#ff9ad0']].flatMap(([x, z, c]) => [B(x - 0.2, -15.6, z - 0.2, 0.4, 1.6, 0.4, '#3f8238', 'plain'), B(x - 0.6, -14.2, z - 0.6, 1.2, 1, 1.2, c, 'soft')]),
@@ -1273,18 +1291,25 @@
         P([B(-4, 0, -2.8, 7.4, 2.6, 5.8, '#ffb0d2', 'blossom'), B(-2.8, 2.4, -2.2, 5.4, 1.8, 4.4, '#ffc4de', 'blossom'), B(-4.6, -0.8, -1.8, 2.2, 1.6, 2.6, '#f79cc4', 'blossom')], { pivot: [2, -10.8, -9.4], anim: [swing('z', 0.04, 1.3)] }),
         // A bee on its rounds.
         P([], { pivot: [-2.6, -9.4, -10], anim: [spin(1.5), bob(0.8, 2.4)], kids: [P([B(-0.8, -0.8, -1.2, 1.6, 1.6, 2.4, '#ffcf3a', 'plain', { pal: { y: '#ffcf3a', k: '#2a1c10' }, s: ['yk', 'yk'], t: ['yy', 'kk'] }), ...both(s => [B(at2(s, 0.4, 1.4), 0.8, -0.6, 1.4, 0.3, 1, '#f2fbff', 'snow')])], { pivot: [2.6, 0, 0] })] }),
-        P([B(-7.2, -16, -14.6, 14.4, 11.6, 9.2, '#cfeefc', 'glass')], { alpha: 0.24 })]),
+        P([B(-7.2, -16, -14.6, 14.4, 11.6, 9.2, '#cfeefc', 'glass')], { alpha: 0.24 })], [
+        // A flower box on the roof.
+        P([B(-6.8, -1.4, -19, 13.6, 2.2, 5.6, '#8a5f38', 'bark'), B(-7.1, 0.4, -19.3, 14.2, 0.8, 6.2, '#a87848', 'bark'), B(-6.2, 0.8, -18.6, 12.4, 0.8, 4.8, '#6fb24a', 'fur'),
+          ...[[-5, -18, '#ff5a5a', 1.4], [-2.8, -16, '#ffe04a', 1], [-0.6, -18.2, '#b48aff', 1.5], [1.6, -15.8, '#ff9ad0', 1.1], [3.8, -17.8, '#ffffff', 1.4], [5, -15.4, '#ffa53a', 0.9]].flatMap(([x, z, c, l]) => [B(x - 0.2, 1.4, z - 0.2, 0.4, l, 0.4, '#3f8238', 'plain'), B(x - 0.7, 1 + l, z - 0.7, 1.4, 1, 1.4, c, 'soft')]), ...both(s => [B(at2(s, 5.4, 1.4), -2.6, -19.6, 1.4, 3, 0.7, '#58a83e', 'fur'), B(at2(s, 3.4, 1), -1, -19.6, 1, 1.6, 0.7, '#6fb24a', 'fur')])]),
+      ]),
       particles: [{ type: 'cherry_leaves', rate: 1, pts: [[1, -2, -6]] }],
     },
     {
       id: 'honey_pack', name: 'Honey Backpack', desc: 'Sticky straps, happy bees, no refunds.', ...worn,
       parts: pack(straps('#c98d2f', '#8f5f1a', '#fff0c0'), [P([
         B(-8, -21, -14, 16, 16, 9.4, '#dca04a', 'plain', { pal: { c: '#dca04a', l: '#f0bd6c', d: '#a86f28' }, k: HIVE, s: HIVE.map(r => r.slice(0, 9)), t: HIVE.map(r => r.slice(0, 16)).slice(0, 9) }),
-        B(-8.1, -5, -14.8, 16.2, 2, 10.2, '#b87c30', 'bark'), B(-7, -3, -13.4, 14, 0.8, 8, '#cf9340', 'bark'), B(-8.1, -22, -14.6, 16.2, 1.4, 10, '#b87c30', 'bark'),
+        B(-8.1, -5, -14.8, 16.2, 2, 10.2, '#b87c30', 'bark'), B(-7, -3, -13.4, 14, 0.3, 8, '#cf9340', 'bark'), B(-7.6, -21.8, -14.6, 15.2, 1.4, 10, '#b87c30', 'bark'),
         // The door, and honey running down over the front.
         B(-3, -18.4, -14.6, 6, 4, 1, '#3a2412', 'plain', { pal: { k: '#2a180a', h: '#ffb21e', b: '#8f5f1a' }, k: ['bbbbbb', 'bkkkkb', 'bkkkkb', 'bhhhhb'] }), B(-3.4, -19.4, -15.8, 6.8, 1, 2, '#b87c30', 'bark'),
         B(-8, -13, -14.5, 16, 8, 0.6, '#ffb21e', 'glow', { pal: { c: '#ffa51e', h: '#ffe07a', d: '#e07f0c' }, k: DRIP, f: null, l: null, r: null, t: null, b: null })]),
-        ...[[2.4, 2, 0, 9.6], [-1.6, -3, 2.4, 8.4]].map(([sp, h, ph, rad], i) => P([], { pivot: [0, -10 + h, -10], anim: [{ t: 'swing', axis: 'y', amp: 0.42, speed: sp * 0.5, phase: ph }, bob(1, 2.7, ph)], kids: [P([B(-1.2, -1, -1.7, 2.4, 2, 3.4, '#ffcf3a', 'plain', { pal: { y: '#ffcf3a', k: '#2a1c10', w: '#ffffff' }, s: ['yky', 'yky'], t: ['yy', 'kk', 'yy'], k: ['yy', 'kk'] }), ...both(s => [B(at2(s, 0.8, 0.8), -0.2, 1.2, 0.8, 0.8, 0.7, '#1a120a', 'plain')])], { pivot: [i ? -3 : 3, 0, -rad], rot: [0, Math.PI / 2, 0], kids: both(s => [P([B(at2(s, 0, 2.2), 0, -0.7, 2.2, 0.3, 1.5, '#f2fbff', 'snow')], { pivot: [s * 0.6, 1, 0], anim: [swing('z', 0.6, 30)] })]) })] }))]),
+        ...[[2.4, 2, 0, 9.6], [-1.6, -3, 2.4, 8.4]].map(([sp, h, ph, rad], i) => P([], { pivot: [0, -10 + h, -10], anim: [{ t: 'swing', axis: 'y', amp: 0.42, speed: sp * 0.5, phase: ph }, bob(1, 2.7, ph)], kids: [P([B(-1.2, -1, -1.7, 2.4, 2, 3.4, '#ffcf3a', 'plain', { pal: { y: '#ffcf3a', k: '#2a1c10', w: '#ffffff' }, s: ['yky', 'yky'], t: ['yy', 'kk', 'yy'], k: ['yy', 'kk'] }), ...both(s => [B(at2(s, 0.8, 0.8), -0.2, 1.2, 0.8, 0.8, 0.7, '#1a120a', 'plain')])], { pivot: [i ? -3 : 3, 0, -rad], rot: [0, Math.PI / 2, 0], kids: both(s => [P([B(at2(s, 0, 2.2), 0, -0.7, 2.2, 0.3, 1.5, '#f2fbff', 'snow')], { pivot: [s * 0.6, 1, 0], anim: [swing('z', 0.6, 30)] })]) })] }))], [
+        // Two jars, one for each bee.
+        ...both(s => [P([B(-2.4, 0, -2.4, 4.8, 3.4, 4.8, '#ffb21e', 'glow'), B(-2, 3.2, -2, 4, 0.6, 4, '#c0342c', 'cloth'), B(-2.6, 2.6, -2.6, 5.2, 0.7, 5.2, '#c0342c', 'cloth'), B(-1.4, 0.8, -2.7, 2.8, 1.4, 0.5, '#fff3d6', 'plain')], { pivot: [s * 3.5, -1.6, -16.8], rot: [0, s * 0.12, 0] })]),
+      ]),
       particles: [{ type: 'honey', rate: 1.2, pts: [[0, -7, -7.6], [-2, -5, -7.6], [3, -6, -7.6]] }],
     },
     {
@@ -1293,7 +1318,7 @@
         B(-8, -21, -14, 16, 11, 9.4, '#22313a', 'obsidian'), ...both(s => [B(at2(s, 6.7, 1.4), -21.3, -14.4, 1.4, 11.4, 1.4, '#3a5560', 'metal'), B(at2(s, 6.7, 1.4), -21.3, -5.9, 1.4, 11.4, 1.2, '#3a5560', 'metal')]), B(-7, -21.3, -14.3, 14, 1.4, 1, '#3a5560', 'metal'),
         // Glyphs on the sides of the front, and the light that shows while the lid is up.
         B(-6, -18.6, -14.2, 12, 6, 0.6, '#4fe0b8', 'glow', { pal: { g: '#4fe0b8', d: '#2f9a86' }, k: ['g.g......g.g', '.d........d.', 'gg.g....g.gg', '..d......d..', 'g.gg....gg.g', '.g........g.'], f: null, l: null, r: null, t: null, b: null }), B(-7, -10.6, -13.4, 14, 0.8, 8.2, '#7dffd9', 'glow')]),
-        P([B(-8, 0, -9.4, 16, 5, 9.4, '#22313a', 'obsidian'), B(-8.1, -0.3, -9.7, 16.2, 1.2, 1.2, '#3a5560', 'metal'), B(-8.1, 4.2, -9.7, 16.2, 1.2, 1.2, '#3a5560', 'metal'), ...both(s => [B(at2(s, 6.7, 1.4), 0, -9.8, 1.4, 5.2, 1.4, '#3a5560', 'metal')]), B(-2.5, -2.4, -10.6, 5, 5, 1.6, '#2f8f7a', 'plain', EYE())], { pivot: [0, -9.8, -6], anim: [swing('x', 0.09, 1.4)], rot: [0.12, 0, 0] })]),
+        P([B(-8, 0.0, -13.3, 16, 6.0, 13.3, '#22313a', 'obsidian'), B(-8.1, -0.4, -13.8, 16.2, 1.4, 1.4, '#3a5560', 'metal'), B(-8.1, 5.0, -13.8, 16.2, 1.4, 1.4, '#3a5560', 'metal'), ...both(s => [B(at2(s, 6.7, 1.4), 0.0, -13.9, 1.4, 6.2, 1.7, '#3a5560', 'metal')]), B(-2.5, -2.9, -15.1, 5, 6.0, 1.9, '#2f8f7a', 'plain', EYE())], { pivot: [0, -9.8, -6], anim: [swing('x', 0.09, 1.4)], rot: [0.12, 0, 0] })]),
       particles: [{ type: 'portal', rate: 8, pts: [[4, -5, -7], [-4, -5, -7], [0, -4, -7.5]] }],
     },
   );
