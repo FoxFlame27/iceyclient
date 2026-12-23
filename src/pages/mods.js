@@ -13,7 +13,8 @@ let _modsInstalledQuery = '';  // search text for the Installed list
 
 async function ModsPageInit() {
   const page = document.getElementById('page-mods');
-  const installations = await window.icey.getInstallations();
+  const all = await window.icey.getInstallations();
+  const installations = _modsUsable(all);
 
   if (installations.length === 0) {
     page.innerHTML = `
@@ -22,18 +23,19 @@ async function ModsPageInit() {
           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
           <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
         </svg>
-        <div class="mods-guard-title">No Installations</div>
-        <div class="mods-guard-subtitle">Create an installation first to manage mods.</div>
+        <div class="mods-guard-title">${all.length ? 'No Fabric installations' : 'No Installations'}</div>
+        <div class="mods-guard-subtitle">${all.length ? 'Mods and shaders need Fabric. Create a Fabric installation, or turn on Fabric for one you have.' : 'Create an installation first to manage mods.'}</div>
         <button class="btn-goto-installations" onclick="switchPage('installations')">Go to Installations</button>
       </div>
     `;
     return;
   }
 
-  // Use selected installation, or first fabric, or just first
-  const selected = installations.find(i => i.selected);
-  const fabricInst = installations.find(i => i.platform === 'fabric' && i.fabricActive);
-  _modsActiveInstallation = selected || fabricInst || installations[0];
+  // The selected installation; when that one is vanilla, the one last used
+  // here, else the first in the list.
+  _modsActiveInstallation = installations.find(i => i.selected)
+    || installations.find(i => i.id === _modsActiveInstallation?.id)
+    || installations[0];
   _modsBrowseMode = false;
   if (_modsActiveTab === 'shaders') {
     _renderShadersView(page);
@@ -43,7 +45,11 @@ async function ModsPageInit() {
 }
 
 // ── Vanilla installations take no mods ──
-// Mods and shaders only run with Fabric, so nothing is put into a vanilla
+// Mods and shaders only run with Fabric, so vanilla installations are not
+// in the list of this page at all.
+const _modsUsable = (list) => list.filter(i => i.platform === 'fabric');
+
+// Second line of defence: nothing is put into a vanilla
 // installation; the way out is offered instead. True: go ahead.
 function _modsNeedFabric() {
   const inst = _modsActiveInstallation;
@@ -80,23 +86,9 @@ async function _modsMakeFabric() {
   } catch (e) { Toast.error(e.message); }
   finally { _modsMakingFabric = false; }
 }
-function _modsVanillaNote() {
-  const inst = _modsActiveInstallation;
-  if (!inst || inst.platform === 'fabric') return '';
-  return `
-    <div class="mods-vanilla-note">
-      <span>This installation is vanilla: mods and shaders don't run in it.</span>
-      <button type="button" class="mods-copy-btn" onclick="_modsMakeFabric()">Add Fabric</button>
-    </div>`;
-}
-function _modsSyncVanillaNote() {
-  const slot = document.getElementById('mods-vanilla-slot');
-  if (slot) slot.innerHTML = _modsVanillaNote();
-}
-
 async function _renderModsMainView(page, installations) {
   if (!page) page = document.getElementById('page-mods');
-  if (!installations) installations = await window.icey.getInstallations();
+  if (!installations) installations = _modsUsable(await window.icey.getInstallations());
 
   const instOptions = installations.map(inst => {
     const sel = inst.id === _modsActiveInstallation?.id ? 'selected' : '';
@@ -135,7 +127,6 @@ async function _renderModsMainView(page, installations) {
         </select>
       </div>
 
-      <div id="mods-vanilla-slot">${_modsVanillaNote()}</div>
 
       <div class="mods-split" id="mods-split" data-search="false">
         <!-- LEFT 70% (50% in search mode): installed list. -->
@@ -299,7 +290,7 @@ function _exitModsBrowse() {
 
 async function _modsChangeInstallation(id) {
   const installations = await window.icey.getInstallations();
-  _modsActiveInstallation = installations.find(i => i.id === id) || installations[0];
+  _modsActiveInstallation = installations.find(i => i.id === id) || _modsUsable(installations)[0];
   // Persist the choice as THE selected installation so Home's LAUNCH
   // button and the next visit to this page follow it (previously the
   // pick lived only in this module and silently reverted).
@@ -313,7 +304,6 @@ async function _modsChangeInstallation(id) {
   }
   _refreshInstalledMods();
   _syncModsInstallBtn();
-  _modsSyncVanillaNote();
 }
 
 // Sync the centered button's label to the active install name.
@@ -1231,7 +1221,6 @@ async function _renderShadersView(page) {
           Shaders
         </button>
       </div>
-      <div id="mods-vanilla-slot">${_modsVanillaNote()}</div>
       <div class="mods-dropzone-full" id="shaders-dropzone" onclick="_shadersBrowseFiles()">
         <div class="mods-plus-icon">
           <img src="assets/shaders-icon.png" width="56" height="56" style="image-rendering:pixelated;object-fit:contain;">

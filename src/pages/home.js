@@ -955,7 +955,7 @@ async function _deckLoadInstallations() {
   _deck.items.installations = installations.map(inst => ({
     key: inst.id, id: inst.id, name: inst.name,
     sub: `${inst.platform === 'fabric' ? 'Fabric' : 'Vanilla'} ${inst.version}`,
-    image: VersionArt.url(inst), art: VersionArt.css(inst),
+    inst, art: VersionArt.css(inst),
   }));
   const sel = installations.findIndex(i => i.selected);
   _deck.index.installations = sel >= 0 ? sel : 0;
@@ -1205,7 +1205,7 @@ function _deckGo(i) {
     // The front card is the selected installation; save once the deck rests.
     clearTimeout(_deck.saveTimer);
     const id = items[i].id;
-    PanoBg.show(items[i].image);
+    PanoBg.show(items[i].inst);
     _deck.saveTimer = setTimeout(() => _deckSelectInstallation(id), 260);
   }
 }

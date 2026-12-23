@@ -1422,19 +1422,3 @@
 .copy-mods-result li.ok b::before { content: "✓ "; color: #4ade80; }
 .copy-mods-result li.skip b::before { content: "• "; color: var(--text-muted); }
 .copy-mods-result li.bad b::before { content: "✕ "; color: #f87171; }
-
-/* A vanilla installation is picked: mods would do nothing in it. */
-.mods-vanilla-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 190, 90, 0.35);
-  border-radius: 10px;
-  background: rgba(255, 170, 60, 0.1);
-  color: var(--text-primary);
-  font-size: 13px;
-}
-.mods-vanilla-note .mods-copy-btn { flex-shrink: 0; }

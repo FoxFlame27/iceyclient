@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('icey', {
 
   // Installations
   getInstallations: () => ipcRenderer.invoke('get-installations'),
+  getVersionArt: (version) => ipcRenderer.invoke('version-art', version),
   saveInstallation: (data) => ipcRenderer.invoke('save-installation', data),
   deleteInstallation: (id) => ipcRenderer.invoke('delete-installation', id),
   updateInstallationImage: (id, imagePath) => ipcRenderer.invoke('update-installation-image', id, imagePath),

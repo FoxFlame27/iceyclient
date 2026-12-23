@@ -293,9 +293,11 @@ const PanoBg = (() => {
   }
 
   // ── The picture of the selected installation ──
-  function show(url) {
-    if (!wanted() || !url || url === picture) return;
+  async function show(inst, own = true) {
+    if (!wanted() || !inst) return;
     const gen = ++picGen;
+    const url = await VersionArt.url(inst, own);
+    if (gen !== picGen || !wanted() || url === picture) return;
     const img = new Image();
     img.onload = () => {
       if (gen !== picGen || !wanted()) return;
@@ -315,12 +317,8 @@ const PanoBg = (() => {
       layer.classList.add('on');
       setTimeout(() => { while (layer.previousElementSibling && layer.previousElementSibling.classList.contains('pano-bg-pic')) layer.previousElementSibling.remove(); }, 900);
     };
-    // The user's own picture was moved or deleted: our landscape instead.
-    img.onerror = async () => {
-      if (gen !== picGen) return;
-      const ours = VersionArt.ours(await VersionArt.selected());
-      if (gen === picGen && url !== ours) show(ours);
-    };
+    // The user's own picture was moved or deleted: the version's instead.
+    img.onerror = () => { if (gen === picGen && own && inst.image) show(inst, false); };
     img.src = url;
   }
 
@@ -361,7 +359,7 @@ const PanoBg = (() => {
     place();
     const inst = await VersionArt.selected();
     if (!wanted()) return;
-    if (inst) { api.unavailable = false; show(VersionArt.url(inst)); return; }
+    if (inst) { api.unavailable = false; show(inst); return; }
     if (picture) clearPicture();
     if (active) return;
     active = true;

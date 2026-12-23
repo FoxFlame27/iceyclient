@@ -6527,6 +6527,18 @@ app.whenReady().then(() => {
   // Installations
   ipcMain.handle('get-installations', () => readInstallations());
 
+  const _versionArt = require('./version-art')({
+    dir: path.join(DATA_DIR, 'version-art'),
+    fetch: (url, opts) => require('electron').net.fetch(url, opts),
+    shrink: (buf) => {
+      let img = require('electron').nativeImage.createFromBuffer(buf);
+      if (img.isEmpty()) return null;
+      if (img.getSize().width > 1920) img = img.resize({ width: 1920, quality: 'best' });
+      return img.toJPEG(90);
+    },
+    log,
+  });
+  ipcMain.handle('version-art', (_, version) => _versionArt(version));
   ipcMain.handle('save-installation', (_, data) => {
     const isNew = data && data.id && !readInstallations().some(i => i.id === data.id);
     const list = _saveInstallation(data);
