@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EmotePoseMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("RETURN"), require = 0)
     private void iceymod$emote(HumanoidRenderState state, CallbackInfo ci) {
-        try { Emotes.pose((HumanoidModel<?>) (Object) this, CosmeticLayer.playerId(state)); } catch (Throwable ignored) {}
+        try { Emotes.pose((HumanoidModel<?>) (Object) this, CosmeticLayer.playerId(state), state.walkAnimationSpeed); } catch (Throwable ignored) {}
     }
 }

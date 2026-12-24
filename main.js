@@ -1540,7 +1540,8 @@ function launchMinecraft(installationId, opts = {}) {
       // the mod can switch them off instantly.
       try {
         const pm = _readJsonSafe(path.join(installGameDir, '.icey-javastuff.json'));
-        { const em = readSettings().emotes; if (em && Array.isArray(em.wheel)) _writeEmotes(em.wheel, installationId); }
+        _adoptEmotes(installationId);
+        { const em = readSettings().emotes; if (em && Array.isArray(em.wheel)) _writeEmotes(em, installationId); }
         _writeJsonSafe(path.join(installGameDir, 'config', 'iceymod-launcher.json'), {
           javaStuffEnabled: javaStuffEnabled,
           skiflame: !!settings.skiflameMode,
@@ -3787,20 +3788,33 @@ function _cleanWheel(wheel) {
     return id;
   });
 }
-function _writeEmotes(wheel, only) {
+// The wheel's key by the game's own name for it, or null.
+function _cleanEmoteKey(key) { return /^key\.(keyboard|mouse)\.[a-z0-9.]{1,30}$/.test(String(key || '')) ? String(key) : null; }
+function _writeEmotes(em, only) {
+  const key = _cleanEmoteKey(em.key), out = JSON.stringify({ wheel: _cleanWheel(em.wheel), ...(key ? { key } : {}), at: Number(em.at) || 0 });
   for (const id of only ? [only] : readInstallations().map(i => i.id)) {
     try {
       const dir = path.join(getInstallGameDir(id), 'config', 'iceyclient');
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'emotes.json'), JSON.stringify({ wheel: _cleanWheel(wheel) }));
+      fs.writeFileSync(path.join(dir, 'emotes.json'), out);
     } catch (e) { log('warn', 'emotes for installation ' + id + ' failed: ' + e.message); }
   }
 }
 function _emotesFromGame(req) {
   if (Number(req.id || 0) < _emotesAt) return;               // changed here since
-  const wheel = _cleanWheel(req.wheel);
-  writeSettings({ ...readSettings(), emotes: { wheel } });
-  _writeEmotes(wheel);
+  _keepEmotes({ wheel: req.wheel, key: req.key, at: Number(req.id) || Date.now() });
+}
+function _keepEmotes(from) {
+  const key = _cleanEmoteKey(from.key) || _cleanEmoteKey((readSettings().emotes || {}).key);
+  const em = { wheel: _cleanWheel(from.wheel), ...(key ? { key } : {}), at: from.at };
+  writeSettings({ ...readSettings(), emotes: em });
+  _writeEmotes(em);
+  try { broadcast('emotes-changed', em); } catch (_) {}
+}
+// Changed in the game while the launcher was closed: the newer one counts.
+function _adoptEmotes(id) {
+  const file = _readJsonSafe(path.join(getInstallGameDir(id), 'config', 'iceyclient', 'emotes.json'));
+  if (file && Array.isArray(file.wheel) && Number(file.at) > (Number((readSettings().emotes || {}).at) || 0)) _keepEmotes(file);
 }
 // An emote started or ended in the game: told to the Icey network at once,
 // so players nearby see it. The game writes one small file for it.
@@ -8448,7 +8462,7 @@ app.whenReady().then(() => {
   });
 
   // Cosmetics page: the emotes on the player's wheel (eight ids or null).
-  ipcMain.handle('set-emotes', (_, wheel) => { _emotesAt = Date.now(); _writeEmotes(wheel); return { success: true }; });
+  ipcMain.handle('set-emotes', (_, em) => { _emotesAt = Date.now(); _writeEmotes(em || {}); return { success: true }; });
 
   // What a friend wears: { hat, pet, cape, capeUrl } or null.
   ipcMain.handle('get-cosmetics-of', async (_, uuid) => {

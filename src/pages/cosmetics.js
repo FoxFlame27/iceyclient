@@ -91,7 +91,7 @@ async function CosmeticsPageInit() {
                 </div>`).join('')}
             </div>
             <div class="cos-wheel">
-              <div class="cos-wheel-head"><span>Your emote wheel</span><span>Press Z in the game to open it</span></div>
+              <div class="cos-wheel-head"><span>Your emote wheel</span><span class="cos-key-row"><span>Opens in the game with</span><button class="cos-key" id="cos-key" title="Change key" onclick="_emoKeyListen()"></button></span></div>
               <div class="cos-wheel-slots">
                 ${Emotes.wheel().map((_, i) => `<button class="cos-wheel-slot" data-place="${i}" onclick="_emoPlace(${i})"><canvas width="120" height="152"></canvas><span class="cos-wheel-num">${i + 1}</span></button>`).join('')}
               </div>
@@ -264,6 +264,7 @@ async function _cosOwnFile(e) {
 // ── Emotes ── the same page with other cards: picking one plays it on your
 // skin, the wheel below holds the eight that the emote key offers in the game.
 function _emoSync() {
+  _emoKeyShow();
   const wheel = Emotes.wheel(), e = Emotes.byId(_emoSel);
   document.querySelectorAll('.cos-card[data-slot="emote"]').forEach(c => {
     c.classList.toggle('selected', c.dataset.id === _emoSel);
@@ -274,6 +275,12 @@ function _emoSync() {
   const on = wheel.includes(_emoSel);
   name.textContent = e.name;
   desc.textContent = _emoFull ? 'Your wheel is full. Click the one it should replace.' : e.desc;
+  if (e.move && !_emoFull) {
+    const tag = document.createElement('span');
+    tag.className = 'cos-move';
+    tag.textContent = 'You can move';
+    desc.append(tag);
+  }
   btn.disabled = false;
   btn.textContent = on ? 'Take off' : 'Add to wheel';
   btn.classList.toggle('off', on);
@@ -289,6 +296,42 @@ function _emoSync() {
     if (pic) g.drawImage(pic, 0, 0, cv.width, cv.height);
   });
 }
+
+// The key of the wheel: a click waits for the next key, Escape leaves it.
+let _emoListen = null;
+async function _emoKeyShow() {
+  const label = _emoListen ? 'Press a key' : await Emotes.keyLabel(Emotes.key()), b = document.getElementById('cos-key');
+  if (!b) return;
+  b.textContent = label;
+  b.classList.toggle('waiting', !!_emoListen);
+}
+function _emoKeyStop() {
+  if (!_emoListen) return;
+  document.removeEventListener('keydown', _emoListen, true);
+  document.removeEventListener('mousedown', _emoKeyStop, true);
+  _emoListen = null;
+  _emoKeyShow();
+}
+function _emoKeyListen() {
+  if (_emoListen) return;
+  _emoListen = async (ev) => {
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const key = Emotes.keyOf(ev.code);
+    if (ev.code !== 'Escape' && !key) return;            // a key the game does not know: keep waiting
+    if (key) await Emotes.saveKey(key);
+    _emoKeyStop();
+  };
+  document.addEventListener('keydown', _emoListen, true);
+  setTimeout(() => { if (_emoListen) document.addEventListener('mousedown', _emoKeyStop, true); }, 0);
+  _emoKeyShow();
+}
+// Wheel or key changed in the game.
+if (window.icey && window.icey.onEmotesChanged) window.icey.onEmotesChanged(async (em) => {
+  await SettingsManager.set('emotes', em);
+  if (!document.getElementById('cos-key')) return;
+  _emoSync();
+  _emoKeyShow();
+});
 
 function _emoSelect(id) {
   _emoSel = id;

@@ -206,7 +206,7 @@ public final class MenuBridge {
     }
 
     /** The emote wheel was changed here: the launcher keeps it and hands it to the other installations. */
-    public static void wheel(JsonArray wheel) {
+    public static void wheel(JsonArray wheel, String key) {
         long id = Math.max(System.currentTimeMillis(), lastReq + 1);
         lastReq = id;
         try {
@@ -214,6 +214,7 @@ public final class MenuBridge {
             o.addProperty("id", id);
             o.addProperty("type", "emotes");
             o.add("wheel", wheel);
+            o.addProperty("key", key);
             write("iceymod-menu-req-" + id, o);
         } catch (Throwable t) {
             System.out.println("[IceyMod] emote wheel not passed on: " + t);

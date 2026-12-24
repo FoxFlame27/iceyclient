@@ -153,7 +153,8 @@ contextBridge.exposeInMainWorld('icey', {
   openCapeFolder: () => ipcRenderer.invoke('open-cape-folder'),
   getCosmeticsOf: (uuid) => ipcRenderer.invoke('get-cosmetics-of', uuid),
   setCosmetics: (wear, capePng) => ipcRenderer.invoke('set-cosmetics', wear, capePng),
-  setEmotes: (wheel) => ipcRenderer.invoke('set-emotes', wheel),
+  setEmotes: (em) => ipcRenderer.invoke('set-emotes', em),
+  onEmotesChanged: (cb) => ipcRenderer.on('emotes-changed', (_, em) => cb(em)),
   queryServerStatus: (address) => ipcRenderer.invoke('query-server-status', address),
 
   // Window controls

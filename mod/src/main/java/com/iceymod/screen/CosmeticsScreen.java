@@ -2,13 +2,17 @@ package com.iceymod.screen;
 
 import com.iceymod.MenuPrefs;
 import com.iceymod.compat.Gfx;
+import com.iceymod.compat.Input;
 import com.iceymod.compat.MC;
 import com.iceymod.cosmetics.CosmeticModels;
 import com.iceymod.cosmetics.CosmeticState;
+import com.iceymod.emote.EmoteKey;
 import com.iceymod.emote.Emotes;
+import com.iceymod.hud.ToggleKeys;
 import com.iceymod.menu.MenuBridge;
 import com.iceymod.menu.MenuTextures;
 import com.iceymod.menu.Scenes;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +41,7 @@ public class CosmeticsScreen extends VirtualScreen {
     private boolean failed;
     private String emote;               // the one playing on the figure
     private long emoteAt;
+    private boolean listening, escHeld; // waiting for the key that will open the wheel
     private boolean replacing;          // the wheel is full: the next click on it picks the place
     private final long openedAt = System.currentTimeMillis();
 
@@ -75,6 +80,7 @@ public class CosmeticsScreen extends VirtualScreen {
     @Override
     public void tick() {
         super.tick();
+        if (escHeld && !Input.keyDown(InputConstants.KEY_ESCAPE)) escHeld = false;
         if (failed) onClose();
     }
 
@@ -153,7 +159,7 @@ public class CosmeticsScreen extends VirtualScreen {
             float hv = ease("tab" + i, hov, 14f);
             rect(g, tx, 18, w, 22, 4, a(on ? accent : mix(0xB0141C2E, 0xE0263450, hv), al));
             textC(g, "§l" + TABS[i], tx + w / 2f, 25, 1f, a(on ? 0xFF08111F : 0xFFDCE4F0, al));
-            if (hov && clicked && !on) { click(); tab = i; scroll = scrollShown = 0; replacing = false; gliding = true; goal = -0.45f; swallowClick(); }
+            if (hov && clicked && !on) { click(); tab = i; scroll = scrollShown = 0; replacing = listening = false; gliding = true; goal = -0.45f; swallowClick(); }
             tx += w + 5;
         }
         float dw = textW("§lDone", 1f) + 26, dx = VW - M - dw;
@@ -267,8 +273,37 @@ public class CosmeticsScreen extends VirtualScreen {
         }
     }
 
+    /** The key of the wheel, in the corner of the preview: click it and press another. */
+    private void keyChip(Gfx g, float right, float y, float al, int accent) {
+        boolean esc = Input.keyDown(InputConstants.KEY_ESCAPE);
+        if (listening) {
+            if (esc) { listening = false; escHeld = true; }
+            else {
+                String k = ToggleKeys.pressed();
+                if (k != null) { click(); EmoteKey.set(k); listening = false; }
+            }
+        }
+        String key = listening ? "Press a key" : fit(EmoteKey.label(), 90, 1f);
+        float w = textW("§l" + key, 1f) + 18, x = right - w;
+        boolean hov = over(x, y, w, 20);
+        rect(g, x, y, w, 20, 4, a(listening ? accent : mix(0xFF2A3650, 0xFF3A4A6C, ease("key", hov, 14f)), al));
+        textC(g, "§l" + key, x + w / 2f, y + 6, 1f, a(listening ? 0xFF08111F : 0xFFFFFFFF, al));
+        textR(g, "Wheel key", x - 7, y + 6, 1f, a(0xFF9FB0C8, al));
+        String also = listening ? null : EmoteKey.shared();
+        if (also != null) textR(g, fit("Also: " + also, 190, 1f), right, y + 25, 1f, a(0xFFFF9A7A, al));
+        if (hov && clicked) {
+            click(); swallowClick();
+            listening = !listening;
+            if (listening) ToggleKeys.listen();
+        }
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() { return !listening && !escHeld; }
+
     private void emotePreview(Gfx g, float x, float y, float w, float h, float al, int accent, CosmeticState.Wear worn) {
         rect(g, x, y, w, h, 6, a(0xB00B1120, al));
+        keyChip(g, x + w - 10, y + 10, al, accent);
         Emotes.Emote e = Emotes.get(emote);
         if (e == null) return;
         float slot = (w - 28 - 7 * 4) / 8f, slotH = slot * 1.3f, foot = 64 + slotH + 14, stage = h - foot;
@@ -299,7 +334,10 @@ public class CosmeticsScreen extends VirtualScreen {
             wheel = Emotes.wheel();
         }
         text(g, fit("§l" + e.name, bx - x - 24, 1.5f), x + 14, fy + 3, 1.5f, a(0xFFFFFFFF, al));
-        text(g, fit(replacing ? "Click the one it should replace." : e.desc, bx - x - 24, 1f), x + 14, fy + 24, 1f, a(replacing ? accent : 0xFF9FB0C8, al));
+        String say = replacing ? "Click the one it should replace." : e.desc, move = "You can move";
+        text(g, fit(say, bx - x - 24, 1f), x + 14, fy + 24, 1f, a(replacing ? accent : 0xFF9FB0C8, al));
+        float after = x + 14 + textW(say, 1f) + 8;
+        if (!replacing && e.move && after + textW(move, 1f) < bx - 8) text(g, move, after, fy + 24, 1f, a(accent, al));
         for (int i = 0; i < Emotes.PLACES; i++) {
             float sx = x + 14 + i * (slot + 4), sy = y + h - slotH - 14;
             Emotes.Emote s = Emotes.get(wheel[i]);

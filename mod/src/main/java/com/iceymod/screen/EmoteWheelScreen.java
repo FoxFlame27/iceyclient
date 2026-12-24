@@ -104,6 +104,7 @@ public class EmoteWheelScreen extends VirtualScreen {
         } else {
             Emotes.Emote e = Emotes.get(wheel[at]);
             textC(g, fit("§l" + (e == null ? "Empty" : e.name), 150 * k, 1.5f), cx, cy - 6, 1.5f, a(0xFFFFFFFF, in));
+            if (e != null && e.move) textC(g, "You can move", cx, cy + 12, 1f, a(accent, in));
         }
         float mv = ease("more", more, 14f);
         rect(g, px0, py0, pw, 22, 4, a(mix(0xE0141C2E, 0xF0263450, mv), in));

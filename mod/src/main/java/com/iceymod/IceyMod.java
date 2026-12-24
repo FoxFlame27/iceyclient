@@ -109,6 +109,7 @@ public class IceyMod implements ClientModInitializer {
 
         replyKey = registerKey("key.iceymod.reply", InputConstants.KEY_O);
         emoteKey = registerKey("key.iceymod.emotes", InputConstants.KEY_Z);
+        com.iceymod.emote.EmoteKey.init(emoteKey);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             try { com.iceymod.cosmetics.CosmeticRenderer.tick(client); } catch (Throwable ignored) {}

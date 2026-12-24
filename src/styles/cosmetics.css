@@ -115,3 +115,12 @@
 .cos-wheel-num { position: absolute; left: 6px; top: 4px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.6); }
 .cos-wheel.replacing .cos-wheel-slot { outline-color: rgba(255,255,255,0.55); }
 .cos-wheel.replacing .cos-wheel-slot:hover { outline-color: var(--accent); }
+
+/* An emote that goes on while walking. */
+.cos-move { margin-left: 8px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+
+/* The key that opens the wheel, changed with a click. */
+.cos-key-row { display: flex; align-items: center; gap: 8px; }
+.cos-key { min-width: 30px; padding: 4px 10px; border-radius: 7px; font: inherit; font-weight: 800; color: #fff; background: rgba(255,255,255,0.14); cursor: pointer; }
+.cos-key:hover { background: rgba(255,255,255,0.24); }
+.cos-key.waiting { background: var(--accent); color: #08111f; }

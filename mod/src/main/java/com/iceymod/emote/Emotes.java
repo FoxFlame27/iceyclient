@@ -33,8 +33,8 @@ import net.minecraft.world.entity.player.Player;
  * (src/utils/emotes-data.js, sampled by tools/export-cosmetics.js), so the
  * Emotes page there and the game show the same.
  *
- * An emote is only drawn: the server knows nothing about it, and the player
- * stands still the whole time. It ends as soon as the player does anything.
+ * An emote is only drawn: the server knows nothing about it. Some go on while
+ * the player walks, jumps or flies; the others end with the first step.
  */
 public final class Emotes {
     private Emotes() {}
@@ -48,6 +48,8 @@ public final class Emotes {
         public String id = "", name = "", desc = "";
         public float len = 1f, at, yaw;
         public boolean loop;
+        /** The player can move meanwhile, with walking legs or with the emote's own. */
+        public boolean move, legs;
         /** Per channel three numbers a moment, or just three when it stays the same, or null. */
         final float[][] ch = new float[CHANNELS.length][];
 
@@ -81,6 +83,7 @@ public final class Emotes {
                 Emote e = new Emote();
                 e.id = q.get("id").getAsString(); e.name = q.get("name").getAsString(); e.desc = q.get("desc").getAsString();
                 e.len = q.get("len").getAsFloat(); e.loop = q.get("loop").getAsBoolean();
+                e.move = q.get("move").getAsInt() > 0; e.legs = q.get("move").getAsInt() == 1;
                 e.at = q.get("at").getAsFloat(); e.yaw = q.get("yaw").getAsFloat();
                 JsonObject ch = q.getAsJsonObject("ch");
                 for (int i = 0; i < CHANNELS.length; i++) {
@@ -105,6 +108,9 @@ public final class Emotes {
     // ── The wheel ── written by the launcher for every installation, and here when it is changed in the game.
     private static String[] wheel;
     private static long wheelCheck, wheelTime = -1;
+    /** The key the file names for the wheel, null when it names none. */
+    static String fileKey;
+    private static long savedAt;
 
     private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("iceyclient").resolve("emotes.json"); }
 
@@ -131,7 +137,11 @@ public final class Emotes {
             long m = Files.getLastModifiedTime(p).toMillis();
             if (wheel != null && m == wheelTime) return wheel;
             wheelTime = m;
-            wheel = places(JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("wheel"), known);
+            JsonObject o = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)).getAsJsonObject();
+            // Written by the launcher before it heard of the last change here: the next one has it.
+            if (wheel != null && o.has("at") && o.get("at").getAsLong() < savedAt) return wheel;
+            fileKey = o.has("key") && o.get("key").isJsonPrimitive() ? o.get("key").getAsString() : null;
+            wheel = places(o.getAsJsonArray("wheel"), known);
         } catch (Throwable t) {
             if (wheel == null) wheel = standard.clone();
         }
@@ -151,15 +161,23 @@ public final class Emotes {
         if (from >= 0) w[from] = null;
         w[at] = id;
         wheel = w;
+        save();
+    }
+
+    /** Writes wheel and key, with the time: the launcher takes over what is newer than its own. */
+    static void save() {
+        String[] w = wheel();
         try {
             JsonArray a = new JsonArray();
             for (String s : w) a.add(s);
             JsonObject o = new JsonObject();
             o.add("wheel", a);
+            o.addProperty("key", fileKey = EmoteKey.name());
+            o.addProperty("at", savedAt = System.currentTimeMillis());
             Files.createDirectories(file().getParent());
             Files.writeString(file(), o.toString(), StandardCharsets.UTF_8);
             wheelTime = Files.getLastModifiedTime(file()).toMillis();
-            MenuBridge.wheel(a);
+            MenuBridge.wheel(a, fileKey);
         } catch (Throwable t) {
             System.out.println("[IceyMod] emote wheel not saved: " + t);
         }
@@ -180,7 +198,8 @@ public final class Emotes {
         }
     }
     private static final Map<UUID, Playing> PLAYING = new ConcurrentHashMap<>();
-    private static boolean cameraChanged;
+    private static int ticks;
+    private static CameraType camera;        // the view an emote switched to, null when it did not
 
     /** The local player starts an emote. */
     public static void start(Minecraft mc, Emote e) {
@@ -189,9 +208,9 @@ public final class Emotes {
         if (busy(p)) { Chat.message(Component.literal("\u00A7b[Icey] \u00A7fStand on the ground to do an emote"), true); return; }
         begin(p.getUUID(), e, 0f);
         if (mc.options.getCameraType().isFirstPerson()) {
-            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-            cameraChanged = true;
+            mc.options.setCameraType(camera = CameraType.THIRD_PERSON_FRONT);
         }
+        if (e.move && e.loop) Chat.message(Component.literal("\u00A7fYou can move! Sneak to stop"), true);
         MenuBridge.emote(p.getUUID().toString(), e.id);
     }
 
@@ -223,7 +242,8 @@ public final class Emotes {
 
     /** Twenty times a second: ends what is over, and what the player broke off by doing something. */
     public static void tick(Minecraft mc) {
-        if (mc.level == null || mc.player == null) { PLAYING.clear(); cameraChanged = false; EmoteNet.nobody(); return; }
+        if (++ticks % 10 == 0) EmoteKey.tick();
+        if (mc.level == null || mc.player == null) { PLAYING.clear(); camera = null; EmoteNet.nobody(); return; }
         for (Map.Entry<UUID, Playing> en : PLAYING.entrySet()) {
             Playing q = en.getValue();
             Player p = mc.level.getPlayerByUUID(en.getKey());
@@ -236,10 +256,13 @@ public final class Emotes {
             double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
             // Someone else's last steps are still being caught up with when their emote arrives.
             boolean moved = q.ticks > (me ? 2 : 8) && (dx * dx + dz * dz > 0.0016 || Math.abs(dy) > 0.08);
-            boolean broken = moved || busy(p) || p.isShiftKeyDown() || p.hurtTime > 0;
+            // Walking towards the camera is hard to steer: from the first step on it looks over the shoulder.
+            if (me && moved && q.e.move && camera == CameraType.THIRD_PERSON_FRONT && mc.options.getCameraType() == camera)
+                mc.options.setCameraType(camera = CameraType.THIRD_PERSON_BACK);
+            boolean broken = moved && !q.e.move || busy(p) || p.isShiftKeyDown() || p.hurtTime > 0;
             if (me && !broken) {
                 var o = mc.options;
-                broken = o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown()
+                broken = !q.e.move && (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown())
                         || o.keyAttack.isDown() || o.keyUse.isDown();
             }
             boolean over = !q.e.loop && q.time() >= q.e.len - FADE;
@@ -247,8 +270,8 @@ public final class Emotes {
             end(q);
             if (!me) continue;
             if (broken) MenuBridge.emote(p.getUUID().toString(), "");
-            if (cameraChanged && mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) mc.options.setCameraType(CameraType.FIRST_PERSON);
-            cameraChanged = false;
+            if (camera != null && mc.options.getCameraType() == camera) mc.options.setCameraType(CameraType.FIRST_PERSON);
+            camera = null;
         }
         EmoteNet.tick(mc);
     }
@@ -280,7 +303,10 @@ public final class Emotes {
         for (int r = 0; r < 3; r++) v[r] = m[r * 3] * x + m[r * 3 + 1] * y + m[r * 3 + 2] * z;
     }
 
-    public static Part[] parts(Emote e, float t) {
+    public static Part[] parts(Emote e, float t) { return parts(e, t, 0f, 0f, 0f); }
+
+    /** With the legs swung by walking (degrees), as far as {@code walk} says. */
+    private static Part[] parts(Emote e, float t, float rightLeg, float leftLeg, float walk) {
         float[] pos = new float[3], v = new float[3];
         e.read(POS, t, pos);
         e.read(TURN, t, v);
@@ -294,6 +320,10 @@ public final class Emotes {
             float[] m = torso;
             if (i != P_BODY) {
                 e.read(i == P_HEAD ? HEAD : HEAD + i - 1, t, v);
+                if (walk > 0f && i >= P_RIGHT_LEG) {
+                    for (int k = 0; k < 3; k++) v[k] *= 1f - walk;
+                    v[0] += walk * (i == P_RIGHT_LEG ? rightLeg : leftLeg);
+                }
                 m = rot(v);
             }
             if (i < P_RIGHT_LEG) {
@@ -329,12 +359,13 @@ public final class Emotes {
     }
 
     /** After the game has posed a player's body, armor or cape. */
-    public static void pose(HumanoidModel<?> m, int entityId) {
+    public static void pose(HumanoidModel<?> m, int entityId, float walkSpeed) {
         Playing q = of(entityId);
         if (q == null) return;
         float w = q.weight();
         if (w <= 0f) return;
-        Part[] p = parts(q.e, q.time());
+        float walk = q.e.legs ? Math.max(0f, Math.min(1f, walkSpeed * 2f)) : 0f;
+        Part[] p = parts(q.e, q.time(), (float) Math.toDegrees(m.rightLeg.xRot), (float) Math.toDegrees(m.leftLeg.xRot), walk);
         put(m.head, p[P_HEAD], w);
         put(m.body, p[P_BODY], w);
         put(m.rightArm, p[P_RIGHT_ARM], w);

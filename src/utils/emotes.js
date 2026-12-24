@@ -16,9 +16,39 @@ const Emotes = {
       return id;
     });
   },
-  async saveWheel(wheel) {
-    await SettingsManager.set('emotes', { wheel: [...wheel] });
-    try { await window.icey.setEmotes([...wheel]); } catch (e) { console.warn('[emotes] not handed to the game:', e); }
+  saveWheel(wheel) { return this._save({ wheel: [...wheel] }); },
+  async _save(change) {
+    const em = { wheel: this.wheel(), key: this.key(), ...change, at: Date.now() };
+    await SettingsManager.set('emotes', em);
+    try { await window.icey.setEmotes(em); } catch (e) { console.warn('[emotes] not handed to the game:', e); }
+  },
+
+  // The key that opens the wheel, by the game's name for it. Like the game's
+  // it stands for a place on the keyboard; the label is what is printed there.
+  key() {
+    const saved = (typeof SettingsManager !== 'undefined' && SettingsManager.get('emotes')) || {};
+    return saved.key || 'key.keyboard.z';
+  },
+  saveKey(key) { return this._save({ key }); },
+  KEYS: { Comma: 'comma', Period: 'period', Slash: 'slash', Semicolon: 'semicolon', Quote: 'apostrophe', BracketLeft: 'left.bracket', BracketRight: 'right.bracket', Backslash: 'backslash',
+    Minus: 'minus', Equal: 'equal', Backquote: 'grave.accent', Space: 'space', Tab: 'tab', Enter: 'enter', Backspace: 'backspace', Insert: 'insert', Delete: 'delete', Home: 'home', End: 'end',
+    PageUp: 'page.up', PageDown: 'page.down', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', CapsLock: 'caps.lock',
+    ShiftLeft: 'left.shift', ShiftRight: 'right.shift', ControlLeft: 'left.control', ControlRight: 'right.control', AltLeft: 'left.alt', AltRight: 'right.alt' },
+  keyOf(code) {
+    const m = /^(?:Key([A-Z])|Digit(\d)|(F(?:[1-9]|1[0-2]))|Numpad(\d))$/.exec(code);
+    const n = m ? (m[4] ? 'keypad.' + m[4] : (m[1] || m[2] || m[3]).toLowerCase()) : this.KEYS[code];
+    return n ? 'key.keyboard.' + n : null;
+  },
+  async keyLabel(key) {
+    const n = String(key).replace(/^key\.(keyboard|mouse)\./, '');
+    if (/^key\.mouse/.test(key)) return 'Mouse ' + n;
+    if (n === 'unknown') return 'None';
+    const code = /^[a-z]$/.test(n) ? 'Key' + n.toUpperCase() : /^\d$/.test(n) ? 'Digit' + n : Object.keys(this.KEYS).find(c => this.KEYS[c] === n);
+    try {
+      const here = (await navigator.keyboard.getLayoutMap()).get(code);
+      if (here && here.trim()) return here.toUpperCase();
+    } catch (_) {}
+    return n.split('.').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
   },
 
   // The viewer's parts are placed directly; `weight` fades in from standing.
