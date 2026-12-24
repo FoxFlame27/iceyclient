@@ -71,7 +71,7 @@ Just paste the URL: `http://<YOUR_VPS_IP>:8787`. I'll wire that into `ICEY_NETWO
 
 | Method | Path | Notes |
 |---|---|---|
-| `PUT` | `/capes/:uuid` | upload PNG (body raw, `content-type: image/png`, ≤64 KB) |
+| `PUT` | `/capes/:uuid` | upload PNG (body raw, `content-type: image/png`, ≤512 KB) |
 | `GET` | `/capes/:uuid` | fetch PNG, 404 if none |
 | `DELETE` | `/capes/:uuid` | remove cape |
 | `POST` | `/presence/:uuid` | heartbeat, 90s TTL |
@@ -81,7 +81,7 @@ UUIDs accepted with or without dashes; normalized to dashed lowercase.
 
 ## Storage layout
 
-- Capes: `data/capes/<uuid>.png` (each ≤64 KB).
+- Capes: `data/capes/<uuid>.png` (each ≤512 KB).
 - Presence: in-memory Map. Lost on restart but the launcher heartbeats every 60s so it repopulates in ~1 minute.
 
 If you want presence to survive restarts (probably overkill), swap the Map for SQLite — happy to write the patch.

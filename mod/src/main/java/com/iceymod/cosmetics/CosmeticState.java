@@ -107,7 +107,7 @@ public final class CosmeticState {
     // ── Other players ──
     private static final Map<UUID, Wear> OTHERS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> ASKED = new ConcurrentHashMap<>();
-    private static final long AGAIN_MS = 45_000L;
+    private static final long AGAIN_MS = 20_000L;
     private static volatile boolean busy;
 
     /** What another player wears, as far as it is known; null when nothing is. */
@@ -131,19 +131,28 @@ public final class CosmeticState {
         Thread t = new Thread(() -> {
             try {
                 String body = IceyNetwork.fetchCosmetics(ask);
-                if (body == null) return;
+                if (body == null) {
+                    // Not reached: sooner again than after an answer.
+                    for (UUID u : ask) ASKED.put(u, now - AGAIN_MS + 5_000L);
+                    return;
+                }
                 JsonObject all = JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("cosmetics");
                 for (UUID u : ask) {
                     JsonElement e = all.get(u.toString());
-                    if (e == null || !e.isJsonObject()) { OTHERS.remove(u); continue; }
+                    if (e == null || !e.isJsonObject()) {
+                        Wear had = OTHERS.remove(u);
+                        if (had != null && had.capeAt != 0L) RemoteCapeManager.forget(u);
+                        continue;
+                    }
                     JsonObject o = e.getAsJsonObject();
                     Wear w = new Wear();
+                    w.cape = str(o, "cape");
                     w.hat = str(o, "hat");
                     w.wings = str(o, "wings");
                     w.pet = str(o, "pet");
                     w.capeAt = o.has("capeAt") ? o.get("capeAt").getAsLong() : 0L;
                     Wear before = OTHERS.put(u, w);
-                    if (before != null && before.capeAt != w.capeAt) RemoteCapeManager.forget(u);
+                    if ((before == null ? 0L : before.capeAt) != w.capeAt) RemoteCapeManager.forget(u);
                 }
             } catch (Throwable ignored) {
                 // The network is a nicety: without it nobody else's cosmetics show.

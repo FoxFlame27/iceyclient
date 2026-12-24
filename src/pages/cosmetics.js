@@ -214,16 +214,21 @@ async function _cosToggleEquip() {
 
 // Saves the choice and hands it to the game (every installation) and to
 // the Icey network, so other Icey Client players see it too.
-async function _cosCommit(changedSlot) {
-  await Cosmetics.save(_cosCfg);
+// One change after the other: clicking through capes quickly must not pair
+// the name of one with the picture of another.
+let _cosCommits = Promise.resolve();
+function _cosCommit(changedSlot) { return _cosCommits = _cosCommits.then(() => _cosCommitNow(changedSlot)); }
+async function _cosCommitNow(changedSlot) {
   try {
+    const cfg = { ..._cosCfg };
+    await Cosmetics.save(cfg);
     let capePng;                                    // undefined: the cape did not change
     if (changedSlot === 'cape') {
-      if (_cosCfg.cape === 'custom') capePng = _cosDataUrlBytes(_cosCfg.customCape);
-      else if (_cosCfg.cape) capePng = await Cosmetics.capeBytes(Cosmetics.byId(_cosCfg.cape));
+      if (cfg.cape === 'custom') capePng = _cosDataUrlBytes(cfg.customCape);
+      else if (cfg.cape) capePng = await Cosmetics.capeBytes(Cosmetics.byId(cfg.cape));
       else capePng = null;                          // taken off
     }
-    const res = await window.icey.setCosmetics({ cape: _cosCfg.cape, hat: _cosCfg.hat, wings: _cosCfg.wings, pet: _cosCfg.pet }, capePng);
+    const res = await window.icey.setCosmetics({ cape: cfg.cape, hat: cfg.hat, wings: cfg.wings, pet: cfg.pet }, capePng);
     if (res && res.error) Toast.error('Could not save cosmetics: ' + res.error);
   } catch (e) { Toast.error('Could not save cosmetics: ' + e.message); }
 }

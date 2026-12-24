@@ -137,7 +137,7 @@
       f: t => ({ pos: [0, -9.6, 0], rl: [-86, 5, 0], ll: [-86, -5, 0], torso: [6 + 24 * S(t, 1.8), 0, 0], head: [-4 - 14 * S(t, 1.8), 0, 0], ...both([-74 - 12 * S(t, 1.8) + 14 * C(t, 1.8), 12, 0]) }) },
     { id: 'worm', name: 'The Worm', desc: 'Wiggle wiggle wiggle.', len: 1, move: 'glide', floor: true, loop: true, at: 0.1, yaw: -0.9,
       f: t => ({ turn: [90 + 13 * S(t, 1), 0, 0], torso: [-24 * S(t, 1, -0.1), 0, 0], head: [-34 + 12 * S(t, 1, -0.2), 0, 0], ...both([8 + 10 * S(t, 1, 0.2), 0, -12]), rl: [18 * S(t, 1, 0.3), 0, -2], ll: [18 * S(t, 1, 0.3), 0, 2] }) },
-    { id: 'zerog', name: 'Zero Gravity', desc: 'Somebody turned it off.', len: 6, move: 'glide', loop: true, at: 0.9, yaw: -0.5,
+    { id: 'zerog', name: 'Zero Gravity', desc: 'Somebody turned it off.', len: 6, loop: true, at: 0.9, yaw: -0.5,
       f: t => ({ turn: [22 * S(t, 6), 14 * S(t, 6, 0.3), 360 * t / 6], pos: [0, 10 + 2 * S(t, 3), 0], ...both([-30 + 14 * S(t, 3), 0, -62 + 12 * S(t, 2)]), head: [-10 + 8 * S(t, 3), 8 * S(t, 6), 0], rl: [18 + 10 * S(t, 3), 0, -14], ll: [-20 + 10 * S(t, 3, 0.4), 0, 14] }) },
 
     // Resting

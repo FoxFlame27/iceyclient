@@ -67,7 +67,7 @@ public final class CosmeticRenderer {
             winged = true;
             float fold = fold(p);
             // A backpack stays where it is; a sword slung over it leans (Part.lean).
-            Matrix4f base = wings.still ? place(wings, t) : lean(fold, 5f).mul(place(wings, t));
+            Matrix4f base = wings.still ? place(wings, t) : lean(fold).mul(place(wings, t));
             anchor.at('b', () -> model(wings, base, t, light, sink, fold));
         }
         CosmeticModels.Model pet = CosmeticModels.get(w.pet);
@@ -92,7 +92,9 @@ public final class CosmeticRenderer {
     }
 
     /** Back and away from the arms and legs. */
-    private static Matrix4f lean(float fold, float back) { return new Matrix4f().translate(0f, -2f, -2f - fold * back).rotateX(fold * 0.7f).translate(0f, 2f, 2f); }
+    private static Matrix4f lean(float fold) { return new Matrix4f().translate(0f, -2f, -2f - fold * 5f).rotateX(fold * 0.7f).translate(0f, 2f, 2f); }
+    /** Swords stay close to the back: they only slide up it, out of the way of the legs, and stand a little straighter. */
+    private static Matrix4f lift(float fold) { return new Matrix4f().translate(0f, -2f + fold * 6.5f, -2f - fold * 3.3f).rotateX(fold * 0.16f).translate(0f, 2f, 2f); }
 
     /** Where a pet is, measured from the neck in skin pixels. */
     public static Matrix4f place(CosmeticModels.Model m, float t) {
@@ -127,14 +129,14 @@ public final class CosmeticRenderer {
     public static Matrix4f[] pose(CosmeticModels.Model m, Matrix4f base, float t, float fold) {
         Matrix4f[] out = new Matrix4f[m.parts.length];
         float[] r = new float[3];
-        // Swords lie close to the back, so they swing out further than wings.
-        Matrix4f leaned = m.still && fold > 0f ? lean(fold, 8f).mul(base) : base;
+        Matrix4f leaned = m.still && fold > 0f ? lift(fold).mul(base) : base;
+        float straight = m.still ? 1f - fold * 0.32f : 1f;
         if (m.still) fold = 0f;
         for (int i = 0; i < out.length; i++) {
             CosmeticModels.Part p = m.parts[i];
             Matrix4f parent = p.parent < 0 ? (p.lean ? leaned : base) : out[p.parent];
             if (parent == null) continue;
-            r[0] = p.rot[0]; r[1] = p.rot[1]; r[2] = p.rot[2];
+            r[0] = p.rot[0]; r[1] = p.rot[1]; r[2] = p.lean ? p.rot[2] * straight : p.rot[2];
             if (p.parent < 0 && fold > 0f) r[1] += Math.signum(p.pivot[0]) * fold;
             float y = p.pivot[1], s = 1f;
             boolean shown = true;

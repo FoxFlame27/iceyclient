@@ -3,7 +3,7 @@
  *
  * Drop-in alternative to the Cloudflare Worker in ../backend. Same
  * endpoint surface, different runtime:
- *   PUT  /capes/:uuid           upload PNG (raw body, content-type image/png, <=64KB)
+ *   PUT  /capes/:uuid           upload PNG (raw body, content-type image/png, <=512KB)
  *   GET  /capes/:uuid           fetch PNG, 404 if none
  *   DELETE /capes/:uuid         delete
  *   POST /presence/:uuid        heartbeat — recorded in-memory with 90s TTL
@@ -32,7 +32,7 @@ const PORT = parseInt(process.env.PORT, 10) || 8787;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CAPES_DIR = path.join(DATA_DIR, 'capes');
 const PRESENCE_TTL_MS = 90_000;
-const CAPE_MAX_BYTES = 64 * 1024;
+const CAPE_MAX_BYTES = 512 * 1024;       // as much as the launcher takes for an own cape
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 fs.mkdirSync(CAPES_DIR, { recursive: true });

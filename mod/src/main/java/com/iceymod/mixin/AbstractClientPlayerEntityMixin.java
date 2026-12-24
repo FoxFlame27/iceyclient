@@ -1,6 +1,7 @@
 package com.iceymod.mixin;
 
 import com.iceymod.cape.CapeLoader;
+import com.iceymod.cosmetics.CosmeticState;
 import com.iceymod.network.IceyNetwork;
 import com.iceymod.network.RemoteCapeManager;
 import java.util.UUID;
@@ -82,7 +83,10 @@ public abstract class AbstractClientPlayerEntityMixin {
                 AbstractClientPlayer self =
                     (AbstractClientPlayer) (Object) this;
                 UUID uuid = self.getUUID();
-                if (uuid == null || !IceyNetwork.isOnline(uuid)) return;
+                if (uuid == null) return;
+                // Someone known to wear a cape, or (capes from before there were cosmetics) anyone online.
+                CosmeticState.Wear wear = CosmeticState.of(uuid);
+                if ((wear == null || wear.cape == null) && !IceyNetwork.isOnline(uuid)) return;
                 customCape = RemoteCapeManager.getCapeIdentifier(uuid);
             }
             if (customCape == null) return;

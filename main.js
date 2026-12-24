@@ -146,9 +146,9 @@ function stopPresenceHeartbeat(uuid) {
 }
 async function uploadCapeToNetwork(uuid, buf) {
   try {
-    if (!uuid || !buf || !buf.length) return;
+    if (!uuid || !buf || !buf.length) return false;
     const settings = readSettings();
-    if (settings.iceyNetworkCapeShare === false) return;
+    if (settings.iceyNetworkCapeShare === false) return false;
     const url = `${ICEY_NETWORK_BASE_URL}/capes/${encodeURIComponent(uuid)}`;
     const res = await fetch(url, {
       method: 'PUT',
@@ -157,8 +157,10 @@ async function uploadCapeToNetwork(uuid, buf) {
     });
     if (!res.ok) log('warn', `cape network upload returned ${res.status}`);
     else log('info', `cape uploaded to Icey network for ${uuid}`);
+    return res.ok;
   } catch (e) {
     log('warn', 'cape network upload failed: ' + e.message);
+    return false;
   }
 }
 
@@ -1866,18 +1868,7 @@ function launchMinecraft(installationId, opts = {}) {
       // UUIDs that mean nothing on the network).
       if (launchUserType === 'msa' && launchUuid) {
         startPresenceHeartbeat(launchUuid);
-        // Auto-sync the locally-stored cape PNG to the backend so
-        // capes uploaded BEFORE the backend existed still reach the
-        // network without the user having to re-upload. Best-effort.
-        try {
-          const capePath = path.join(INSTALLATIONS_DIR, installationId, 'game', 'config', 'iceyclient', 'cape.png');
-          if (fs.existsSync(capePath)) {
-            const buf = fs.readFileSync(capePath);
-            uploadCapeToNetwork(launchUuid, buf);
-          }
-        } catch (e) {
-          log('warn', 'cape auto-sync on launch failed: ' + e.message);
-        }
+        _reshareCosmetics();
       }
 
       proc.stdout.on('data', (data) => {
@@ -3677,6 +3668,7 @@ async function _menuSwitchAccount(configDir, req) {
   _menu.syncAt = 0; _menu.sync = null; _menu.chatWith = ''; _menu.chat = [];
   answer({ id, name: fresh.username, uuid: fresh.uuid, token: fresh.accessToken });
   log('info', 'Account switched from the game menu: ' + fresh.username);
+  _reshareCosmetics();
   try { broadcast('account-refreshed', { uuid: fresh.uuid, switched: true }); broadcast('social-refresh'); } catch (_) {}
 }
 
@@ -3735,17 +3727,48 @@ function _applyCosmetics(wear, capeBuf, capeChanged) {
   const clean = _cleanWear(wear);
   if (capeBuf && capeBuf.length > 512 * 1024) return { error: 'Cape picture too large' };
   const count = _writeCosmetics(clean, capeBuf, capeChanged);
-  // To the Icey network, for everyone else (quietly: it also works without).
-  (async () => {
-    try {
-      const auth = readAuth();
-      if (readSettings().iceyNetworkCapeShare === false) return;
-      if (capeChanged && capeBuf && auth && auth.uuid) await uploadCapeToNetwork(auth.uuid, capeBuf);
-      const r = await _socialCall('POST', '/social/cosmetics', { ...clean, capeChanged });
-      if (!r.ok) log('info', 'cosmetics not shared: ' + (r.error || r.status));
-    } catch (_) {}
-  })();
+  _shareCosmetics(clean, capeBuf, capeChanged);
   return { success: true, installCount: count };
+}
+// To the Icey network, for everyone else (quietly: it also works without).
+// One after the other, so that the last choice is the one that stays; what
+// did not get through is tried again a minute later.
+let _shareQueue = Promise.resolve(), _shareTries = 0, _shareTimer = null;
+function _shareCosmetics(clean, capeBuf, capeChanged) {
+  _shareTries = 0;
+  return _shareQueue = _shareQueue.then(() => _shareNow(clean, capeBuf, capeChanged)).catch(() => {});
+}
+async function _shareNow(clean, capeBuf, capeChanged) {
+  const auth = readAuth();
+  if (!auth || !auth.uuid || auth.type === 'offline' || readSettings().iceyNetworkCapeShare === false) return;
+  const sent = !(capeChanged && capeBuf) || await uploadCapeToNetwork(auth.uuid, capeBuf);
+  const r = await _socialCall('POST', '/social/cosmetics', { ...clean, capeChanged });
+  if (!r.ok) log('info', 'cosmetics not shared: ' + (r.error || r.status));
+  if ((sent && r.ok) || ++_shareTries > 10) return;
+  clearTimeout(_shareTimer);
+  _shareTimer = setTimeout(_reshareCosmetics, 60_000);
+}
+// Whether the others see what is worn here, and once more if they do not:
+// when a game starts, after a change of account, and after a failure.
+function _reshareCosmetics() {
+  return _shareQueue = _shareQueue.then(async () => {
+    const auth = readAuth(), settings = readSettings();
+    if (!settings.cosmetics || !auth || !auth.uuid || auth.type === 'offline' || settings.iceyNetworkCapeShare === false) return;
+    const clean = _cleanWear(settings.cosmetics);
+    let there = null, cape = null, capeThere = null;
+    try {
+      const res = await fetch(`${ICEY_NETWORK_BASE_URL}/cosmetics?uuids=${auth.uuid}`);
+      if (res.ok) there = Object.values((await res.json()).cosmetics || {})[0] || {};
+      if (clean.cape) {
+        for (const inst of readInstallations()) { try { cape = fs.readFileSync(path.join(INSTALLATIONS_DIR, inst.id, 'game', 'config', 'iceyclient', 'cape.png')); break; } catch (_) {} }
+        const c = await fetch(`${ICEY_NETWORK_BASE_URL}/capes/${auth.uuid}`);
+        if (c.ok) capeThere = Buffer.from(await c.arrayBuffer());
+      }
+    } catch (_) {}
+    const capeChanged = clean.cape ? !!cape && !(capeThere && capeThere.equals(cape)) : !!(there && there.cape);
+    if (there && !capeChanged && ['cape', 'hat', 'wings', 'pet'].every(k => (there[k] || null) === clean[k])) return;
+    await _shareNow(clean, cape, capeChanged);
+  }).catch(() => {});
 }
 // A cape set before there was a Cosmetics page: it becomes "Your own cape",
 // so putting on a hat does not take it off.
