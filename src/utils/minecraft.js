@@ -154,7 +154,7 @@ const MinecraftLauncher = {
               <svg width="14" height="14" viewBox="0 0 12 12"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.5"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.5"/></svg>
             </button>
           </div>
-          <div class="modal-body">Minecraft 1.12.2 and older only run through Rosetta on a Mac with an Apple chip. Open Terminal, run "softwareupdate --install-rosetta", then press Play again.</div>
+          <div class="modal-body">Minecraft 1.18.2 and older only run through Rosetta on a Mac with an Apple chip. Open Terminal, run "softwareupdate --install-rosetta", then press Play again.</div>
           <div class="modal-footer">
             <button class="modal-btn modal-btn-primary" onclick="closeModal()">Close</button>
           </div>

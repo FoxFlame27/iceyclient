@@ -924,11 +924,14 @@ function launchMinecraft(installationId, opts = {}) {
     // exactly Java 8, has no Apple-chip build (so the Intel Java runs it
     // through Rosetta), and must not get -XstartOnFirstThread.
     const legacyLwjgl = _usesLwjgl2(versionJson);
+    // 1.13 to 1.18.2 have no Apple-chip libraries either.
+    const intelOnly = !legacyLwjgl && _needsIntelJava(versionJson);
     try {
       // Version files without the entry: only a computer with no working
       // Java needs an answer, and 21 is what most versions run on.
       const requiredJava = versionJson.javaVersion?.majorVersion || (javaPath && _javaMajorOf(javaPath) ? 0 : 21);
       if (legacyLwjgl) javaPath = await _ensureLegacyJava();
+      else if (intelOnly) javaPath = await _ensureIntelJava(versionJson.javaVersion?.majorVersion || 8);
       else javaPath = await ensureJavaForVersion(javaPath, requiredJava);
       log('info', '[LAUNCH] Java after version gate: ' + javaPath);
     } catch (e) {
@@ -1599,7 +1602,7 @@ function launchMinecraft(installationId, opts = {}) {
         if (needJava && needJava > haveJava) {
           const target = needJava <= 21 ? 21 : (needJava <= 25 ? 25 : needJava);
           _mcConsole(`Installed mods need Java ${needJava}+ (have ${haveJava}) — switching to Java ${target}`, 'warn');
-          javaPath = await ensureJavaForVersion(javaPath, target);
+          javaPath = intelOnly ? await _ensureIntelJava(needJava) : await ensureJavaForVersion(javaPath, target);
         }
       } catch (e) {
         log('error', '[LAUNCH] ' + e.message);
@@ -1646,7 +1649,7 @@ function launchMinecraft(installationId, opts = {}) {
     if (process.platform === 'darwin' && !legacyLwjgl) args.push('-XstartOnFirstThread');
     // Java 8 stops at a flag it does not know (one from the player's own
     // extra arguments, written for a newer Java); this makes it carry on.
-    if (legacyLwjgl) args.push('-XX:+IgnoreUnrecognizedVMOptions');
+    if (legacyLwjgl || (intelOnly && _javaMajorOf(javaPath) === 8)) args.push('-XX:+IgnoreUnrecognizedVMOptions');
     // Xms kept small (512M) so a second MC instance doesn't commit the full
     // Xmx upfront — with AlwaysPreTouch removed, memory is allocated lazily
     // as MC needs it. This is what prevents two instances from freezing the
@@ -1792,6 +1795,8 @@ function launchMinecraft(installationId, opts = {}) {
     if (installation.platform === 'fabric' || installation.fabricActive) {
       try { await _fitModsToGameVersion(installGameDir, installation.version); }
       catch (e) { log('warn', '[MODS] version fit: ' + e.message); }
+      try { _setAsideSecondSodium(path.join(installGameDir, 'mods')); }
+      catch (e) { log('warn', '[MODS] second Sodium: ' + e.message); }
       try { if (!legacyLwjgl) await _repairLaunchConflicts(path.join(installGameDir, 'mods'), installation.version); }
       catch (e) { log('warn', '[MODS] conflict repair: ' + e.message); }
     }
@@ -2882,36 +2887,54 @@ function _usesLwjgl2(versionJson) {
 // name. On an Apple-chip Mac it is the Intel build: LWJGL 2 only ships
 // Intel libraries, and a Java process cannot load those natively.
 async function _ensureLegacyJava() {
+  return _ensureOwnJava(8, (process.platform === 'darwin' || process.arch !== 'arm64') ? 'x64' : 'aarch64');
+}
+
+// Minecraft 1.13 to 1.18.2 draws through an LWJGL 3 that Mojang only ships
+// for Intel Macs; the first Apple-chip libraries came with 1.19. On an
+// Apple chip those versions need an Intel Java, or they stop at once with
+// "Failed to locate library: liblwjgl.dylib".
+function _needsIntelJava(versionJson) {
+  if (process.platform !== 'darwin' || !(process.arch === 'arm64' || app.runningUnderARM64Translation)) return false;
+  const libs = (versionJson && versionJson.libraries) || [];
+  return libs.some(l => /^org\.lwjgl:lwjgl:3\./.test((l && l.name) || '')) && !JSON.stringify(libs).includes('natives-macos-arm64');
+}
+// Java 8 for the versions made for it, the long-lived 17 for the ones asking for 16 or 17.
+function _ensureIntelJava(required) {
+  return _ensureOwnJava(required <= 8 ? 8 : required <= 17 ? 17 : required <= 21 ? 21 : 25, 'x64');
+}
+
+// Exactly this Java for exactly this kind of processor, in a folder of its own.
+async function _ensureOwnJava(major, arch) {
   const mac = process.platform === 'darwin';
-  const arch = (mac || process.arch !== 'arm64') ? 'x64' : 'aarch64';
-  if (mac && process.arch === 'arm64' && !fs.existsSync('/Library/Apple/usr/libexec/oah/libRosettaRuntime')) {
+  if (mac && arch === 'x64' && process.arch === 'arm64' && !fs.existsSync('/Library/Apple/usr/libexec/oah/libRosettaRuntime')) {
     throw new Error('NEEDS_ROSETTA');
   }
   const javaRoot = path.join(DATA_DIR, 'java');
-  const destDir = path.join(javaRoot, 'jre-8-' + arch);
+  const destDir = path.join(javaRoot, 'jre-' + major + '-' + arch);
   const have = _findJavaBinUnder(destDir, 3);
-  if (have && _javaMajorOf(have) === 8) return have;
+  if (have && _javaMajorOf(have) === major) return have;
   const osName = mac ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
-  const url = `https://api.adoptium.net/v3/binary/latest/8/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
-  const archive = path.join(javaRoot, 'jre-8-' + arch + '.' + (osName === 'windows' ? 'zip' : 'tar.gz'));
-  _mcToast('Downloading Java 8 for this old Minecraft version (one-time, ~45 MB)…', 'info');
-  _mcConsole('Downloading Java 8 from Adoptium…', 'info');
+  const url = `https://api.adoptium.net/v3/binary/latest/${major}/ga/${osName}/${arch}/jre/hotspot/normal/eclipse`;
+  const archive = path.join(javaRoot, 'jre-' + major + '-' + arch + '.' + (osName === 'windows' ? 'zip' : 'tar.gz'));
+  _mcToast(`Downloading Java ${major} for this old Minecraft version (one-time, ~45 MB)…`, 'info');
+  _mcConsole(`Downloading Java ${major} from Adoptium…`, 'info');
   fs.mkdirSync(javaRoot, { recursive: true });
   try {
-    await _fetchJava(8, url, archive);
+    await _fetchJava(major, url, archive);
   } catch (e) {
-    log('error', '[JAVA] Java 8 download failed: ' + e.message);
-    throw new Error('JAVA_TOO_OLD:8:0');
+    log('error', `[JAVA] Java ${major} download failed: ` + e.message);
+    throw new Error(`JAVA_TOO_OLD:${major}:0`);
   }
   try { fs.rmSync(destDir, { recursive: true, force: true }); } catch (_) {}
   fs.mkdirSync(destDir, { recursive: true });
   _extractArchive(archive, destDir);
   try { fs.unlinkSync(archive); } catch (_) {}
   const bin = _findJavaBinUnder(destDir, 3);
-  if (!bin) throw new Error('Downloaded Java 8 has no java binary');
+  if (!bin) throw new Error(`Downloaded Java ${major} has no java binary`);
   if (process.platform !== 'win32') { try { fs.chmodSync(bin, 0o755); } catch (_) {} }
   _javaInfoCache.delete(bin);
-  _mcConsole('Java 8 installed at ' + bin, 'info');
+  _mcConsole(`Java ${major} installed at ` + bin, 'info');
   return bin;
 }
 
@@ -2945,7 +2968,7 @@ async function ensureJavaForVersion(javaPath, requiredMajor) {
   log('info', `[JAVA] Need Java ${requiredMajor}, have ${current || 'none'} — searching`);
   _mcConsole(`This Minecraft version needs Java ${requiredMajor} (found Java ${current || 'none'}) — looking for a newer runtime`, 'warn');
   const found = _findJavaWithMajor(requiredMajor);
-  if (found) {
+  if (found && _javaArchOk(_javaInfoOf(found))) {
     _mcConsole('Using Java ' + _javaMajorOf(found) + ' at ' + found, 'info');
     return found;
   }
@@ -2957,6 +2980,7 @@ async function ensureJavaForVersion(javaPath, requiredMajor) {
     return bin;
   } catch (e) {
     log('error', '[JAVA] Runtime download failed: ' + e.message);
+    if (found) return found;             // an Intel one on an Apple chip: slower, but it runs
     throw new Error(`JAVA_TOO_OLD:${requiredMajor}:${current}`);
   }
 }
@@ -4346,6 +4370,23 @@ async function _fitModsToGameVersion(installGameDir, mcVersion, post) {
     } catch (e) { log('warn', '[MODS] could not fit ' + j.name + ': ' + e.message); }
   }
   saveWaiting();
+}
+
+// The Iris for Minecraft 1.17 carries the one Sodium it runs with inside its
+// own jar. A second Sodium next to it is newer, so Fabric loads that one, and
+// Iris stops the game: "You do not have a compatible version of Sodium".
+function _setAsideSecondSodium(modsDir) {
+  const iris = _scanMods(modsDir).get('iris');
+  if (!iris || iris.id !== 'iris' || !iris.provides.includes('sodium')) return;
+  for (const f of fs.readdirSync(modsDir)) {
+    if (!f.endsWith('.jar') || f === iris.file) continue;
+    const meta = _readFabricModMeta(path.join(modsDir, f));
+    if (!meta || meta.id !== 'sodium') continue;
+    // Our own copy comes back from the cache when it is needed again.
+    if (f === 'IceyPerf-sodium.jar') fs.unlinkSync(path.join(modsDir, f));
+    else fs.renameSync(path.join(modsDir, f), path.join(modsDir, f + '.disabled'));
+    _mcConsole('This Iris brings its own Sodium, so ' + f + ' was set aside', 'info');
+  }
 }
 
 async function _repairLaunchConflicts(modsDir, mcVersion) {
