@@ -1,10 +1,11 @@
-// Writes the hats and pets of src/utils/cosmetics-data.js for the mod: the
+// Writes the emotes of src/utils/emotes-data.js and the hats and pets of src/utils/cosmetics-data.js for the mod: the
 // models as one JSON and one texture PNG each, the same pixels the
 // launcher shows. Run after every change to that file:
 //   ELECTRON_RUN_AS_NODE=1 "<Icey Client binary>" tools/export-cosmetics.js
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 global.window = {};
 require(path.join(__dirname, '..', 'src', 'utils', 'cosmetics-data.js'));
+require(path.join(__dirname, '..', 'src', 'utils', 'emotes-data.js'));
 const assets = path.join(__dirname, '..', 'mod', 'src', 'main', 'resources', 'assets', 'iceymod');
 const texDir = path.join(assets, 'textures', 'cosmetics');
 fs.mkdirSync(texDir, { recursive: true });
@@ -91,3 +92,18 @@ const list = window.COSMETICS.items.map(i => ({ id: i.id, slot: i.slot, name: i.
 const out = path.join(assets, 'cosmetics.json');
 fs.writeFileSync(out, JSON.stringify({ list, items }));
 console.log(items.length + ' models, ' + fs.statSync(out).size + ' bytes, ' + items.reduce((n, i) => n + i.parts.reduce((m, p) => m + p.boxes.length, 0), 0) + ' boxes');
+
+// ── Emotes ── every channel of the movement 24 times a second; one that
+// never changes is written once, one that is never used not at all.
+const emotes = window.EMOTES.list.map(e => {
+  const n = Math.max(2, Math.round(e.len * 24)), ch = {}, r2 = (v) => Math.round(v * 100) / 100 + 0;
+  const all = Array.from({ length: n + 1 }, (_, i) => window.EMOTES.pose(e, Math.min(e.len * i / n, e.len - 1e-6)));
+  for (const c of window.EMOTES.CHANNELS) {
+    const rows = all.map(p => p[c].map(r2));
+    if (rows.every(v => v.every(x => x === 0))) continue;
+    ch[c] = rows.every(v => v.every((x, i) => x === rows[0][i])) ? rows[0] : rows.flat();
+  }
+  return { id: e.id, name: e.name, desc: e.desc, len: e.len, loop: !!e.loop, at: e.at, yaw: e.yaw == null ? -0.35 : e.yaw, ch };
+});
+fs.writeFileSync(path.join(assets, 'emotes.json'), JSON.stringify({ wheel: window.EMOTES.DEFAULT_WHEEL, list: emotes }));
+console.log(emotes.length + ' emotes, ' + fs.statSync(path.join(assets, 'emotes.json')).size + ' bytes');

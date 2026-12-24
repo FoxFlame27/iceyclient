@@ -63,6 +63,9 @@ abstract class VirtualScreen extends IceyScreen {
     /** After this, a button that is still held does not count as a new click. */
     protected void swallowClick() { clicked = false; prevDown = true; }
 
+    /** The account that is playing. */
+    final String uuid() { return minecraft.getUser().getProfileId().toString(); }
+
     protected boolean over(float x, float y, float w, float h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
     /** A value that glides towards 1 while {@code on} and back to 0 otherwise. */

@@ -3,7 +3,7 @@
   "package": "com.iceymod.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "CosmeticLayerMixin", "ItemEntityRendererMixin",
+    "CosmeticLayerMixin", "EmotePoseMixin", "EmoteElytraMixin", "ItemEntityRendererMixin",
     "LivingEntityShieldMixin",
     "ShieldBreakSoundMixin",
     "TabNameBadgeMixin",

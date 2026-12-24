@@ -141,6 +141,14 @@ public final class IceyNetwork {
         }
     }
 
+    /** Asks what the given players are doing; answered when one starts or stops an emote after {@code since}. */
+    public static java.util.concurrent.CompletableFuture<HttpResponse<String>> askEmotes(Set<UUID> uuids, long since) {
+        StringBuilder csv = new StringBuilder();
+        for (UUID u : uuids) { if (csv.length() > 0) csv.append(','); csv.append(u); }
+        return HTTP.sendAsync(HttpRequest.newBuilder().uri(URI.create(BASE_URL + "/emotes?since=" + since + "&uuids=" + csv)).timeout(Duration.ofSeconds(35)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
     /**
      * Synchronous cape PNG fetch. Use from a background thread only
      * — never the render thread.

@@ -26,7 +26,7 @@ const SETTINGS = new Set(['theme', 'accentColor', 'homeBackgroundOpacity', 'show
   'uiSounds', 'volume', 'iceyNetworkCapeShare', 'iceyNetworkPresence', 'iceyNetworkShowBadges', 'layoutTheme', 'launcherBackground', 'selectedPanorama',
   'panoramaBeforeShuffle', 'titleMenu', 'hudMenuStyle', 'hudMenuGridDefault', 'hudMenuColor', 'skiflameMode', 'glassButtons', 'performanceModsEnabled',
   'skinChangerEnabled', 'scrollBindsEnabled', 'iceyShadersEnabled', 'iceyModsEnabled', 'healthIndicatorsEnabled', 'architecturyEnabled',
-  'featuredServers', 'customServers', 'serverPrefs', 'homeDeckMode', 'character', 'cosmetics']);
+  'featuredServers', 'customServers', 'serverPrefs', 'homeDeckMode', 'character', 'cosmetics', 'emotes']);
 const MAX_SETTING = 200 * 1024;          // a cape picture of one's own can be large
 const MAX_SENT = 700 * 1024;             // the server takes no more
 

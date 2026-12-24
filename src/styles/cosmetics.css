@@ -98,3 +98,20 @@
 .cos-worn:not(.empty):hover .cos-worn-off, .cos-worn-off:focus-visible { opacity: 1; }
 .cos-worn.empty .cos-worn-off { display: none; }
 @media (max-width: 1300px) { .cos-worn canvas { width: 32px; height: 32px; } .cos-worn-main { padding: 0 8px; gap: 7px; } }
+
+/* Emotes: the same page, with the wheel in place of what is worn. */
+.cos-wheel { display: none; border-top: 1px solid rgba(255,255,255,0.1); padding: 12px 14px 14px; }
+.cos.emotes .cos-wheel { display: block; }
+.cos.emotes .cos-wearing { display: none; }
+.cos-card[data-slot="emote"] .cos-card-art { left: 0; right: 0; top: 3%; bottom: 52px; }
+.cos-wheel-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 9px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.6); }
+.cos-wheel-head span:first-child { color: #fff; }
+.cos-wheel-slots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.cos-wheel-slot { position: relative; aspect-ratio: 1 / 1.25; padding: 0; border-radius: 9px; overflow: hidden; background: #18233a; outline: 2px solid transparent; outline-offset: -2px; transition: background 0.12s ease, outline-color 0.12s ease; }
+.cos-wheel-slot:hover { background: #2a3a5c; }
+.cos-wheel-slot.selected { outline-color: var(--accent); }
+.cos-wheel-slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cos-wheel-slot.empty { background: rgba(255,255,255,0.05); }
+.cos-wheel-num { position: absolute; left: 6px; top: 4px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.6); }
+.cos-wheel.replacing .cos-wheel-slot { outline-color: rgba(255,255,255,0.55); }
+.cos-wheel.replacing .cos-wheel-slot:hover { outline-color: var(--accent); }

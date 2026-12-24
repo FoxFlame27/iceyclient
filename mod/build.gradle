@@ -65,6 +65,7 @@ def prepareSources = tasks.register('prepareSources', Sync) {
                 .replaceAll(/\bRenderTypes\b/, 'RenderType')
                 .replaceAll(/\bIdentifier\b/, 'ResourceLocation')
                 .replace('.identifier()', '.location()')
+                .replace('net.minecraft.client.model.object.equipment.ElytraModel', 'net.minecraft.client.model.ElytraModel')
                 .replace('getWindow().handle()', 'getWindow().getWindow()')
                 .replaceAll(/\bGraphicsPreset\b/, 'GraphicsStatus')
                 .replace('graphicsPreset()', 'graphicsMode()')

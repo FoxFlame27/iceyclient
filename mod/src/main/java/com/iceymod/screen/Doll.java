@@ -26,6 +26,8 @@ final class Doll {
         float rArmX, lArmX;         // arm swung back when positive
         float rArmZ, lArmZ;         // arm lifted sideways (right arm: negative lifts it)
         float rLegX, lLegX;
+        com.iceymod.emote.Emotes.Emote emote;     // when set, it moves head, arms, legs and body instead of the angles above
+        float emoteT;
     }
 
     private static float[] rx(float a) { float c = (float) Math.cos(a), s = (float) Math.sin(a); return new float[] { 1, 0, 0, 0, c, -s, 0, s, c }; }
@@ -255,11 +257,21 @@ final class Doll {
 
         float[] view = mul(rx(p.pitch), ry(p.yaw));
         Part[] parts = { head, body, rArm, lArm, rLeg, lLeg };
+        com.iceymod.emote.Emotes.Part[] em = p.emote == null ? null : com.iceymod.emote.Emotes.parts(p.emote, p.emoteT);
+        if (em != null) for (int i = 0; i < 6; i++) {
+            parts[i].px = em[i].p[0]; parts[i].py = 24 + em[i].p[1]; parts[i].pz = em[i].p[2];
+            parts[i].rot = em[i].r;
+        }
         float t = (System.currentTimeMillis() % 3_600_000L) / 1000f;
         if (cape != null) {
             Part c = part(0, 24, -2.1f, 0, -8, 0.5f, 10, 16, 1, 0, 0, -1, 0, 0f);
             c.rot = mul(rx(0.13f + 0.03f * (float) Math.sin(t * 1.3f)), ry((float) Math.PI));
             c.tex = cape;
+            if (em != null) {
+                float[] o = ap(em[1].r, 0, 0, -2.1f);
+                c.px = body.px + o[0]; c.py = body.py + o[1]; c.pz = body.pz + o[2];
+                c.rot = mul(em[1].r, c.rot);
+            }
             parts = java.util.Arrays.copyOf(parts, 7);
             parts[6] = c;
         }
@@ -269,7 +281,7 @@ final class Doll {
             q.o = ap(view, q.px + c[0], q.py + c[1], q.pz + c[2]);
             q.depth = q.o[2];
         }
-        if (wear != null || cape != null) {
+        if (wear != null || cape != null || em != null) {
             java.util.List<Solid> all = new java.util.ArrayList<>();
             for (Part q : parts) all.add(new Solid(q.o, ap(q.m, q.hx, 0, 0), ap(q.m, 0, q.hy, 0), ap(q.m, 0, 0, q.hz), false, () -> {
                 box(g, q.tex != null ? q.tex : skin, q.tex != null ? 32 : tH, q, 0f, q.u, q.v, fx, fy, unit, tint);
@@ -280,7 +292,9 @@ final class Doll {
                 var m = com.iceymod.cosmetics.CosmeticModels.get(wear.in(slot));
                 if (m == null || !m.slot.equals(slot)) continue;
                 org.joml.Matrix4f at = new org.joml.Matrix4f(neck);
-                if (slot.equals("hat")) at.rotateY(p.headYaw).rotateX(p.headPitch); else at.mul(com.iceymod.cosmetics.CosmeticRenderer.place(m, t));
+                // In an emote a hat goes with the head and what is on the back with the body; a pet stays where it is.
+                if (em != null && !(slot.equals("pet") && !m.mount.equals("shoulder"))) at.mul(place(em[slot.equals("hat") ? 0 : 1]));
+                if (slot.equals("hat")) { if (em == null) at.rotateY(p.headYaw).rotateX(p.headPitch); } else at.mul(com.iceymod.cosmetics.CosmeticRenderer.place(m, t));
                 worn(g, all, m, at, t, fx, fy, unit, tint);
             }
             inOrder(all);
@@ -291,6 +305,11 @@ final class Doll {
             box(g, skin, tH, q, 0f, q.u, q.v, fx, fy, unit, tint);
             if (q.ou >= 0) box(g, skin, tH, q, q.inflate, q.ou, q.ov, fx, fy, unit, tint);
         }
+    }
+
+    private static org.joml.Matrix4f place(com.iceymod.emote.Emotes.Part q) {
+        float[] r = q.r;
+        return new org.joml.Matrix4f(r[0], r[3], r[6], 0, r[1], r[4], r[7], 0, r[2], r[5], r[8], 0, q.p[0], q.p[1], q.p[2], 1);
     }
 
     // Faces: corner the picture starts at, the edge it runs along, the edge it runs down, and the outward direction.

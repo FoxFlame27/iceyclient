@@ -24,6 +24,9 @@ public final class CosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMo
         return new CosmeticLayer((RenderLayerParent<AvatarRenderState, PlayerModel>) (Object) renderer);
     }
 
+    /** The entity number of the player this state belongs to, -1 for anything else. */
+    public static int playerId(Object state) { return state instanceof AvatarRenderState p ? p.id : -1; }
+
     public static RenderType solid(Identifier texture) { return RenderTypes.entityCutoutNoCull(texture); }
     public static RenderType seeThrough(Identifier texture) { return RenderTypes.entityTranslucent(texture); }
 

@@ -205,6 +205,34 @@ public final class MenuBridge {
         }
     }
 
+    /** The emote wheel was changed here: the launcher keeps it and hands it to the other installations. */
+    public static void wheel(JsonArray wheel) {
+        long id = Math.max(System.currentTimeMillis(), lastReq + 1);
+        lastReq = id;
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id);
+            o.addProperty("type", "emotes");
+            o.add("wheel", wheel);
+            write("iceymod-menu-req-" + id, o);
+        } catch (Throwable t) {
+            System.out.println("[IceyMod] emote wheel not passed on: " + t);
+        }
+    }
+
+    /** An emote began (or, with an empty id, was broken off): the launcher tells the Icey network. */
+    public static void emote(String uuid, String id) {
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("at", System.currentTimeMillis());
+            o.addProperty("uuid", uuid);
+            o.addProperty("id", id);
+            write("iceymod-emote", o);
+        } catch (Throwable t) {
+            System.out.println("[IceyMod] emote not passed on: " + t);
+        }
+    }
+
     /** Something for the launcher to do. Returns the request's number. */
     public static long request(String type, String key, String value) {
         long id = Math.max(System.currentTimeMillis(), lastReq + 1);

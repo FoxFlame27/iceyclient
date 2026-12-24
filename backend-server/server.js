@@ -8,6 +8,8 @@
  *   DELETE /capes/:uuid         delete
  *   POST /presence/:uuid        heartbeat — recorded in-memory with 90s TTL
  *   GET  /presence?uuids=a,b,c  batch lookup -> { presence: { uuid: bool, ... } }
+ *   POST /social/emote          what the signed-in player is doing ({ id } or { id: null })
+ *   GET  /emotes?uuids=&since=  waits up to 25s for news of these players' emotes
  *
  * Storage:
  *   - Capes: filesystem under DATA_DIR/capes/<uuid>.png. Survives restarts.
@@ -489,6 +491,49 @@ app.get('/cosmetics', (req, res) => {
   res.setHeader('cache-control', 'no-store');
   res.json({ cosmetics: out });
 });
+
+// ── Emotes ── what a player is doing right now, in memory only: { id, at, seq }.
+// seq only ever grows (also over a restart), so a game can ask for what is
+// new. Games of players nearby wait here until something happens, which
+// shows an emote at once without asking every second.
+const EMOTE_HOLD_MS = 25_000, EMOTE_KEEP_MS = 10 * 60_000, EMOTE_MAX_WAITING = 4000;
+const emotes = new Map();
+const emoteWaiting = new Set();
+let emoteSeq = Date.now();
+function emoteNews(uuids, since) {
+  const out = {}, now = Date.now();
+  let any = false;
+  for (const u of uuids) {
+    const e = emotes.get(u);
+    if (!e || e.seq <= since || (!e.id && !since)) continue;
+    out[u] = { id: e.id, ago: now - e.at, seq: e.seq };
+    any = true;
+  }
+  return any ? out : null;
+}
+app.post('/social/emote', socialJson, socialAuth, (req, res) => {
+  const id = req.body && req.body.id;
+  if (id != null && !(typeof id === 'string' && /^[a-z0-9_]{1,40}$/.test(id))) return res.status(400).json({ error: 'bad emote' });
+  const now = Date.now(), before = emotes.get(req.me);
+  if (id && before && before.id && now - before.at < 300) return res.status(429).json({ error: 'too fast' });
+  if (!id && !before) return res.json({ ok: true });
+  emotes.set(req.me, { id: id || null, at: now, seq: emoteSeq = Math.max(emoteSeq + 1, now) });
+  for (const w of [...emoteWaiting]) if (w.uuids.has(req.me)) w.answer();
+  res.json({ ok: true });
+});
+app.get('/emotes', (req, res) => {
+  const uuids = new Set(String(req.query.uuids || '').split(',').slice(0, 120).map(normalizeUuid).filter(Boolean));
+  const since = Math.max(0, Number(req.query.since) || 0);
+  res.setHeader('cache-control', 'no-store');
+  const send = () => res.json({ seq: emoteSeq, emotes: emoteNews(uuids, since) || {} });
+  if (!uuids.size) return res.status(400).json({ error: 'nobody asked for' });
+  if (!since || emoteNews(uuids, since) || emoteWaiting.size >= EMOTE_MAX_WAITING) return send();
+  const w = { uuids, answer: () => { clearTimeout(w.timer); emoteWaiting.delete(w); send(); } };
+  w.timer = setTimeout(w.answer, EMOTE_HOLD_MS);
+  emoteWaiting.add(w);
+  res.on('close', () => { clearTimeout(w.timer); emoteWaiting.delete(w); });
+});
+setInterval(() => { const now = Date.now(); for (const [u, e] of emotes) if (now - e.at > (e.id ? EMOTE_KEEP_MS : 60_000)) emotes.delete(u); }, 60_000).unref();
 
 // ── Cloud ── a player's installations, settings and servers, so another
 // computer signed in with the same Minecraft account gets them too. The

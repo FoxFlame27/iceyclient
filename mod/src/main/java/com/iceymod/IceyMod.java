@@ -43,6 +43,7 @@ public class IceyMod implements ClientModInitializer {
 
     private static KeyMapping menuKey;
     private static KeyMapping replyKey;
+    private static KeyMapping emoteKey;
     private static boolean enterWasDown;
     private static KeyMapping zoomKey;
     private static KeyMapping perspectiveKey;
@@ -107,9 +108,15 @@ public class IceyMod implements ClientModInitializer {
         modListKey      = registerKey("key.iceymod.modlist",      InputConstants.UNKNOWN.getValue());
 
         replyKey = registerKey("key.iceymod.reply", InputConstants.KEY_O);
+        emoteKey = registerKey("key.iceymod.emotes", InputConstants.KEY_Z);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             try { com.iceymod.cosmetics.CosmeticRenderer.tick(client); } catch (Throwable ignored) {}
+            try { com.iceymod.emote.Emotes.tick(client); } catch (Throwable ignored) {}
+            while (wasPressed(emoteKey)) {
+                if (client.player != null && com.iceymod.compat.MC.screen(client) == null)
+                    com.iceymod.compat.MC.setScreen(client, new com.iceymod.screen.EmoteWheelScreen(emoteKey.saveString()));
+            }
             // Quick reply to the friend who wrote last (see SocialNoticeHud).
             try {
                 if (replyKey != null && com.iceymod.hud.SocialNoticeHud.replyKeyName.isEmpty()) {

@@ -1537,6 +1537,7 @@ function launchMinecraft(installationId, opts = {}) {
       // the mod can switch them off instantly.
       try {
         const pm = _readJsonSafe(path.join(installGameDir, '.icey-javastuff.json'));
+        { const em = readSettings().emotes; if (em && Array.isArray(em.wheel)) _writeEmotes(em.wheel, installationId); }
         _writeJsonSafe(path.join(installGameDir, 'config', 'iceymod-launcher.json'), {
           javaStuffEnabled: javaStuffEnabled,
           skiflame: !!settings.skiflameMode,
@@ -3750,7 +3751,59 @@ function _cosmeticsFromGame(configDir, req) {
   _applyCosmetics(clean, capeBuf, capeChanged);
 }
 
+// ── Emotes ── The wheel (eight ids or null) goes to every installation, like
+// the cosmetics; it can be changed here and in the game.
+let _emotesAt = 0;
+function _cleanWheel(wheel) {
+  const seen = new Set();
+  return Array.from({ length: 8 }, (_, i) => {
+    const id = Array.isArray(wheel) ? wheel[i] : null;
+    if (typeof id !== 'string' || !/^[a-z0-9_]{1,40}$/.test(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+}
+function _writeEmotes(wheel, only) {
+  for (const id of only ? [only] : readInstallations().map(i => i.id)) {
+    try {
+      const dir = path.join(getInstallGameDir(id), 'config', 'iceyclient');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'emotes.json'), JSON.stringify({ wheel: _cleanWheel(wheel) }));
+    } catch (e) { log('warn', 'emotes for installation ' + id + ' failed: ' + e.message); }
+  }
+}
+function _emotesFromGame(req) {
+  if (Number(req.id || 0) < _emotesAt) return;               // changed here since
+  const wheel = _cleanWheel(req.wheel);
+  writeSettings({ ...readSettings(), emotes: { wheel } });
+  _writeEmotes(wheel);
+}
+// An emote started or ended in the game: told to the Icey network at once,
+// so players nearby see it. The game writes one small file for it.
+const _emoteSeen = new Map();      // installation → time of its last file
+let _emoteQueue = Promise.resolve();
+function _emoteTick() {
+  if (!mcProcesses.size) { _emoteSeen.clear(); return; }
+  for (const entry of mcProcesses.values()) {
+    const inst = entry && entry.installationId;
+    if (!inst) continue;
+    const file = path.join(getInstallGameDir(inst), 'config', 'iceymod-emote.json');
+    let at = 0;
+    try { at = fs.statSync(file).mtimeMs; } catch (_) { continue; }
+    if (_emoteSeen.get(inst) === at) continue;
+    _emoteSeen.set(inst, at);
+    const o = _readJsonSafe(file), auth = readAuth();
+    if (!o || Date.now() - Number(o.at || 0) > 5000 || readSettings().iceyNetworkCapeShare === false) continue;
+    // Only for the account that is playing: another one may have been picked here since.
+    if (!auth || String(auth.uuid || '').replace(/-/g, '') !== String(o.uuid || '').replace(/-/g, '')) continue;
+    const id = /^[a-z0-9_]{1,40}$/.test(String(o.id || '')) ? o.id : null;
+    _emoteQueue = _emoteQueue.then(() => _socialCall('POST', '/social/emote', { id })).catch(() => {});
+  }
+}
+setInterval(_emoteTick, 200).unref();
+
 async function _menuRequest(configDir, req) {
+  if (req.type === 'emotes') return _emotesFromGame(req);
   if (req.type === 'cosmetics') return _cosmeticsFromGame(configDir, req);
   const type = String(req.type || '');
   if (type === 'switch') return _menuSwitchAccount(configDir, req);
@@ -3838,7 +3891,7 @@ async function _menuBridgeTick() {
         const full = path.join(dir, f);
         const req = _readJsonSafe(full);
         try { fs.unlinkSync(full); } catch (_) {}
-        if (!req || (req.type !== 'cosmetics' && Date.now() - Number(req.id || 0) > 60000)) continue;
+        if (!req || (req.type !== 'cosmetics' && req.type !== 'emotes' && Date.now() - Number(req.id || 0) > 60000)) continue;
         try { await _menuRequest(dir, req); } catch (e) { log('warn', 'menu request: ' + e.message); }
       }
       const beat = _readJsonSafe(path.join(dir, 'iceymod-menu-open.json'));
@@ -8352,6 +8405,9 @@ app.whenReady().then(() => {
       return { error: e.message };
     }
   });
+
+  // Cosmetics page: the emotes on the player's wheel (eight ids or null).
+  ipcMain.handle('set-emotes', (_, wheel) => { _emotesAt = Date.now(); _writeEmotes(wheel); return { success: true }; });
 
   // What a friend wears: { hat, pet, cape, capeUrl } or null.
   ipcMain.handle('get-cosmetics-of', async (_, uuid) => {

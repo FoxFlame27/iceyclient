@@ -313,6 +313,7 @@ const Cosmetics = {
       if (!it) continue;
       try { viewer.__cos.push(this._build(viewer, it)); } catch (e) { console.warn('[cosmetics] model failed:', it.id, e); }
     }
+    viewer.playerObject.__cosBack = viewer.__cos.filter(m => m.item.mount === 'back');      // an emote moves these with the body
     if (!viewer.__cosFrame) {
       let last = performance.now();
       const t0 = last;
