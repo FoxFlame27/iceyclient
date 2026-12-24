@@ -1180,7 +1180,6 @@
   const CRUST = ['aaaabbbcco', { a: '#4a170e', b: '#3a110a', c: '#5e2013', o: '#a8421a', x: '#2a0b06', y: '#ffc83a', r: '#e0461a' }];
   const GOURD = ['aabbaacaab', { a: '#dd8420', b: '#cc7318', c: '#ea9a38', x: '#2a1608', z: '#6b3a10' }];
   const NIGHT = ['aaaabbbccd', { a: '#46569c', b: '#3c4a8a', c: '#526299', d: '#6b7cc0' }];
-  const SQUID = ['aaaaabbbbccccao', { a: '#2fa79c', b: '#2a998f', c: '#36b3a7', o: '#8ffbe0', k: '#0f3338', g: '#ffffff', n: '#5fe0cc', p: '#ff9fc0', x: '#125a55' }];
   const SAUR = ['aaaabbbccd', { a: '#3f8f5a', b: '#357d4e', c: '#4ca268', d: '#6fb87e', x: '#1d4a2e' }];
   const SHEET = ['aaaaaabbbc', { a: '#eceef8', b: '#dfe2f0', c: '#d0d4e6', k: '#23232f', v: '#55566e' }];
   // Two boxes with a surface in the same place would flicker: the later one grows by a hair.
@@ -1370,12 +1369,11 @@
       ] })],
     },
     {
-      id: 'glow_squid', name: 'Glow Squid', desc: 'Won one vote, never stopped shining about it.', mount: 'float', scale: 0.46, offset: [13.5, 6, 0],
-      parts: [P([sk(-5, -5, -4.8, 10, 11, 9.6, 110, SQUID, [[0, 3, 'aaaaaaaaaa'], [0, 4, 'aaaaaaaaaa'], [0, 5, 'aaaaaaaaaa'], [0, 6, 'aaaaaaaaaa'], [0, 7, 'aaaaaaaaaa'], [0, 8, 'aaaaaaaaaa'], ...eyes(1, 7, 4), [0, 7, 'pp'], [8, 7, 'pp'], [3, 7, 'x  x'], [4, 8, 'xx']]), sk(-5.5, -4, -3.8, 11, 9, 7.6, 111, SQUID), sk(-4, 5.8, -3.8, 8, 1.4, 7.6, 112, SQUID), sk(-2.4, 7, -2.4, 4.8, 1, 4.8, 113, SQUID), sk(-4, -4, -5.4, 8, 9, 0.8, 114, SQUID)], { anim: [bob(1, 1.7), swing('z', 0.07, 1.2)], kids: [
-        // Two soft fins, always waving.
-        ...both(s => [P([A(at2(s, 0, 2.6), -1.6, -0.6, 2.6, 3.2, 1.2, '#48d1c3'), A(at2(s, 2.4, 1), -0.9, -0.5, 1, 1.9, 1, '#a9ffe9', 'glow')], { pivot: [s * 5.2, 3.4, -0.6], rot: [0, 0, s * 0.35], anim: [beat(s, 0.3, 3.2)] })]),
-        ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU; return P([sk(-0.9, -4.4, -0.9, 1.8, 4.6, 1.8, 115 + i, SQUID)], { pivot: [Math.sin(a) * 3.5, -4.8, Math.cos(a) * 3.4], rot: [Math.cos(a) * -0.18, 0, Math.sin(a) * 0.18], anim: [swing('x', 0.16, 2.6, i)], kids: [P([sk(-0.8, -3, -0.8, 1.6, 3.2, 1.6, 125 + i, SQUID), A(-0.9, -4, -0.9, 1.8, 1.3, 1.8, '#a9ffe9', 'glow')], { pivot: [0, -4.2, 0], anim: [swing('x', 0.26, 2.6, i - 0.8)] })] }); })] })],
-      particles: [{ type: 'end_rod', rate: 2.5, pts: [[7, 2, 6], [-7, 5, 6], [0, -14, 0]] }],
+      id: 'glow_squid', name: 'Glow Squid', desc: 'Won one vote, never stopped shining about it.',
+      mount: 'float', scale: 0.62, offset: [13.5, 6, 0],
+      parts: [P([B(-3.5, -3, -3.5, 7, 9, 7, '#1f8f86', 'soft', { pal: { a: '#1f8f86', b: '#36c9b0', c: '#8ff5d6', k: '#0c2f33', w: '#e9fff8' }, f: ['abaabba', 'babcaab', 'abaabaa', 'aabaacb', 'awkakwa', 'akkakka', 'abaabab', 'aacabaa', 'abbaaba'], k: ['abaacba', 'babaaab', 'acaabaa', 'aabaacb', 'abaaaba', 'aacaaaa', 'abaabab', 'aabacaa', 'abbaaba'], s: ['abaacba', 'babaaab', 'acaabaa', 'aabaacb', 'abaaaba', 'aacaaaa', 'abaabab', 'aabacaa', 'abbaaba'] })], { anim: [bob(1.3, 1.7), swing('z', 0.1, 1.2)], kids:
+        around(8, -3, (i) => [B(-0.7, -6, 2, 1.4, 6, 1.4, i % 2 ? '#2aa898' : '#1f8f86', 'soft'), B(-0.5, -7.4, 2.2, 1, 1.6, 1, '#8ff5d6', 'glow')], { part: i => ({ anim: [swing('x', 0.16, 2.6, i * 0.8)] }) }) })],
+      particles: [{ type: 'end_rod', rate: 3, pts: [[4, 2, 4], [-4, 4, 4], [0, -8, 0]] }],
     },
     {
       id: 'piglet', name: 'Piglet', desc: 'Follows anyone with a carrot. You have no carrot.', mount: 'ground', scale: 0.44,
