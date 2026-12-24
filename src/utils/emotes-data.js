@@ -36,6 +36,7 @@
   // move: the player can walk, jump and fly meanwhile. 'legs': the legs walk
   //   as always; 'glide': they do what the emote says;
   //   'back': that, and the body faces away from where it goes. Without it a step ends the emote.
+  // floor: the lowest corner always touches the ground, whatever the body does.
   // at: the moment shown on the card. yaw: how the card is turned.
   const list = [
     { id: 'wave', name: 'Wave', desc: 'Hello there!', len: 2.6, move: 'legs', at: 0.62,
@@ -116,6 +117,29 @@
     { id: 'tpose', name: 'T-Pose', desc: 'Assert dominance.', len: 2, move: 'legs', loop: true, at: 0,
       f: () => ({ ...both([0, 0, -90]) }) },
 
+    // Out and about
+    { id: 'ninja', name: 'Ninja Run', desc: 'Faster than arrows.', len: 0.6, move: 'legs', loop: true, at: 0.1, yaw: -1.1,
+      f: t => ({ torso: [32 + 2 * S(t, 0.3), 0, 0], head: [-26, 0, 0], ra: [40 + 4 * S(t, 0.3), 0, -10], la: [40 - 4 * S(t, 0.3), 0, 10], rl: [-16, 0, 0], ll: [18, 0, 0], pos: [0, -0.6 + 0.6 * hop(t, 0.3), 0] }) },
+    { id: 'boxing', name: 'Shadow Boxing', desc: 'Left, right, left. You should see the shadow.', len: 1.2, move: 'legs', loop: true, at: 0.15, yaw: -0.7,
+      f: t => { const j = (p) => Math.pow(Math.max(0, S(t, 0.6, p)), 1.5), a = j(0), b = j(0.5);
+        return { torso: [8, -26 * a + 26 * b, 0], head: [2, 22 * a - 22 * b, 0], ra: [-58 - 34 * a, 28 - 30 * a, 0], la: [-58 - 34 * b, -28 + 30 * b, 0], rl: [16, 0, -5], ll: [-14, 0, 5], pos: [0, 0.8 * hop(t, 0.3), 0] }; } },
+    { id: 'lasso', name: 'Lasso', desc: 'Yeehaw! Come here, cow.', len: 0.6, move: 'legs', loop: true, at: 0.05, yaw: -0.4,
+      f: t => ({ ra: [-172 + 28 * S(t, 0.6), 0, 20 + 24 * C(t, 0.6)], la: [-24, 0, 24], torso: [-4 + 3 * C(t, 0.6), 0, 4 * S(t, 0.6)], head: [-6, 0, 4 * S(t, 0.6)], rl: [0, 0, -9], ll: [0, 0, 9], pos: [0, 0.8 * hop(t, 0.3), 0] }) },
+    { id: 'penguin', name: 'Penguin', desc: 'Waddle waddle.', len: 0.9, move: 'legs', loop: true, at: 0.22,
+      f: t => ({ turn: [0, 6 * C(t, 0.9), 11 * S(t, 0.9)], ra: [10, 0, -34 - 9 * S(t, 0.45)], la: [10, 0, 34 + 9 * S(t, 0.45)], head: [-6, 0, -9 * S(t, 0.9)], torso: [-4, 0, 0], pos: [0, 0.9 * hop(t, 0.45), 0] }) },
+    { id: 'handstand', name: 'Handstand', desc: 'The world looks better this way.', len: 1.6, move: 'glide', loop: true, at: 0.35, yaw: -0.5,
+      f: t => ({ turn: [4 * S(t, 1.6), 0, 180 + 3 * C(t, 1.6)], pos: [0, 8.8 + 0.4 * hop(t, 0.8), 0], ra: [-180 + 14 * S(t, 1.6), 0, 24], la: [-180 - 14 * S(t, 1.6), 0, -24], head: [-34, 0, 0], rl: [-30 + 8 * S(t, 1.6), 0, -12], ll: [26 + 8 * S(t, 1.6), 0, 12] }) },
+    { id: 'headspin', name: 'Headspin', desc: 'Do not try this without a helmet.', len: 0.9, move: 'glide', loop: true, at: 0.08,
+      f: t => ({ turn: [0, 360 * t / 0.9, 180], pos: [0, 8, 0], ra: [0, 0, -118], la: [0, 0, 118], rl: [-14, 0, -42], ll: [14, 0, 42] }) },
+    { id: 'crab', name: 'Crab Walk', desc: 'Belly up. Pinch, pinch.', len: 0.6, move: 'glide', loop: true, at: 0.1, yaw: -0.9,
+      f: t => ({ turn: [-78, 0, 3 * S(t, 0.6)], pos: [0, -2.3 + 0.5 * hop(t, 0.3), 3], ra: [70 + 12 * S(t, 0.6), 0, -16], la: [70 - 12 * S(t, 0.6), 0, 16], rl: [28 - 9 * S(t, 0.6), 0, -14], ll: [28 + 9 * S(t, 0.6), 0, 14], head: [52, 0, 0] }) },
+    { id: 'rowboat', name: 'Row Boat', desc: 'Gently down the stream.', len: 1.8, move: 'glide', loop: true, at: 0.3, yaw: -0.9,
+      f: t => ({ pos: [0, -9.6, 0], rl: [-86, 5, 0], ll: [-86, -5, 0], torso: [6 + 24 * S(t, 1.8), 0, 0], head: [-4 - 14 * S(t, 1.8), 0, 0], ...both([-74 - 12 * S(t, 1.8) + 14 * C(t, 1.8), 12, 0]) }) },
+    { id: 'worm', name: 'The Worm', desc: 'Wiggle wiggle wiggle.', len: 1, move: 'glide', floor: true, loop: true, at: 0.1, yaw: -0.9,
+      f: t => ({ turn: [90 + 13 * S(t, 1), 0, 0], torso: [-24 * S(t, 1, -0.1), 0, 0], head: [-34 + 12 * S(t, 1, -0.2), 0, 0], ...both([8 + 10 * S(t, 1, 0.2), 0, -12]), rl: [18 * S(t, 1, 0.3), 0, -2], ll: [18 * S(t, 1, 0.3), 0, 2] }) },
+    { id: 'zerog', name: 'Zero Gravity', desc: 'Somebody turned it off.', len: 6, move: 'glide', loop: true, at: 0.9, yaw: -0.5,
+      f: t => ({ turn: [22 * S(t, 6), 14 * S(t, 6, 0.3), 360 * t / 6], pos: [0, 10 + 2 * S(t, 3), 0], ...both([-30 + 14 * S(t, 3), 0, -62 + 12 * S(t, 2)]), head: [-10 + 8 * S(t, 3), 8 * S(t, 6), 0], rl: [18 + 10 * S(t, 3), 0, -14], ll: [-20 + 10 * S(t, 3, 0.4), 0, 14] }) },
+
     // Resting
     { id: 'sit', name: 'Sit', desc: 'Take a break.', len: 4, loop: true, at: 0.5, yaw: -0.7,
       f: t => ({ pos: [0, -10, 0], rl: [-88, 9, 0], ll: [-88, -9, 0], torso: [-8 + S(t, 4), 0, 0], ra: [30, 0, -16], la: [30, 0, 16], head: [6, 10 * S(t, 4), 0] }) },
@@ -136,7 +160,21 @@
   const ap = (m, v) => [0, 1, 2].map(r => m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2]);
   // Where each part hangs, measured from the neck.
   const PIVOT = { head: [0, 0, 0], body: [0, 0, 0], ra: [-5, -2, 0], la: [5, -2, 0], rl: [-1.9, -12, 0], ll: [1.9, -12, 0] };
-  const HIP = -12;
+  const HIP = -12, FLOOR = -24;
+  const partsOf = (q) => {
+    const R = rot(q.turn), T = rot(q.torso), out = {};
+    for (const k in PIVOT) {
+      const upper = k !== 'rl' && k !== 'll', v = PIVOT[k];
+      let p = [v[0], v[1] - HIP, v[2]], m = k === 'body' ? T : rot(q[k]);
+      if (upper) { p = ap(T, p); if (k !== 'body') m = mul(T, m); }
+      p = ap(R, p);
+      out[k] = { p: [p[0] + q.pos[0], p[1] + HIP + q.pos[1], p[2] + q.pos[2]], r: mul(R, m) };
+    }
+    return out;
+  };
+  // Each part's box around its pivot, and how low the lowest corner of a pose is.
+  const BOX = { head: [-4, 4, 0, 8, -4, 4], body: [-4, 4, -12, 0, -2, 2], ra: [-3, 1, -10, 2, -2, 2], la: [-1, 3, -10, 2, -2, 2], rl: [-2, 2, -12, 0, -2, 2], ll: [-2, 2, -12, 0, -2, 2] };
+  const lowest = (parts) => Math.min(...Object.keys(BOX).map(k => { const b = BOX[k], { p, r } = parts[k]; return p[1] + Math.min(r[3] * b[0], r[3] * b[1]) + Math.min(r[4] * b[2], r[4] * b[3]) + Math.min(r[5] * b[4], r[5] * b[5]); }));
 
   window.EMOTES = {
     list, CHANNELS: CH, WHEEL: 8,
@@ -146,20 +184,11 @@
     pose(e, t) {
       const p = e.f(e.loop ? ((t % e.len) + e.len) % e.len : Math.max(0, Math.min(e.len, t))), o = {};
       for (const c of CH) o[c] = p[c] || REST;
+      if (e.floor) o.pos = [o.pos[0], o.pos[1] + FLOOR - lowest(partsOf(o)), o.pos[2]];
       return o;
     },
     // { head, body, ra, la, rl, ll } → { p: place from the neck, r: turn as a 3x3 matrix }.
-    parts(e, t) {
-      const q = this.pose(e, t), R = rot(q.turn), T = rot(q.torso), out = {};
-      for (const k in PIVOT) {
-        const upper = k !== 'rl' && k !== 'll', v = PIVOT[k];
-        let p = [v[0], v[1] - HIP, v[2]], m = k === 'body' ? T : rot(q[k]);
-        if (upper) { p = ap(T, p); if (k !== 'body') m = mul(T, m); }
-        p = ap(R, p);
-        out[k] = { p: [p[0] + q.pos[0], p[1] + HIP + q.pos[1], p[2] + q.pos[2]], r: mul(R, m) };
-      }
-      return out;
-    },
+    parts(e, t) { return partsOf(this.pose(e, t)); },
     // The three angles (radians, z · y · x) of such a matrix.
     angles(m) {
       const y = Math.asin(Math.max(-1, Math.min(1, -m[6])));
