@@ -50,6 +50,8 @@ public final class Emotes {
         public boolean loop;
         /** The player can move meanwhile, with walking legs or with the emote's own. */
         public boolean move, legs;
+        /** The body faces away from where it goes. */
+        public boolean back;
         /** Per channel three numbers a moment, or just three when it stays the same, or null. */
         final float[][] ch = new float[CHANNELS.length][];
 
@@ -83,7 +85,7 @@ public final class Emotes {
                 Emote e = new Emote();
                 e.id = q.get("id").getAsString(); e.name = q.get("name").getAsString(); e.desc = q.get("desc").getAsString();
                 e.len = q.get("len").getAsFloat(); e.loop = q.get("loop").getAsBoolean();
-                e.move = q.get("move").getAsInt() > 0; e.legs = q.get("move").getAsInt() == 1;
+                e.move = q.get("move").getAsInt() > 0; e.legs = q.get("move").getAsInt() == 1; e.back = q.get("move").getAsInt() == 3;
                 e.at = q.get("at").getAsFloat(); e.yaw = q.get("yaw").getAsFloat();
                 JsonObject ch = q.getAsJsonObject("ch");
                 for (int i = 0; i < CHANNELS.length; i++) {
@@ -189,6 +191,10 @@ public final class Emotes {
         long start;              // nanoTime
         long ending;             // nanoTime of the moment it began to fade out, 0 while it goes on
         int ticks;
+        /** How far the body is turned away from the look (degrees, to the left), now and a tick ago. */
+        float face, faceBefore;
+        long faceAt;
+        float facing() { return faceBefore + (face - faceBefore) * Math.max(0f, Math.min(1f, (System.nanoTime() - faceAt) / 5e7f)); }
         float time() { return (System.nanoTime() - start) / 1e9f; }
         float weight() {
             float w = Math.min(1f, time() / FADE);
@@ -212,6 +218,18 @@ public final class Emotes {
         }
         if (e.move && e.loop) Chat.message(Component.literal("\u00A7fYou can move! Sneak to stop"), true);
         MenuBridge.emote(p.getUUID().toString(), e.id);
+    }
+
+    /** The legs do what the emote says and do not swing with the steps: what hangs on the back needs no room for them. */
+    public static boolean ownLegs(UUID who) {
+        Playing q = PLAYING.get(who);
+        return q != null && q.e.move && !q.e.legs;
+    }
+
+    /** How far (in blocks) an emote holds a player off the ground now: the name goes up with the head. */
+    public static float raised(UUID who) {
+        Playing q = PLAYING.get(who);
+        return q == null ? 0f : lift(q.e, q.time()) * q.weight() * 0.9375f / 16f;
     }
 
     /** Another player did (null: stopped); {@code ago} seconds back. */
@@ -256,6 +274,12 @@ public final class Emotes {
             double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
             // Someone else's last steps are still being caught up with when their emote arrives.
             boolean moved = q.ticks > (me ? 2 : 8) && (dx * dx + dz * dz > 0.0016 || Math.abs(dy) > 0.08);
+            q.faceBefore = q.face;
+            q.faceAt = System.nanoTime();
+            if (q.e.back && dx * dx + dz * dz > 0.0004) {
+                double away = Math.toDegrees(Math.atan2(dx, -dz));                 // the yaw opposite to the step
+                q.face += (float) Math.IEEEremainder(p.yBodyRot - away - q.face, 360) * 0.4f;
+            }
             // Walking towards the camera is hard to steer: from the first step on it looks over the shoulder.
             if (me && moved && q.e.move && camera == CameraType.THIRD_PERSON_FRONT && mc.options.getCameraType() == camera)
                 mc.options.setCameraType(camera = CameraType.THIRD_PERSON_BACK);
@@ -303,14 +327,15 @@ public final class Emotes {
         for (int r = 0; r < 3; r++) v[r] = m[r * 3] * x + m[r * 3 + 1] * y + m[r * 3 + 2] * z;
     }
 
-    public static Part[] parts(Emote e, float t) { return parts(e, t, 0f, 0f, 0f); }
+    public static Part[] parts(Emote e, float t) { return parts(e, t, 0f, 0f, 0f, 0f); }
 
-    /** With the legs swung by walking (degrees), as far as {@code walk} says. */
-    private static Part[] parts(Emote e, float t, float rightLeg, float leftLeg, float walk) {
+    /** Turned by {@code face} degrees, with the legs swung by walking (degrees) as far as {@code walk} says. */
+    private static Part[] parts(Emote e, float t, float face, float rightLeg, float leftLeg, float walk) {
         float[] pos = new float[3], v = new float[3];
         e.read(POS, t, pos);
         e.read(TURN, t, v);
         float[] whole = rot(v);
+        if (face != 0f) whole = mul(rot(new float[] { 0f, face, 0f }), whole);
         e.read(TORSO, t, v);
         float[] torso = rot(v);
         Part[] out = new Part[6];
@@ -365,7 +390,7 @@ public final class Emotes {
         float w = q.weight();
         if (w <= 0f) return;
         float walk = q.e.legs ? Math.max(0f, Math.min(1f, walkSpeed * 2f)) : 0f;
-        Part[] p = parts(q.e, q.time(), (float) Math.toDegrees(m.rightLeg.xRot), (float) Math.toDegrees(m.leftLeg.xRot), walk);
+        Part[] p = parts(q.e, q.time(), q.facing(), (float) Math.toDegrees(m.rightLeg.xRot), (float) Math.toDegrees(m.leftLeg.xRot), walk);
         put(m.head, p[P_HEAD], w);
         put(m.body, p[P_BODY], w);
         put(m.rightArm, p[P_RIGHT_ARM], w);
@@ -379,6 +404,6 @@ public final class Emotes {
         Playing q = of(entityId);
         if (q == null) return;
         float w = q.weight();
-        if (w > 0f) put(root, parts(q.e, q.time())[P_BODY], w);
+        if (w > 0f) put(root, parts(q.e, q.time(), q.facing(), 0f, 0f, 0f)[P_BODY], w);
     }
 }

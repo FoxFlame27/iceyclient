@@ -103,7 +103,7 @@ const emotes = window.EMOTES.list.map(e => {
     if (rows.every(v => v.every(x => x === 0))) continue;
     ch[c] = rows.every(v => v.every((x, i) => x === rows[0][i])) ? rows[0] : rows.flat();
   }
-  return { id: e.id, name: e.name, desc: e.desc, len: e.len, loop: !!e.loop, move: e.move === 'legs' ? 1 : e.move ? 2 : 0, at: e.at, yaw: e.yaw == null ? -0.35 : e.yaw, ch };
+  return { id: e.id, name: e.name, desc: e.desc, len: e.len, loop: !!e.loop, move: [undefined, 'legs', 'glide', 'back'].indexOf(e.move), at: e.at, yaw: e.yaw == null ? -0.35 : e.yaw, ch };
 });
 fs.writeFileSync(path.join(assets, 'emotes.json'), JSON.stringify({ wheel: window.EMOTES.DEFAULT_WHEEL, list: emotes }));
 console.log(emotes.length + ' emotes, ' + fs.statSync(path.join(assets, 'emotes.json')).size + ' bytes');

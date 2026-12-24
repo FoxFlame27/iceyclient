@@ -34,7 +34,8 @@
 
   // len: seconds of one round. loop: goes on until the player ends it.
   // move: the player can walk, jump and fly meanwhile. 'legs': the legs walk
-  //   as always; 'glide': they do what the emote says. Without it a step ends the emote.
+  //   as always; 'glide': they do what the emote says;
+  //   'back': that, and the body faces away from where it goes. Without it a step ends the emote.
   // at: the moment shown on the card. yaw: how the card is turned.
   const list = [
     { id: 'wave', name: 'Wave', desc: 'Hello there!', len: 2.6, move: 'legs', at: 0.62,
@@ -57,8 +58,9 @@
       f: t => { const k = K(t, [[0, 0], [0.35, 1], [2.6, 1], [3, 0]]); return { ra: [-116 * k, 34 * k, 0], la: [0, 0, 5], head: [24 * k, 11 * S(t, 1) * k, 0], torso: [9 * k, 0, 0] }; } },
     { id: 'think', name: 'Hmm', desc: 'Let me think about it.', len: 4, move: 'legs', loop: true, at: 1,
       f: t => ({ ra: [-112 + 3 * S(t, 1), 32, 0], la: [-58, -52, 0], head: [8 + 4 * S(t, 2), 12 * S(t, 4), 7], torso: [3, 0, 0] }) },
-    { id: 'laugh', name: 'Laugh', desc: 'Too funny.', len: 1.2, move: 'legs', loop: true, at: 0.1, yaw: -0.7,
-      f: t => ({ pos: [0, 0.5 * hop(t, 0.2), 0], torso: [12 + 12 * S(t, 1.2) + 2 * S(t, 0.2), 0, 0], head: [-20 + 5 * S(t, 0.2), 0, 5 * S(t, 1.2)], ra: [-50 + 4 * S(t, 0.2), 46, 0], la: [-50 - 4 * S(t, 0.2), -46, 0] }) },
+    { id: 'laugh', name: 'Laugh', desc: 'Look at you! Too funny.', len: 2.4, move: 'legs', loop: true, at: 1.7, yaw: -0.7,
+      f: t => { const k = (1 + S(t, 2.4)) / 2, h = S(t, 0.3);          // head thrown back, then bent over, pointing, a hand on the belly
+        return { pos: [0, 0.8 * hop(t, 0.3), 0], torso: [-13 + 30 * k + 2 * h, 0, 0], head: [-24 + 20 * k + 5 * h, 0, 6 * S(t, 1.2)], ra: [-86 - 14 * k + 6 * h, -4, 0], la: [-38 - 4 * h, -40, 0] }; } },
     { id: 'cry', name: 'Cry', desc: 'My diamonds…', len: 1.6, move: 'legs', loop: true, at: 0.4,
       f: t => ({ torso: [13 + 2 * S(t, 0.4), 0, 0], head: [25, 5 * S(t, 1.6), 0], ra: [-122 + 5 * S(t, 0.4), 29, 0], la: [-122 - 5 * S(t, 0.4), -29, 0] }) },
     { id: 'hug', name: 'Hug', desc: 'Come here, you.', len: 2.4, loop: true, at: 0.1, yaw: -0.5,
@@ -80,7 +82,7 @@
         return { ra: j([[0, 0, -8], [-90, 0, 0], [-90, 40, 0], [0, 0, -90]]), la: j([[-90, 0, 0], [0, 0, 8], [0, 0, 90], [-90, -40, 0]]), head: j([[0, 0, 0], [0, 35, 0], [0, -35, 0], [12, 0, 0]]), torso: j([[0, 0, 0], [0, 15, 0], [0, -15, 0], [8, 0, 0]]) }; } },
     { id: 'kicks', name: 'Squat Kicks', desc: 'Low and fast.', len: 0.72, loop: true, at: 0.18, yaw: -0.7,
       f: t => { const k = S(t, 0.72); return { pos: [0, -3.2 + 1.8 * hop(t + 0.18, 0.36), 0], ra: [-72, 50, 0], la: [-64, -50, 0], rl: [k > 0 ? -78 * k : -46 * k, 0, -5], ll: [k < 0 ? 78 * k : 46 * k, 0, 5], torso: [-5, 0, 0], head: [0, 0, 6 * k] }; } },
-    { id: 'moonwalk', name: 'Moonwalk', desc: 'Going nowhere, smoothly.', len: 1.2, move: 'glide', loop: true, at: 0.3, yaw: -1.2,
+    { id: 'moonwalk', name: 'Moonwalk', desc: 'Walk forward, slide backward.', len: 1.2, move: 'back', loop: true, at: 0.3, yaw: -1.2,
       f: t => ({ torso: [9, 0, 0], head: [6 + 5 * S(t, 0.6), 0, 0], ra: [24 * S(t, 1.2), 0, -5], la: [-24 * S(t, 1.2), 0, 5], rl: [-24 * S(t, 1.2), 0, 0], ll: [24 * S(t, 1.2), 0, 0], pos: [0, -0.7 * Math.abs(S(t, 1.2)), 1.2 * S(t, 0.6)] }) },
     { id: 'giddyup', name: 'Giddy Up', desc: 'Ride the invisible horse.', len: 0.9, move: 'glide', loop: true, at: 0.2, yaw: -0.6,
       f: t => ({ pos: [0, 1.8 * hop(t, 0.45), 0], ra: [-66 + 12 * S(t, 0.45), 30, 0], la: [-58 + 12 * S(t, 0.45), -30, 0], torso: [8, 0, 4 * S(t, 0.9)], head: [4 * S(t, 0.45), 0, -4 * S(t, 0.9)], rl: [-26 * Math.max(0, S(t, 0.9)), 0, -11], ll: [-26 * Math.max(0, -S(t, 0.9)), 0, 11] }) },
@@ -117,8 +119,8 @@
     // Resting
     { id: 'sit', name: 'Sit', desc: 'Take a break.', len: 4, loop: true, at: 0.5, yaw: -0.7,
       f: t => ({ pos: [0, -10, 0], rl: [-88, 9, 0], ll: [-88, -9, 0], torso: [-8 + S(t, 4), 0, 0], ra: [30, 0, -16], la: [30, 0, 16], head: [6, 10 * S(t, 4), 0] }) },
-    { id: 'meditate', name: 'Meditate', desc: 'Inner peace, slightly off the ground.', len: 4, move: 'glide', loop: true, at: 1, yaw: -0.5,
-      f: t => ({ pos: [0, -5.5 + 1.3 * S(t, 4), 0], rl: [-82, 42, 0], ll: [-76, -42, 0], ra: [-38, -10, -22], la: [-38, 10, 22], head: [8 + 2 * S(t, 4), 0, 0] }) },
+    { id: 'meditate', name: 'Meditate', desc: 'Inner peace, high off the ground.', len: 4, move: 'glide', loop: true, at: 1, yaw: -0.5,
+      f: t => ({ pos: [0, 6 + 1.6 * S(t, 4), 0], rl: [-82, 42, 0], ll: [-76, -42, 0], ra: [-38, -10, -22], la: [-38, 10, 22], head: [8 + 2 * S(t, 4), 0, 0] }) },
     { id: 'nap', name: 'Nap', desc: 'Five more minutes.', len: 5, loop: true, at: 1, yaw: -1.1,
       f: t => ({ turn: [-88, 0, 0], pos: [0, -9.8, 0], ra: [-172, 0, -38], la: [-172, 0, 38], head: [16 + 2 * S(t, 5), 0, 0], rl: [0, 0, -3], ll: [-14 - 3 * S(t, 2.5), 0, -9] }) },
   ];

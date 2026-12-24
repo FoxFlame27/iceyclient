@@ -83,7 +83,7 @@ public final class CosmeticRenderer {
     private static final java.util.Map<UUID, float[]> FOLDS = new java.util.HashMap<>();
     private static float fold(Player p) {
         double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
-        float want = Math.min(0.62f, (float) Math.sqrt(dx * dx + dz * dz) * 2.4f);
+        float want = com.iceymod.emote.Emotes.ownLegs(p.getUUID()) ? 0f : Math.min(0.62f, (float) Math.sqrt(dx * dx + dz * dz) * 2.4f);
         if (FOLDS.size() > 400) FOLDS.clear();
         float[] f = FOLDS.computeIfAbsent(p.getUUID(), k -> new float[] { 0f, 0f });
         float now = System.nanoTime() / 1_000_000L % 3_600_000L / 1000f, dt = Math.max(0f, Math.min(0.1f, now - f[1]));
