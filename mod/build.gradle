@@ -22,7 +22,11 @@ def javaRelease = legacy ? 21 : 25
 // A 26.x jar is built per release and declares only that minor (26.2 →
 // '>=26.2 <26.3'), because Mojang's names drift between 26.x releases.
 def mcMinor = legacy ? null : mcVer.tokenize('.')
-def mcRange = legacy ? '>=1.21.8 <=1.21.11' : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
+// A 1.21.x jar runs on the version it is built for, some also on the hotfix after it.
+def patch = legacy ? ((mcVer.tokenize('.') + ['0'])[2] as int) : 0
+def upTo = { int n -> legacy && mcVer.startsWith('1.21') && patch <= n }
+def lastPatch = [6: 7, 9: 10].getOrDefault(patch, patch)
+def mcRange = legacy ? ">=${mcVer} <=1.21.${lastPatch}" : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
 
 base {
     archivesName = project.archives_base_name + '-mc' + mcVer
@@ -54,7 +58,9 @@ def prepareSources = tasks.register('prepareSources', Sync) {
     from 'src/main/java'
     from eraDir
     if (minorDir != null) from minorDir
-    if (renameBack) from 'src/mc1218/java'      // where 1.21.8 differs by more than names
+    if (renameBack) from 'src/upto12110/java'   // where 1.21.10 and older differ by more than names
+    if (upTo(8)) from 'src/mc1218/java'         // the same for 1.21.8 and older
+    if (upTo(5)) from 'src/upto1215/java'       // the 2D drawing before 1.21.6
     // A file in the minor overlay replaces the era's file of the same name
     // (26.4 has its own Gfx, IceyScreen, HudHook, Textures): the last one wins.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
@@ -66,12 +72,38 @@ def prepareSources = tasks.register('prepareSources', Sync) {
                 .replaceAll(/\bIdentifier\b/, 'ResourceLocation')
                 .replace('.identifier()', '.location()')
                 .replace('net.minecraft.client.model.object.equipment.ElytraModel', 'net.minecraft.client.model.ElytraModel')
-                .replace('getWindow().handle()', 'getWindow().getWindow()')
+                .replace('net.minecraft.client.model.player.PlayerModel', 'net.minecraft.client.model.PlayerModel')
                 .replaceAll(/\bGraphicsPreset\b/, 'GraphicsStatus')
                 .replace('graphicsPreset()', 'graphicsMode()')
-                // 1.21.8: a font is named by its id alone, and a text field takes one formatter
+        }
+    }
+    if (upTo(8)) {
+        filter { String line ->
+            line.replace('getWindow().handle()', 'getWindow().getWindow()')
+                // a font is named by its id alone, and a text field takes one formatter
                 .replace('new net.minecraft.network.chat.FontDescription.Resource(', '(')
                 .replace('.addFormatter(', '.setFormatter(')
+        }
+    }
+    if (upTo(5)) {
+        filter { String line ->
+            line.replace('import net.minecraft.client.renderer.RenderPipelines;', 'import net.minecraft.client.renderer.RenderType;')
+                .replace('RenderPipelines.GUI_TEXTURED', 'RenderType::guiTextured')
+                .replace('setFilter(true, false);', 'this.defaultBlur = true;')
+        }
+        if (patch == 5) filter { String line -> line.contains('// up to 1.21.4') ? '' : line }
+    }
+    if (upTo(4)) {
+        filter { String line ->
+            line.replace('new ClickEvent.CopyToClipboard(', 'new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, ')
+                .replace('new HoverEvent.ShowText(', 'new HoverEvent(HoverEvent.Action.SHOW_TEXT, ')
+                .replace('.getSelectedSlot()', '.selected')
+                .replace('.setSelectedSlot(', '.setSelectedHotbarSlot(')
+                .replace('SoundEvents.SHIELD_BREAK.value()', 'SoundEvents.SHIELD_BREAK')
+                .replace('this.moveVector = Vec2.ZERO;', 'this.leftImpulse = 0f; this.forwardImpulse = 0f;')
+                .replace('this.moveVector = new Vec2(m[0], m[1]);', 'this.leftImpulse = m[0]; this.forwardImpulse = m[1];')
+                .replace('new DynamicTexture(label, img)', 'new DynamicTexture(img)')
+                .replace('super(label, img);', 'super(img);')
         }
     }
 }
