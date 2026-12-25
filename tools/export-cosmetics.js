@@ -19,13 +19,51 @@ function png(w, h, px) {
   const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
+// The game menus draw a model box by box, without depth. What of a side lies
+// inside another solid box of the same part would then cover things (the eyes
+// of pets came and went), so it is left out there: `cut` has, for such a side,
+// the pieces that can be seen, [u0,v0,u1,v1] in 0..1 from its top left corner.
+const SIDE = [[[1, 1, 1], 2, 1], [[0, 1, 0], 2, 1], [[0, 1, 0], 0, 2], [[0, 0, 1], 0, 2], [[0, 1, 1], 0, 1], [[1, 1, 0], 0, 1]];
+function solidBox(b, x) {
+  return x.uv.every(uv => { if (!uv) return false; for (let y = 0; y < uv[3]; y++) for (let i = 0; i < uv[2]; i++) if (b.px[((uv[1] + y) * b.w + uv[0] + i) * 4 + 3] < 250) return false; return true; });
+}
+function cuts(b, p) {
+  if (p.alpha != null && p.alpha >= 0) return p.boxes.map(() => undefined);
+  const solid = p.boxes.map(x => solidBox(b, x));
+  return p.boxes.map((x, me) => {
+    let cut;
+    if (x.uv[4] && !x.uv[5]) return undefined;                 // a flat sheet
+    SIDE.forEach(([from, U, V], f) => {
+      if (!x.uv[f]) return;
+      const a = f >> 1, E = x.p, plane = E[a] + (f % 2 ? 0 : E[a + 3]);
+      let left = [[0, 0, 1, 1]];
+      p.boxes.forEach((o, i) => {
+        const q = o.p;
+        if (i === me || !solid[i] || !(q[a] + 0.02 < plane && plane < q[a] + q[a + 3] - 0.02)) return;
+        const span = (k) => { const s = E[k] + from[k] * E[k + 3], d = from[k] ? -E[k + 3] : E[k + 3], m = (q[k] - s) / d, n = (q[k] + q[k + 3] - s) / d; return [Math.min(m, n), Math.max(m, n)]; };
+        const [a0, a1] = span(U), [b0, b1] = span(V), next = [];
+        for (const c of left) {
+          const x0 = Math.max(c[0], a0), x1 = Math.min(c[2], a1), y0 = Math.max(c[1], b0), y1 = Math.min(c[3], b1);
+          if (x1 - x0 < 1e-4 || y1 - y0 < 1e-4) { next.push(c); continue; }
+          if (y0 - c[1] > 1e-3) next.push([c[0], c[1], c[2], y0]);
+          if (c[3] - y1 > 1e-3) next.push([c[0], y1, c[2], c[3]]);
+          if (x0 - c[0] > 1e-3) next.push([c[0], y0, x0, y1]);
+          if (c[2] - x1 > 1e-3) next.push([x1, y0, c[2], y1]);
+        }
+        left = next;
+      });
+      if (left.length !== 1 || left[0].some((n, i) => n !== (i > 1 ? 1 : 0))) (cut = cut || {})[f] = left.map(c => c.map(r));
+    });
+    return cut;
+  });
+}
 const items = window.COSMETICS.items.filter(i => i.slot !== 'cape').map(i => {
   const b = window.COSMETICS.bake(i);
   fs.writeFileSync(path.join(texDir, i.id + '.png'), png(b.w, b.h, b.px));
   return {
     id: i.id, slot: i.slot, mount: i.mount, offset: i.offset, scale: i.scale, hop: i.hop, still: i.still, tw: b.w, th: b.h, particles: i.particles || [],
-    parts: b.parts.map(p => ({ parent: p.parent, pivot: p.pivot.map(r), rot: p.rot.map(r), alpha: p.alpha, lean: p.lean, anim: p.anim.map(a => ({ ...a, phase: r(a.phase || 0) })),
-      boxes: p.boxes.map(x => ({ p: x.p.map(r), g: x.glow ? 1 : 0, uv: x.uv })) })),
+    parts: b.parts.map(p => [p, cuts(b, p)]).map(([p, cut]) => ({ parent: p.parent, pivot: p.pivot.map(r), rot: p.rot.map(r), alpha: p.alpha, lean: p.lean, anim: p.anim.map(a => ({ ...a, phase: r(a.phase || 0) })),
+      boxes: p.boxes.map((x, k) => ({ p: x.p.map(r), g: x.glow ? 1 : 0, uv: x.uv, cut: cut[k] })) })),
   };
 });
 

@@ -23,7 +23,11 @@ public final class CosmeticModels {
 
     /** type: s spin, w swing, b bob, p pulse, k blink, h hop stretch. */
     public static final class Anim { public char type; public int axis; public float speed, amp, phase, on, period; }
-    public static final class Box { public float[] p; public boolean glow; public int[][] uv; }
+    public static final class Box {
+        public float[] p; public boolean glow; public int[][] uv;
+        /** For a side that is partly inside another box: the pieces that can be seen (tools/export-cosmetics.js). Null: all of it. */
+        public final float[][][] cut = new float[6][][];
+    }
     public static final class Part {
         public int parent;
         public float[] pivot, rot;
@@ -148,6 +152,11 @@ public final class CosmeticModels {
                     if (uv.get(s).isJsonNull()) continue;
                     JsonArray r = uv.get(s).getAsJsonArray();
                     b.uv[s] = new int[] { r.get(0).getAsInt(), r.get(1).getAsInt(), r.get(2).getAsInt(), r.get(3).getAsInt() };
+                }
+                if (bo.has("cut")) for (var en : bo.getAsJsonObject("cut").entrySet()) {
+                    JsonArray c = en.getValue().getAsJsonArray();
+                    float[][] left = b.cut[Integer.parseInt(en.getKey())] = new float[c.size()][];
+                    for (int q = 0; q < left.length; q++) left[q] = vec(c.get(q));
                 }
             }
         }

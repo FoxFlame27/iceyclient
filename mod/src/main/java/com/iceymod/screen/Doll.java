@@ -203,7 +203,7 @@ final class Doll {
     private static void wornBox(Gfx g, com.iceymod.cosmetics.CosmeticModels.Model m, com.iceymod.cosmetics.CosmeticModels.Box b, org.joml.Matrix4f at, float fx, float fy, float unit, int tint) {
         for (int f = 0; f < 6; f++) {
             int[] uv = b.uv[f];
-            if (uv == null) continue;
+            if (uv == null || (b.cut[f] != null && b.cut[f].length == 0)) continue;
             float[] nn = com.iceymod.cosmetics.CosmeticRenderer.NORMALS[f];
             org.joml.Vector3f n = at.transformDirection(new org.joml.Vector3f(nn[0], nn[1], nn[2])).normalize();
             boolean sheet = f == 4 && b.uv[5] == null;          // a flat sheet is seen from both sides
@@ -220,7 +220,14 @@ final class Doll {
             try {
                 g.pose().mul(new Matrix3x2f((p[1].x - p[0].x) * unit / uv[2], -(p[1].y - p[0].y) * unit / uv[2], (p[2].x - p[0].x) * unit / uv[3], -(p[2].y - p[0].y) * unit / uv[3],
                         fx + p[0].x * unit, fy - p[0].y * unit));
-                if (back) g.blitMirrored(m.texture, 0, 0, (float) uv[0], (float) uv[1], uv[2], uv[3], m.tw, m.th, shade(tint, lit));
+                if (b.cut[f] != null) {
+                    // In 64ths of a pixel: the edges of the pieces lie anywhere.
+                    g.pose().scale(1f / 64f, 1f / 64f);
+                    for (float[] c : b.cut[f]) {
+                        int x0 = Math.round(c[0] * uv[2] * 64f), y0 = Math.round(c[1] * uv[3] * 64f), x1 = Math.round(c[2] * uv[2] * 64f), y1 = Math.round(c[3] * uv[3] * 64f);
+                        g.blit(m.texture, x0, y0, uv[0] * 64f + x0, uv[1] * 64f + y0, x1 - x0, y1 - y0, m.tw * 64, m.th * 64, shade(tint, lit));
+                    }
+                } else if (back) g.blitMirrored(m.texture, 0, 0, (float) uv[0], (float) uv[1], uv[2], uv[3], m.tw, m.th, shade(tint, lit));
                 else g.blit(m.texture, 0, 0, (float) uv[0], (float) uv[1], uv[2], uv[3], m.tw, m.th, shade(tint, lit));
             } finally { g.pose().popMatrix(); }
         }
