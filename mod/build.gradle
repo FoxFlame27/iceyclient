@@ -25,7 +25,7 @@ def mcMinor = legacy ? null : mcVer.tokenize('.')
 // A 1.21.x jar runs on the version it is built for, some also on the hotfix after it.
 def patch = legacy ? ((mcVer.tokenize('.') + ['0'])[2] as int) : 0
 def upTo = { int n -> legacy && mcVer.startsWith('1.21') && patch <= n }
-def lastPatch = [6: 7, 9: 10].getOrDefault(patch, patch)
+def lastPatch = [0: 1, 2: 3, 6: 7, 9: 10].getOrDefault(patch, patch)
 def mcRange = legacy ? ">=${mcVer} <=1.21.${lastPatch}" : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
 
 base {
@@ -61,6 +61,7 @@ def prepareSources = tasks.register('prepareSources', Sync) {
     if (renameBack) from 'src/upto12110/java'   // where 1.21.10 and older differ by more than names
     if (upTo(8)) from 'src/mc1218/java'         // the same for 1.21.8 and older
     if (upTo(5)) from 'src/upto1215/java'       // the 2D drawing before 1.21.6
+    if (upTo(1)) from 'src/upto1211/java'       // before 1.21.2: no render states, pictures drawn at once
     // A file in the minor overlay replaces the era's file of the same name
     // (26.4 has its own Gfx, IceyScreen, HudHook, Textures): the last one wins.
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
@@ -106,6 +107,27 @@ def prepareSources = tasks.register('prepareSources', Sync) {
                 .replace('super(label, img);', 'super(img);')
         }
     }
+    // The shields in one colour need item models a stack can choose (1.21.4).
+    if (upTo(3)) filter { String line -> line.contains('modules.add(new ShieldModule())') ? '' : line.replaceAll(/c\.set\(DataComponents\.ITEM_MODEL, .*\);/, 'if (true) return null;') }
+    if (upTo(1)) {
+        filter { String line ->
+            line.contains('Biomes.PALE_GARDEN') ? '' : line.replace('DEEP_DARK, PALE_GARDEN,', 'DEEP_DARK,')
+                .replace('net.minecraft.server.level.ParticleStatus', 'net.minecraft.client.ParticleStatus')
+                .replace('.isOnCooldown(stack)', '.isOnCooldown(stack.getItem())')
+                .replace('.getCooldownPercent(s, 0f)', '.getCooldownPercent(s.getItem(), 0f)')
+                .replace('PARTICLE_TYPE.getValue(', 'PARTICLE_TYPE.get(')
+                .replace('getDeltaTracker()', 'getTimer()')
+                .replace('getToastManager()', 'getToasts()')
+                .replace('LivingEntityRenderer<?, ?, ?>', 'LivingEntityRenderer<?, ?>')
+                .replace('.withShadowColor(0)', '')
+                .replace('CallbackInfoReturnable<Float> cir', 'CallbackInfoReturnable<Double> cir')
+                .replaceAll(/RenderType::guiTextured,\s*/, '')
+                .replaceAll(/\.setSelectedHotbarSlot\((\w+)\);/, '.selected = \$1;')
+                // a pixel is ABGR here, not ARGB
+                .replace('img.setPixel(x, y, 0xFF000000 | (px.get(o) & 0xFF) << 16 | (px.get(o + 1) & 0xFF) << 8 | (px.get(o + 2) & 0xFF));',
+                         'img.setPixelRGBA(x, y, 0xFF000000 | (px.get(o + 2) & 0xFF) << 16 | (px.get(o + 1) & 0xFF) << 8 | (px.get(o) & 0xFF));')
+        }
+    }
 }
 sourceSets.main.java.srcDirs = [genSrc]
 tasks.withType(JavaCompile).configureEach { dependsOn prepareSources }
@@ -134,6 +156,7 @@ processResources {
     filesMatching("fabric.mod.json") {
         expand "version": project.version, "java_min": javaRelease, "mc_range": mcRange
     }
+    if (upTo(1)) filesMatching("iceymod.loose.mixins.json") { filter { String line -> line.replace('"CosmeticLayerMixin",', '"CosmeticLayerMixin", "CapeLayerMixin",') } }
 }
 
 tasks.withType(JavaCompile).configureEach {
