@@ -108,18 +108,21 @@ def prepareSources = tasks.register('prepareSources', Sync) {
         }
     }
     // The shields in one colour need item models a stack can choose (1.21.4).
-    if (upTo(3)) filter { String line -> line.contains('modules.add(new ShieldModule())') ? '' : line.replaceAll(/c\.set\(DataComponents\.ITEM_MODEL, .*\);/, 'if (true) return null;') }
+    if (upTo(3)) filter { String line -> line.contains('modules.add(new ShieldModule())') || line.contains('Biomes.PALE_GARDEN') ? '' : line
+                .replace('DEEP_DARK, PALE_GARDEN,', 'DEEP_DARK,')
+                .replace('.withShadowColor(0)', '')
+                .replace('state.item.usesBlockLight()', 'state.itemModel.usesBlockLight()')
+                .replace('state.count - 1', '(state.item.getCount() > 48 ? 5 : state.item.getCount() > 32 ? 4 : state.item.getCount() > 16 ? 3 : state.item.getCount() > 1 ? 2 : 1) - 1')
+                .replaceAll(/c\.set\(DataComponents\.ITEM_MODEL, .*\);/, 'if (true) return null;') }
     if (upTo(1)) {
         filter { String line ->
-            line.contains('Biomes.PALE_GARDEN') ? '' : line.replace('DEEP_DARK, PALE_GARDEN,', 'DEEP_DARK,')
-                .replace('net.minecraft.server.level.ParticleStatus', 'net.minecraft.client.ParticleStatus')
+            line.replace('net.minecraft.server.level.ParticleStatus', 'net.minecraft.client.ParticleStatus')
                 .replace('.isOnCooldown(stack)', '.isOnCooldown(stack.getItem())')
                 .replace('.getCooldownPercent(s, 0f)', '.getCooldownPercent(s.getItem(), 0f)')
                 .replace('PARTICLE_TYPE.getValue(', 'PARTICLE_TYPE.get(')
                 .replace('getDeltaTracker()', 'getTimer()')
                 .replace('getToastManager()', 'getToasts()')
                 .replace('LivingEntityRenderer<?, ?, ?>', 'LivingEntityRenderer<?, ?>')
-                .replace('.withShadowColor(0)', '')
                 .replace('CallbackInfoReturnable<Float> cir', 'CallbackInfoReturnable<Double> cir')
                 .replaceAll(/RenderType::guiTextured,\s*/, '')
                 .replaceAll(/\.setSelectedHotbarSlot\((\w+)\);/, '.selected = \$1;')
