@@ -84,6 +84,11 @@ public final class Gfx {
     public Matrix3x2fStack pose() { return pose; }
     public int guiWidth() { return g.guiWidth(); }
     public int guiHeight() { return g.guiHeight(); }
-    public void enableScissor(int x1, int y1, int x2, int y2) { at(0f, 1f, () -> g.enableScissor(x1, y1, x2, y2)); }
+    public void enableScissor(int x1, int y1, int x2, int y2) { moveClip(x1, y1, x2, y2); }
+    /** Up to 1.21.3 a clip area ignores the pose, so it is moved and scaled here. */
+    private void moveClip(int x1, int y1, int x2, int y2) {
+        org.joml.Vector2f a = pose().transformPosition(x1, y1, new org.joml.Vector2f()), b = pose().transformPosition(x2, y2, new org.joml.Vector2f());
+        g.enableScissor((int) Math.floor(Math.min(a.x, b.x)), (int) Math.floor(Math.min(a.y, b.y)), (int) Math.ceil(Math.max(a.x, b.x)), (int) Math.ceil(Math.max(a.y, b.y)));
+    }
     public void disableScissor() { g.disableScissor(); }
 }

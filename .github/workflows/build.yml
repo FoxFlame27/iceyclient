@@ -24,22 +24,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Client mod requires APIs introduced in 1.21.5 (RenderPipelines,
-        # VertexRendering, PlayerInput, HoverEvent.ShowText record,
-        # PlayerInventory.getSelectedSlot, BiomeKeys.PALE_GARDEN, etc.).
-        # Building against 1.21 / 1.21.5 yarn fails with 20+ symbol errors
-        # — those MC releases simply don't have the features the mod uses.
-        # Ship binaries only for the supported floor (1.21.8) + the latest
-        # (1.21.11). iceymodplus (server mod) still builds for all four
-        # because the server-side API surface is much smaller and stable.
+        # One jar per version of the 2D and player drawing. Each is built with
+        # the FIRST version it runs in: 1.21 also serves 1.21.1, 1.21.2 also
+        # 1.21.3, 1.21.6 also 1.21.7, 1.21.9 also 1.21.10 (lastPatch in
+        # mod/build.gradle; the launcher picks the closest lower build).
         # Since v1.86.83 the mod is written against Mojang's official names
         # (Yarn ended with 1.21.11). 1.21.x legs compile with Loom's remap
         # plugin (Java 21 bytecode); 26.x legs use the no-remap plugin and
         # Java 25, which is why the JDK below is 25 for every leg.
         include:
+          - mc: "1.21"
+            loader: "0.16.14"
+            fabric: "0.102.0+1.21"
+          - mc: "1.21.2"
+            loader: "0.16.14"
+            fabric: "0.106.1+1.21.2"
+          - mc: "1.21.4"
+            loader: "0.16.14"
+            fabric: "0.119.4+1.21.4"
+          - mc: "1.21.5"
+            loader: "0.16.14"
+            fabric: "0.128.2+1.21.5"
+          - mc: "1.21.6"
+            loader: "0.16.14"
+            fabric: "0.128.2+1.21.6"
           - mc: "1.21.8"
             loader: "0.16.14"
             fabric: "0.136.1+1.21.8"
+          - mc: "1.21.9"
+            loader: "0.18.4"
+            fabric: "0.134.1+1.21.9"
           - mc: "1.21.11"
             loader: "0.16.14"
             fabric: "0.141.4+1.21.11"
@@ -96,12 +110,16 @@ jobs:
 
   build-scroll:
     # Scroll Keybinds: a standalone client mod (mod-scroll/) with no Icey
-    # or Fabric API dependency. Same three legs as build-mod.
+    # or Fabric API dependency. 1.21 serves up to 1.21.4, 1.21.5 up to 1.21.7, 1.21.8 up to 1.21.10.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
+          - mc: "1.21"
+            loader: "0.16.14"
+          - mc: "1.21.5"
+            loader: "0.16.14"
           - mc: "1.21.8"
             loader: "0.16.14"
           - mc: "1.21.11"

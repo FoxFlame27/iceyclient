@@ -50,6 +50,7 @@ if (!legacy && !file(minorDir).isDirectory()) throw new GradleException("No comp
 def renameBack = legacy && !mcVer.startsWith('1.21.11')
 def genSrc = layout.buildDirectory.dir('gen-src/java')
 def prepareSources = tasks.register('prepareSources', Sync) {
+    inputs.file('build.gradle')                 // the name changes below are part of what goes in
     // The rename filter isn't visible to Gradle's up-to-date check, so make
     // the version an explicit input or a 26.2 run leaves unfiltered files
     // behind for the next 1.21.8 run.
@@ -111,6 +112,7 @@ def prepareSources = tasks.register('prepareSources', Sync) {
     if (upTo(3)) filter { String line -> line.contains('modules.add(new ShieldModule())') || line.contains('Biomes.PALE_GARDEN') ? '' : line
                 .replace('DEEP_DARK, PALE_GARDEN,', 'DEEP_DARK,')
                 .replace('.withShadowColor(0)', '')
+                .replace('CLIP_MOVES = true', 'CLIP_MOVES = false')
                 .replace('state.item.usesBlockLight()', 'state.itemModel.usesBlockLight()')
                 .replace('state.count - 1', '(state.item.getCount() > 48 ? 5 : state.item.getCount() > 32 ? 4 : state.item.getCount() > 16 ? 3 : state.item.getCount() > 1 ? 2 : 1) - 1')
                 .replaceAll(/c\.set\(DataComponents\.ITEM_MODEL, .*\);/, 'if (true) return null;') }

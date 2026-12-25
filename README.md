@@ -41,10 +41,13 @@ Not an official Minecraft product. Not approved by or associated with Mojang or 
 
 Scroll Up and Scroll Down as keys: in Options → Controls → Key Binds click an action, then scroll. A Fabric client mod that only needs the Fabric loader, so it works with or without Icey Client. Also switchable in the launcher under Settings → Mods.
 
+- **MC 26.4** → [iceyscroll-mc26.4-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.4-1.0.0.jar)
 - **MC 26.3** → [iceyscroll-mc26.3-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.3-1.0.0.jar)
 - **MC 26.2** → [iceyscroll-mc26.2-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc26.2-1.0.0.jar)
 - **MC 1.21.11** → [iceyscroll-mc1.21.11-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21.11-1.0.0.jar)
 - **MC 1.21.8 to 1.21.10** → [iceyscroll-mc1.21.8-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21.8-1.0.0.jar)
+- **MC 1.21.5 to 1.21.7** → [iceyscroll-mc1.21.5-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21.5-1.0.0.jar)
+- **MC 1.21 to 1.21.4** → [iceyscroll-mc1.21-1.0.0.jar](https://github.com/FoxFlame27/iceyclient/releases/latest/download/iceyscroll-mc1.21-1.0.0.jar)
 
 ## Download iceymod+
 

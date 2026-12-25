@@ -1324,7 +1324,7 @@ function launchMinecraft(installationId, opts = {}) {
       // 1) Install/UPDATE Icey mod jar. CI builds one jar per MC version
       // (iceymod-mc<MC_VER>-1.0.0.jar). _pickIceyJar returns the exact
       // build, or the closest lower build whose declared MC range still
-      // covers this version (1.21.9 / 1.21.10 use the 1.21.8 jar), or
+      // covers this version (1.21.10 uses the 1.21.9 jar), or
       // null on 26.x where yarn-built jars can't load at all.
       const iceyJar = _pickIceyJar('client', installation.version);
       const modJarName = iceyJar ? iceyJar.name : null;
@@ -3392,7 +3392,7 @@ async function _ensureBundledMods(installGameDir, mcVersion, enabledKeys) {
 
 // ── Icey mod jar selection ────────────────────────────────────────────
 // CI builds one jar per MC version in the matrix. For versions we don't
-// build (1.21.9, 1.21.10, …) pick the closest lower build whose declared
+// build (1.21.1, 1.21.3, 1.21.7, 1.21.10) pick the closest lower build whose declared
 // range still covers the target — the loader accepts it and the compat
 // shims inside the mod handle the API drift.
 // `kind` picks the jar family: 'client' is the Icey mod, 'scroll' is the

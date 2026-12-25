@@ -124,7 +124,7 @@ public final class ScrollKeys {
                 Drop.one(mc);
             } else if (slot >= 0) {
                 if (first) {
-                    mc.player.getInventory().setSelectedSlot(slot);
+                    Slot.select(mc.player.getInventory(), slot);
                     ((GameModeInvoker) mc.gameMode).iceyscroll$sendSelectedSlot();
                 }
             } else {

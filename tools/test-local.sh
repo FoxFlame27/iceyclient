@@ -3,7 +3,8 @@
 # source code. No GitHub Actions, no installer.
 #
 #   bash tools/test-local.sh              mod for Minecraft 1.21.11 and 26.4, then launcher
-#   bash tools/test-local.sh 1.21.11      another version (1.21.8, 1.21.11, 26.2, 26.3, 26.4, 1.8.9)
+#   bash tools/test-local.sh 1.21.11      another version (1.21, 1.21.2, 1.21.4, 1.21.5, 1.21.6, 1.21.8,
+#                                         1.21.9, 1.21.11, 26.2, 26.3, 26.4, 1.8.9)
 #   bash tools/test-local.sh all          every version (slow)
 #   bash tools/test-local.sh launcher     only the launcher, mod left as it is
 #
@@ -23,18 +24,24 @@ say() { printf '\n==> %s\n' "$*"; }
 # Same versions as .github/workflows/build.yml
 versions_for() {
   case "$1" in
+    1.21)    LOADER=0.16.14; FABRIC=0.102.0+1.21 ;;
+    1.21.2)  LOADER=0.16.14; FABRIC=0.106.1+1.21.2 ;;
+    1.21.4)  LOADER=0.16.14; FABRIC=0.119.4+1.21.4 ;;
+    1.21.5)  LOADER=0.16.14; FABRIC=0.128.2+1.21.5 ;;
+    1.21.6)  LOADER=0.16.14; FABRIC=0.128.2+1.21.6 ;;
     1.21.8)  LOADER=0.16.14; FABRIC=0.136.1+1.21.8 ;;
+    1.21.9)  LOADER=0.18.4; FABRIC=0.134.1+1.21.9 ;;
     1.21.11) LOADER=0.16.14; FABRIC=0.141.4+1.21.11 ;;
     26.2)    LOADER=0.19.5;  FABRIC=0.160.0+26.2 ;;
     26.3)    LOADER=0.19.5;  FABRIC=0.161.0+26.3 ;;
     26.4)    LOADER=0.20.1;  FABRIC=0.169.3+26.4.1 ;;
     1.8.9)   ;;
-    *) echo "Unknown Minecraft version: $1 (use 1.21.8, 1.21.11, 26.2, 26.3, 26.4, 1.8.9, all or launcher)"; exit 1 ;;
+    *) echo "Unknown Minecraft version: $1 (use 1.21, 1.21.2, 1.21.4, 1.21.5, 1.21.6, 1.21.8, 1.21.9, 1.21.11, 26.2, 26.3, 26.4, 1.8.9, all or launcher)"; exit 1 ;;
   esac
 }
 
 case "$WHAT" in
-  all) LIST="1.21.8 1.21.11 26.2 26.3 26.4 1.8.9" ;;
+  all) LIST="1.21 1.21.2 1.21.4 1.21.5 1.21.6 1.21.8 1.21.9 1.21.11 26.2 26.3 26.4 1.8.9" ;;
   default) LIST="1.21.11 26.4" ;;
   launcher) LIST="" ;;
   *) versions_for "$WHAT"; LIST="$WHAT" ;;

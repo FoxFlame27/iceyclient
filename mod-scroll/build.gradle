@@ -15,11 +15,15 @@ def javaRelease = legacy ? 21 : 25
 // A 26.x jar is built per release and declares only that minor (26.2 →
 // '>=26.2 <26.3'), because Mojang's names drift between 26.x releases.
 def mcMinor = legacy ? null : mcVer.tokenize('.')
-def mcRange = legacy ? '>=1.21.8 <=1.21.11' : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
+// Three jars cover 1.21.x, each named after the first version it runs in.
+def mcRange = legacy ? ['1.21': '>=1.21 <1.21.5', '1.21.5': '>=1.21.5 <1.21.8'].getOrDefault(mcVer, '>=1.21.8 <=1.21.11') : ">=${mcMinor[0]}.${mcMinor[1]} <${mcMinor[0]}.${(mcMinor[1] as int) + 1}"
 
 // The drop action moved from the player to the game mode in 26.3.
 def dropOld = legacy || (mcMinor[0] == '26' && (mcMinor[1] as int) <= 2)
 sourceSets.main.java.srcDir(dropOld ? 'src/dropold/java' : 'src/dropnew/java')
+// Up to 1.21.4 the selected hotbar slot is a plain field.
+def slotOld = legacy && ((mcVer.tokenize('.') + ['0'])[2] as int) <= 4
+sourceSets.main.java.srcDir(slotOld ? 'src/slotold/java' : 'src/slotnew/java')
 
 base {
     archivesName = project.archives_base_name + '-mc' + mcVer
