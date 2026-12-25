@@ -29,6 +29,8 @@ public final class IceyNetwork {
 
     private static final String BASE_URL = "http://138.199.163.183:8787";
     private static final long PRESENCE_TTL_MS = 60_000;
+    /** Someone who was not there is asked for again sooner: they may just have joined. */
+    private static final long ABSENT_TTL_MS = 10_000;
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
         .build();
@@ -76,7 +78,7 @@ public final class IceyNetwork {
         Set<UUID> stale = new HashSet<>();
         for (UUID u : uuids) {
             long[] entry = presenceCache.get(u);
-            if (entry == null || (now - entry[0]) >= PRESENCE_TTL_MS) {
+            if (entry == null || (now - entry[0]) >= (entry[1] == 1L ? PRESENCE_TTL_MS : ABSENT_TTL_MS)) {
                 if (pendingLookups.add(u)) stale.add(u);
             }
         }

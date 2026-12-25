@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -101,7 +101,7 @@ const presenceActiveUuids = new Set();
 async function pingPresence(uuid) {
   try {
     const url = `${ICEY_NETWORK_BASE_URL}/presence/${encodeURIComponent(uuid)}`;
-    await fetch(url, { method: 'POST' });
+    await fetch(url, { method: 'POST', signal: AbortSignal.timeout(8000) });
   } catch (e) {
     log('warn', 'presence ping failed for ' + uuid + ': ' + e.message);
   }
@@ -135,7 +135,7 @@ function startPresenceHeartbeat(uuid) {
   if (presenceHeartbeatTimer) return;
   presenceHeartbeatTimer = setInterval(() => {
     for (const u of presenceActiveUuids) pingPresence(u);
-  }, 60_000);
+  }, 25_000);                        // forgotten after 90 s: one or two may get lost
 }
 function stopPresenceHeartbeat(uuid) {
   if (uuid) presenceActiveUuids.delete(uuid);
@@ -143,6 +143,9 @@ function stopPresenceHeartbeat(uuid) {
     clearInterval(presenceHeartbeatTimer);
     presenceHeartbeatTimer = null;
   }
+}
+function _stopPresenceUnlessPlaying(uuid) {
+  if (![...mcProcesses.values()].some(e => e.uuid === uuid)) stopPresenceHeartbeat(uuid);
 }
 async function uploadCapeToNetwork(uuid, buf) {
   try {
@@ -1861,7 +1864,8 @@ function launchMinecraft(installationId, opts = {}) {
         startedSent = true;
         if (mainWindow) broadcast('mc-event', { type: 'mc-started', launchId });
       };
-      mcProcesses.set(launchId, { proc, installationId, username: launchUsername, uuid: launchUuid, tail });
+      const game = { proc, installationId, username: launchUsername, uuid: launchUuid, tail };
+      mcProcesses.set(launchId, game);
       usingHello('/using');
       // Start Icey-network presence heartbeat for this player. Only
       // for online MSA accounts (offline accounts have synthesized
@@ -1909,9 +1913,7 @@ function launchMinecraft(installationId, opts = {}) {
         log('error', `MC #${launchId} process error: ` + err.message);
         mcProcesses.delete(launchId);
         usingHello('/using');
-        if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
-          stopPresenceHeartbeat(launchUuid);
-        }
+        _stopPresenceUnlessPlaying(game.uuid);
         if (mainWindow) broadcast('mc-event', { type: 'mc-error', message: err.message, launchId });
       });
 
@@ -1921,9 +1923,7 @@ function launchMinecraft(installationId, opts = {}) {
         if (_cloud) _cloud.touch(3000);
         mcProcesses.delete(launchId);
         usingHello('/using');
-        if (!Array.from(mcProcesses.values()).some(p => p.uuid === launchUuid)) {
-          stopPresenceHeartbeat(launchUuid);
-        }
+        _stopPresenceUnlessPlaying(game.uuid);
         // "Restart now" in the game's mod list: the game leaves a flag and
         // quits, and it is started again here so the switches apply at once.
         let relaunch = false, relaunchServer;
@@ -3502,23 +3502,40 @@ function _zipReadEntry(buf, entry) {
 // server; what comes back is a token of the service's own, kept on disk.
 const SOCIAL_BASE = 'https://iceymc.com/net';
 const SOCIAL_TOKEN_FILE = path.join(DATA_DIR, 'social-token.json');
-let _socialToken = null;          // { uuid, token }
-let _socialSigningIn = null;
+// Every account has a token of its own: two games with two accounts can be
+// open at once, and each has its own emotes and cosmetics to tell.
+const _socialTokens = new Map();  // uuid → token
+const _socialSigningIn = new Map();
+const _plainId = (uuid) => String(uuid || '').replace(/-/g, '').toLowerCase();
 
 function _socialSavedToken(uuid) {
-  if (_socialToken && _socialToken.uuid === uuid) return _socialToken.token;
-  const saved = _readJsonSafe(SOCIAL_TOKEN_FILE);
-  if (saved && saved.uuid === uuid && typeof saved.token === 'string') { _socialToken = saved; return saved.token; }
-  return null;
+  const id = _plainId(uuid);
+  if (_socialTokens.has(id)) return _socialTokens.get(id);
+  const saved = _readJsonSafe(SOCIAL_TOKEN_FILE) || {};
+  const token = (saved.all || {})[id] || (_plainId(saved.uuid) === id ? saved.token : null);
+  if (typeof token !== 'string') return null;
+  _socialTokens.set(id, token);
+  return token;
+}
+function _socialKeepToken(uuid, token) {
+  const id = _plainId(uuid), saved = _readJsonSafe(SOCIAL_TOKEN_FILE) || {};
+  const all = { ...(saved.all || {}) };
+  if (saved.uuid && typeof saved.token === 'string') all[_plainId(saved.uuid)] = saved.token;
+  if (token) { _socialTokens.set(id, token); all[id] = token; } else { _socialTokens.delete(id); delete all[id]; }
+  _writeJsonSafe(SOCIAL_TOKEN_FILE, { all });
+}
+/** The account with this uuid, or without one the active account. */
+function _accountOf(uuid) {
+  return uuid ? readAuthStore().accounts.find(a => _plainId(a.uuid) === _plainId(uuid)) || null : readAuth();
 }
 
-async function _socialSignIn() {
-  const stored = readAuth();
+async function _socialSignIn(uuid) {
+  const stored = _accountOf(uuid);
   if (!stored) throw new Error('NO_ACCOUNT');
   if (stored.type === 'offline') throw new Error('OFFLINE_ACCOUNT');
   const auth = await ensureFreshAuth(stored);
   if (!auth || !auth.accessToken || !auth.uuid) throw new Error('SESSION_EXPIRED');
-  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(15000) });
   const ch = await (await post(SOCIAL_BASE + '/social/auth/challenge')).json();
   if (!ch || !ch.serverId) throw new Error('SERVICE_DOWN');
   const join = await post('https://sessionserver.mojang.com/session/minecraft/join', {
@@ -3530,28 +3547,32 @@ async function _socialSignIn() {
   const res = await post(SOCIAL_BASE + '/social/auth/verify', { username: auth.username, serverId: ch.serverId });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data || !data.token) throw new Error('NOT_VERIFIED');
-  _socialToken = { uuid: auth.uuid, token: data.token };
-  _writeJsonSafe(SOCIAL_TOKEN_FILE, _socialToken);
+  _socialKeepToken(auth.uuid, data.token);
   return data.token;
 }
 
-// One call to the friends service as the active account. Signs in first
-// when there is no token, and once more when the service forgot it.
-async function _socialCall(method, route, body) {
+// One call to the friends service as the active account, or as the one named.
+// Signs in first when there is no token, and once more when the service forgot it.
+async function _socialCall(method, route, body, uuid) {
   if (!/^\/social\/[a-z\/]{1,40}(\?[A-Za-z0-9=&-]{0,80})?$/.test(String(route))) return { error: 'BAD_ROUTE' };
-  const stored = readAuth();
+  const stored = _accountOf(uuid);
   if (!stored) return { error: 'NO_ACCOUNT' };
   if (stored.type === 'offline') return { error: 'OFFLINE_ACCOUNT' };
-  const signIn = () => (_socialSigningIn || (_socialSigningIn = _socialSignIn().finally(() => { _socialSigningIn = null; })));
+  const id = _plainId(stored.uuid);
+  const signIn = () => {
+    if (!_socialSigningIn.has(id)) _socialSigningIn.set(id, _socialSignIn(stored.uuid).finally(() => _socialSigningIn.delete(id)));
+    return _socialSigningIn.get(id);
+  };
   try {
     let token = _socialSavedToken(stored.uuid) || await signIn();
     const send = (t) => fetch(SOCIAL_BASE + route, {
       method: method === 'GET' ? 'GET' : 'POST',
       headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(body || {}),
+      signal: AbortSignal.timeout(30000),        // a lost connection must not hold up what comes after
     });
     let res = await send(token);
-    if (res.status === 401) { _socialToken = null; token = await signIn(); res = await send(token); }
+    if (res.status === 401) { _socialKeepToken(stored.uuid, null); token = await signIn(); res = await send(token); }
     const data = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };
   } catch (e) {
@@ -3668,6 +3689,13 @@ async function _menuSwitchAccount(configDir, req) {
   _menu.syncAt = 0; _menu.sync = null; _menu.chatWith = ''; _menu.chat = [];
   answer({ id, name: fresh.username, uuid: fresh.uuid, token: fresh.accessToken });
   log('info', 'Account switched from the game menu: ' + fresh.username);
+  const game = [...mcProcesses.values()].filter(e => e && e.installationId && path.join(getInstallGameDir(e.installationId), 'config') === configDir).pop();
+  if (game) {
+    const before = game.uuid;
+    game.uuid = fresh.uuid;
+    _stopPresenceUnlessPlaying(before);
+    startPresenceHeartbeat(fresh.uuid);
+  }
   _reshareCosmetics();
   try { broadcast('account-refreshed', { uuid: fresh.uuid, switched: true }); broadcast('social-refresh'); } catch (_) {}
 }
@@ -3736,13 +3764,14 @@ function _applyCosmetics(wear, capeBuf, capeChanged) {
 let _shareQueue = Promise.resolve(), _shareTries = 0, _shareTimer = null;
 function _shareCosmetics(clean, capeBuf, capeChanged) {
   _shareTries = 0;
-  return _shareQueue = _shareQueue.then(() => _shareNow(clean, capeBuf, capeChanged)).catch(() => {});
+  for (const uuid of _sharingUuids()) _shareQueue = _shareQueue.then(() => _shareNow(clean, capeBuf, capeChanged, uuid)).catch(() => {});
+  return _shareQueue;
 }
-async function _shareNow(clean, capeBuf, capeChanged) {
-  const auth = readAuth();
+async function _shareNow(clean, capeBuf, capeChanged, uuid) {
+  const auth = _accountOf(uuid);
   if (!auth || !auth.uuid || auth.type === 'offline' || readSettings().iceyNetworkCapeShare === false) return;
   const sent = !(capeChanged && capeBuf) || await uploadCapeToNetwork(auth.uuid, capeBuf);
-  const r = await _socialCall('POST', '/social/cosmetics', { ...clean, capeChanged });
+  const r = await _socialCall('POST', '/social/cosmetics', { ...clean, capeChanged }, auth.uuid);
   if (!r.ok) log('info', 'cosmetics not shared: ' + (r.error || r.status));
   if ((sent && r.ok) || ++_shareTries > 10) return;
   clearTimeout(_shareTimer);
@@ -3751,8 +3780,19 @@ async function _shareNow(clean, capeBuf, capeChanged) {
 // Whether the others see what is worn here, and once more if they do not:
 // when a game starts, after a change of account, and after a failure.
 function _reshareCosmetics() {
+  for (const uuid of _sharingUuids()) _reshareFor(uuid);
+  return _shareQueue;
+}
+/** Who shows what is worn here: the picked account and everyone who is playing. */
+function _sharingUuids() {
+  const auth = readAuth(), ids = new Map();
+  if (auth && auth.uuid) ids.set(_plainId(auth.uuid), auth.uuid);
+  for (const e of mcProcesses.values()) if (e && e.uuid && _accountOf(e.uuid)) ids.set(_plainId(e.uuid), e.uuid);
+  return [...ids.values()];
+}
+function _reshareFor(uuid) {
   return _shareQueue = _shareQueue.then(async () => {
-    const auth = readAuth(), settings = readSettings();
+    const auth = _accountOf(uuid), settings = readSettings();
     if (!settings.cosmetics || !auth || !auth.uuid || auth.type === 'offline' || settings.iceyNetworkCapeShare === false) return;
     const clean = _cleanWear(settings.cosmetics);
     let there = null, cape = null, capeThere = null;
@@ -3767,7 +3807,7 @@ function _reshareCosmetics() {
     } catch (_) {}
     const capeChanged = clean.cape ? !!cape && !(capeThere && capeThere.equals(cape)) : !!(there && there.cape);
     if (there && !capeChanged && ['cape', 'hat', 'wings', 'pet'].every(k => (there[k] || null) === clean[k])) return;
-    await _shareNow(clean, cape, capeChanged);
+    await _shareNow(clean, cape, capeChanged, uuid);
   }).catch(() => {});
 }
 // A cape set before there was a Cosmetics page: it becomes "Your own cape",
@@ -3841,25 +3881,59 @@ function _adoptEmotes(id) {
 }
 // An emote started or ended in the game: told to the Icey network at once,
 // so players nearby see it. The game writes one small file for it.
-const _emoteSeen = new Map();      // installation → time of its last file
-let _emoteQueue = Promise.resolve();
+const _emoteSeen = new Map();      // file → time it was last written
+const _emoteOut = new Map();       // account → { busy, next }
+// While a game is open the launcher sits behind it, where macOS would slow
+// its timers down until an emote comes seconds late or not at all.
+let _awake = null;
 function _emoteTick() {
-  if (!mcProcesses.size) { _emoteSeen.clear(); return; }
-  for (const entry of mcProcesses.values()) {
-    const inst = entry && entry.installationId;
-    if (!inst) continue;
-    const file = path.join(getInstallGameDir(inst), 'config', 'iceymod-emote.json');
-    let at = 0;
-    try { at = fs.statSync(file).mtimeMs; } catch (_) { continue; }
-    if (_emoteSeen.get(inst) === at) continue;
-    _emoteSeen.set(inst, at);
-    const o = _readJsonSafe(file), auth = readAuth();
-    if (!o || Date.now() - Number(o.at || 0) > 5000 || readSettings().iceyNetworkCapeShare === false) continue;
-    // Only for the account that is playing: another one may have been picked here since.
-    if (!auth || String(auth.uuid || '').replace(/-/g, '') !== String(o.uuid || '').replace(/-/g, '')) continue;
-    const id = /^[a-z0-9_]{1,40}$/.test(String(o.id || '')) ? o.id : null;
-    _emoteQueue = _emoteQueue.then(() => _socialCall('POST', '/social/emote', { id })).catch(() => {});
+  if (!mcProcesses.size === (_awake !== null)) {
+    try {
+      if (_awake === null) _awake = powerSaveBlocker.start('prevent-app-suspension');
+      else { powerSaveBlocker.stop(_awake); _awake = null; }
+    } catch (_) {}
   }
+  if (!mcProcesses.size) { _emoteSeen.clear(); return; }
+  for (const inst of new Set([...mcProcesses.values()].map(e => e && e.installationId).filter(Boolean))) {
+    // One file per player: two games may share an installation.
+    const dir = path.join(getInstallGameDir(inst), 'config');
+    let names = [];
+    try { names = fs.readdirSync(dir).filter(n => /^iceymod-emote(-[0-9a-f]{32})?\.json$/.test(n)); } catch (_) { continue; }
+    for (const name of names) {
+      const file = path.join(dir, name);
+      let at = 0;
+      try { at = fs.statSync(file).mtimeMs; } catch (_) { continue; }
+      if (_emoteSeen.get(file) === at) continue;
+      const o = _readJsonSafe(file);
+      if (!o) continue;                                      // being written: next time
+      _emoteSeen.set(file, at);
+      if (Date.now() - Number(o.at || 0) > 5000 || readSettings().iceyNetworkCapeShare === false) continue;
+      _sendEmote(o.uuid, /^[a-z0-9_]{1,40}$/.test(String(o.id || '')) ? o.id : null);
+    }
+  }
+}
+// As the account that is playing, whichever one is picked in the launcher.
+// Only the newest counts; it is tried again when the network has a hiccup.
+async function _sendEmote(uuid, id) {
+  if (!_accountOf(uuid || '-')) return;
+  const key = _plainId(uuid);
+  let out = _emoteOut.get(key);
+  if (!out) _emoteOut.set(key, out = { busy: false, next: null });
+  out.next = { id };
+  if (out.busy) return;
+  out.busy = true;
+  try {
+    while (out.next) {
+      const now = out.next;
+      out.next = null;
+      for (let i = 0; i < 4 && !out.next; i++) {
+        const r = await _socialCall('POST', '/social/emote', { id: now.id }, uuid);
+        if (r.ok) break;
+        if (i === 3 || (r.error && r.error !== 'NETWORK' && r.error !== 'SERVICE_DOWN') || r.status === 400) { log('info', 'emote not shared: ' + (r.error || r.status)); break; }
+        await new Promise(done => setTimeout(done, 350 * (i + 1)));
+      }
+    }
+  } finally { out.busy = false; }
 }
 setInterval(_emoteTick, 200).unref();
 
@@ -8942,7 +9016,7 @@ app.on('before-quit', () => {
   // An update that is downloaded goes in now, so the next start is the new version.
   try { _updateInstall(false); } catch (_) {}
   // Friends see this player go offline at once, not a minute later.
-  try { if (_socialToken) fetch(SOCIAL_BASE + '/social/leave', { method: 'POST', headers: { authorization: 'Bearer ' + _socialToken.token } }).catch(() => {}); } catch (_) {}
+  try { for (const token of _socialTokens.values()) fetch(SOCIAL_BASE + '/social/leave', { method: 'POST', headers: { authorization: 'Bearer ' + token } }).catch(() => {}); } catch (_) {}
 });
 
 app.on('window-all-closed', () => {

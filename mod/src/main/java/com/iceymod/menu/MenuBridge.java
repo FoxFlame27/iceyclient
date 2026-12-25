@@ -228,7 +228,7 @@ public final class MenuBridge {
             o.addProperty("at", System.currentTimeMillis());
             o.addProperty("uuid", uuid);
             o.addProperty("id", id);
-            write("iceymod-emote", o);
+            write("iceymod-emote-" + uuid.replace("-", ""), o);     // two games may share this folder
         } catch (Throwable t) {
             System.out.println("[IceyMod] emote not passed on: " + t);
         }

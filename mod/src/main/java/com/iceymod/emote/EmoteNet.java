@@ -29,9 +29,17 @@ final class EmoteNet {
     private static volatile boolean running;
     private static volatile CompletableFuture<HttpResponse<String>> asked;
     private static final Map<UUID, Long> SEEN = new ConcurrentHashMap<>();
+    /** When a player was last known to use Icey Client: one missed sign of life does not cut them off. */
+    private static final Map<UUID, Long> ICEY = new ConcurrentHashMap<>();
+    private static final long KEEP_MS = 180_000;
+    /** Everything up to here has been heard. Kept while nobody is near, so that an end is not missed either. */
+    private static long heard;
     private static int ticks;
 
-    static void nobody() { set(Set.of()); }
+    static void nobody() { SEEN.clear(); set(Set.of()); }
+    /** Out of sight: what they do is shown again when they are back. */
+    static void forget(UUID who) { if (SEEN.remove(who) != null) again = true; }
+    private static boolean again;
 
     static void tick(Minecraft mc) {
         if (++ticks % 20 != 0) return;
@@ -42,15 +50,23 @@ final class EmoteNet {
             if (p != mc.player && u.version() == 4 && p.distanceToSqr(mc.player) < NEAR && real.size() < 100) real.add(u);
         }
         IceyNetwork.warmPresence(real);
-        for (UUID u : real) if (IceyNetwork.isOnline(u)) icey.add(u);
+        long now = System.currentTimeMillis();
+        for (UUID u : real) {
+            if (IceyNetwork.isOnline(u)) ICEY.put(u, now);
+            Long last = ICEY.get(u);
+            if (last != null && now - last < KEEP_MS) icey.add(u);
+        }
         set(icey);
     }
 
     private static void set(Set<UUID> now) {
-        if (now.equals(near)) return;
-        near = now;
-        CompletableFuture<?> f = asked;
-        if (f != null) f.cancel(true);               // ask again, for the ones who are here now
+        if (!now.equals(near) || again) {
+            again = false;
+            near = new HashSet<>(now);                   // a new set, so the listener asks from the start
+            CompletableFuture<?> f = asked;
+            if (f != null) f.cancel(true);               // ask again, for the ones who are here now
+        }
+        // Looked at every second: a listener that was just ending when someone came is started again.
         if (now.isEmpty() || running) return;
         running = true;
         Thread t = new Thread(EmoteNet::listen, "icey-emotes");
@@ -60,31 +76,38 @@ final class EmoteNet {
 
     private static void listen() {
         try {
-            long since = 0;
+            int failed = 0;
+            boolean all = true;                  // first what everyone is doing now, then only what is new
             Set<UUID> of = Set.of();
             while (!near.isEmpty()) {
                 Set<UUID> who = near;
-                if (!who.equals(of)) { of = who; since = 0; }
+                if (who != of) { of = who; all = true; }
                 long wait = 0;
                 try {
-                    CompletableFuture<HttpResponse<String>> f = asked = IceyNetwork.askEmotes(who, since);
-                    if (!near.equals(who)) f.cancel(true);
+                    CompletableFuture<HttpResponse<String>> f = asked = IceyNetwork.askEmotes(who, all ? 0 : heard);
+                    if (near != who) f.cancel(true);
                     HttpResponse<String> res = f.get(40, TimeUnit.SECONDS);
                     if (res.statusCode() == 200) {
                         JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
-                        since = o.get("seq").getAsLong();
+                        failed = 0;
+                        // After asking for everyone: once more from where it left off, for the ends that came meanwhile.
+                        if (!all || heard == 0) heard = o.get("seq").getAsLong();
+                        all = false;
                         for (Map.Entry<String, JsonElement> en : o.getAsJsonObject("emotes").entrySet()) take(UUID.fromString(en.getKey()), en.getValue().getAsJsonObject());
-                    } else wait = res.statusCode() == 404 ? 300_000 : 15_000;          // a server without emotes yet
+                    } else wait = res.statusCode() == 404 ? 300_000 : pause(++failed);          // a server without emotes yet
                 } catch (java.util.concurrent.CancellationException e) {
                     continue;
                 } catch (Throwable t) {
-                    if (near.equals(who)) wait = 15_000;
+                    if (near == who) wait = pause(++failed);
                 } finally { asked = null; }
                 if (wait > 0) Thread.sleep(wait);
             }
         } catch (InterruptedException ignored) {
         } finally { running = false; }
     }
+
+    /** One, two, four ... at most 15 seconds: a short hiccup costs no emote. */
+    private static long pause(int failed) { return Math.min(15_000L, 500L << Math.min(failed, 5)); }
 
     private static void take(UUID who, JsonObject o) {
         long seq = o.get("seq").getAsLong();

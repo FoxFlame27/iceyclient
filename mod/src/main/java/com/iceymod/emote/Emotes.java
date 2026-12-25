@@ -191,6 +191,8 @@ public final class Emotes {
         long start;              // nanoTime
         long ending;             // nanoTime of the moment it began to fade out, 0 while it goes on
         int ticks;
+        /** For how many ticks someone else has been doing what ends an emote. */
+        int off;
         /** How far the body is turned away from the look (degrees, to the left), now and a tick ago. */
         float face, faceBefore;
         long faceAt;
@@ -266,7 +268,7 @@ public final class Emotes {
             Playing q = en.getValue();
             Player p = mc.level.getPlayerByUUID(en.getKey());
             boolean me = p == mc.player;
-            if (p == null) { PLAYING.remove(en.getKey()); continue; }
+            if (p == null) { PLAYING.remove(en.getKey()); EmoteNet.forget(en.getKey()); continue; }
             if (q.ending != 0) { if (q.weight() <= 0f) PLAYING.remove(en.getKey(), q); continue; }
             q.ticks++;
             // The body faces where the player looks, so the emote is seen from the front.
@@ -289,6 +291,9 @@ public final class Emotes {
                 broken = !q.e.move && (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown() || o.keyRight.isDown() || o.keyJump.isDown())
                         || o.keyAttack.isDown() || o.keyUse.isDown();
             }
+            // Someone else's own game says when they stop. Only when that never comes (they lost
+            // the network) it ends here, after a second; a jerk on the way here does not end it.
+            if (!me) broken = (q.off = broken ? q.off + 1 : 0) > 20;
             boolean over = !q.e.loop && q.time() >= q.e.len - FADE;
             if (!broken && !over) continue;
             end(q);
